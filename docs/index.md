@@ -1,5 +1,10 @@
 # Kotlin AutoMapper
 
+<div class="automapper-brand">
+  <img class="automapper-light" src="assets/brand/readme-light.svg" alt="Kotlin AutoMapper — connected models, generated Kotlin" width="1120" height="240">
+  <img class="automapper-dark" src="assets/brand/readme-dark.svg" alt="Kotlin AutoMapper — connected models, generated Kotlin" width="1120" height="240">
+</div>
+
 [![Maven Central](https://img.shields.io/maven-central/v/io.github.jacksever.automapper/annotation)](https://search.maven.org/artifact/io.github.jacksever.automapper/annotation) ![Kotlin Multiplatform](https://img.shields.io/badge/Kotlin-Multiplatform-blue) ![Kotlin](https://img.shields.io/badge/Kotlin-2.4.21-blue.svg?logo=kotlin) ![KSP](https://img.shields.io/badge/KSP-2.3.14-blue.svg)
 
 Effortless, type-safe object-to-object mapping in Kotlin. Tired of writing boilerplate code to convert one object to another? This library does it for you at compile time, with full support for Kotlin Multiplatform.

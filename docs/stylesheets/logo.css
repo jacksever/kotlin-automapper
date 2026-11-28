@@ -1,0 +1,29 @@
+:root img.automapper-dark {
+  display: none;
+}
+
+:root [data-md-color-scheme="slate"] img.automapper-light {
+  display: none;
+}
+
+:root [data-md-color-scheme="slate"] img.automapper-dark {
+  display: block;
+}
+
+[data-md-color-scheme="slate"] .automapper-logo-source {
+  fill: #f5f7fc;
+}
+
+[data-md-color-scheme="slate"] .automapper-logo-target {
+  fill: #9bb7ff;
+}
+
+.automapper-brand {
+  margin-block: 1.5rem;
+}
+
+.automapper-brand img {
+  display: block;
+  width: 100%;
+  height: auto;
+}

@@ -5,6 +5,8 @@ site_description = "Boilerplate-free, type-safe object mapping for Kotlin Multip
 site_author = "Alexander Gorodnikov"
 site_url = "https://jacksever.github.io/kotlin-automapper/"
 
+extra_css = ["stylesheets/logo.css"]
+
 # Repository
 repo_name = "jacksever/kotlin-automapper"
 repo_url = "https://github.com/jacksever/kotlin-automapper"
@@ -34,6 +36,7 @@ nav = [
 [project.theme]
 language = "en"
 custom_dir = "docs/overrides"
+favicon = "assets/brand/favicon.svg"
 features = [
     "navigation.top",
     "navigation.path",
@@ -47,6 +50,7 @@ features = [
 
 # Customization
 [project.theme.icon]
+logo = "automapper"
 repo = "fontawesome/brands/github"
 
 [[project.extra.social]]
