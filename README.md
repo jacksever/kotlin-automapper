@@ -1,8 +1,11 @@
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/brand/readme-dark.svg">
-  <source media="(prefers-color-scheme: light)" srcset="docs/assets/brand/readme-light.svg">
-  <img src="docs/assets/brand/readme-light.svg" alt="Kotlin AutoMapper — connected models, generated Kotlin" width="1120" height="240">
-</picture>
+<p>
+  <a href="https://jacksever.github.io/kotlin-automapper/#gh-light-mode-only">
+    <img src="docs/assets/brand/readme-light.svg" alt="Kotlin AutoMapper — connected models, generated Kotlin" width="1120" height="240">
+  </a>
+  <a href="https://jacksever.github.io/kotlin-automapper/#gh-dark-mode-only">
+    <img src="docs/assets/brand/readme-dark.svg" alt="Kotlin AutoMapper — connected models, generated Kotlin" width="1120" height="240">
+  </a>
+</p>
 
 [![Maven Central](https://img.shields.io/maven-central/v/io.github.jacksever.automapper/annotation)](https://central.sonatype.com/artifact/io.github.jacksever.automapper/annotation)
 [![Build and Test](https://github.com/jacksever/kotlin-automapper/actions/workflows/build-and-test.yml/badge.svg?branch=main)](https://github.com/jacksever/kotlin-automapper/actions/workflows/build-and-test.yml)
