@@ -51,9 +51,11 @@ jobs:
       contents: read
 
     steps:
+      # Checks out the repository code so the workflow can access it
       - name: Checkout repository
         uses: actions/checkout@v6
 
+      # Sets up the specified Python version
       - name: Setup Python
         uses: actions/setup-python@v6
         with:
@@ -61,8 +63,10 @@ jobs:
           cache: pip
           cache-dependency-path: docs/requirements.txt
 
+      # Installs the documentation dependencies
       - name: Install documentation dependencies
         run: python -m pip install -r docs/requirements.txt
 
+      # Builds the documentation and treats warnings as errors
       - name: Check documentation
         run: zensical build --clean --strict
