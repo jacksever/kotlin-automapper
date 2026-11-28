@@ -1,0 +1,73 @@
+---
+title: Troubleshooting KSP generation and mapping errors
+description: Resolve missing generated extensions, KSP configuration problems, required property diagnostics, ambiguous converters, generic errors, and runtime mapping failures.
+---
+
+# Troubleshooting
+
+Start with the **first relevant diagnostic** in the build output. Later unresolved imports can be consequences of a mapper file that could not be generated.
+
+## No generated file or unresolved extension
+
+1. Confirm the KSP plugin is applied to the module containing the mapper declaration.
+2. Confirm the processor is on that compilation's KSP configuration, not just an `implementation` dependency.
+3. Check that an `@AutoMapperModule` interface contains a declared method annotated with `@AutoMapper`.
+4. Build the relevant target/variant/test compilation and inspect `build/generated/ksp/`.
+5. Import the extension from the mapper module's package and use its target-derived name, such as `asUserDto()`.
+
+For mappers declared in tests, enable `kspTest` on JVM-only projects or the appropriate KMP configuration such as `kspJvmTest`. For a `commonMain` call, read the [source-set visibility explanation](platforms/kotlin-multiplatform.md#shared-declarations-are-different-from-shared-generated-output).
+
+??? tip "The generated file exists, but the IDE still shows an error"
+
+    First confirm that the command-line compilation succeeds. Refresh the Gradle project so the IDE sees KSP's generated source roots. Use a clean rebuild only after checking configuration and diagnostics; clearing caches does not correct a missing processor dependency or a wrong import.
+
+## Diagnostic lookup
+
+| Message or symptom                                   | Likely cause                                                                | What to change                                                                                                 |
+|------------------------------------------------------|-----------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------|
+| `must have exactly one parameter`                    | Mapper or converter signature has the wrong arity                           | Use one source parameter; add runtime defaults through `DefaultValue`                                          |
+| `must use non-nullable source and target types`      | A root mapper type is nullable                                              | Declare non-null roots; use `?.asTarget()` at the call site                                                    |
+| `Unsupported mapping`                                | Root pair is not data/data, enum/enum, or sealed/sealed                     | Use supported roots or write a conversion function                                                             |
+| `Cannot map property` / `No matching property found` | Required target property has no source or usable default                    | Rename a property, supply a default, or use an explicit converter                                              |
+| `No conversion available`                            | Property types have no supported conversion                                 | Register an applicable converter or change the representation                                                  |
+| `Target hierarchy is missing implementations`        | A sealed source leaf has no corresponding target leaf                       | Add a target leaf, rename it, or disable an unnecessary reverse direction                                      |
+| `Enum constant ... has no matching constant`         | Enum entries differ in a generated direction                                | Rename entries or provide explicit enum conversion logic                                                       |
+| `Ambiguous converters`                               | Several candidates remain equally applicable                                | Narrow registration/signatures; avoid relying on first-found order                                             |
+| `Conflicting generated mapping signature`            | Methods generate the same Kotlin overload                                   | Remove duplicate directions or use distinguishable source/parameter signatures                                 |
+| Cannot create a generated file twice                 | Mapping groups produce the same source-derived name/package                 | Reorganize ownership or packages; inspect [file naming](reference/generated-code.md#where-files-are-generated) |
+| Unresolved `asNestedTarget()` in generated code      | A nested object conversion assumes an extension that is absent/inaccessible | Declare the nested mapper in scope or register a converter                                                     |
+
+## Generic type failures
+
+Check that target constructor arguments are constructible, every sealed leaf type variable can be inferred from the root, and a converter satisfies all upper bounds. A reified converter cannot use an ordinary type parameter directly as its runtime type.
+
+Examples and supported projection cases are in [generic mapping](advanced/generic-mapping.md#overloads-and-diagnostics). Changing only a mapper method's name does not resolve a Kotlin overload conflict based on the same generated extension signature.
+
+## JVM version or processor loading errors
+
+If Gradle reports an incompatible JVM variant or `UnsupportedClassVersionError`, check the **Gradle runtime JDK**, not only `jvmTarget`:
+
+```shell
+./gradlew --version
+```
+
+Use the build JDK described in [installation](setup.md#2-configure-the-module). The IDE's Gradle JDK can differ from your terminal's `JAVA_HOME`.
+
+??? note "Unsafe warnings from the KSP runtime"
+
+    A warning naming `ksp.com.intellij.util.containers.Unsafe` originates in KSP's embedded analysis runtime. Changing the application's `jvmTarget` does not remove that call. Check your KSP/JDK versions and upstream fixes separately from mapper behavior; distinguish warnings from the actual failure that stops the build.
+
+## The build succeeds, but mapping throws
+
+Open the generated function and identify the operation that failed:
+
+- `!!`: nullable-to-required mapping needs a fallback or nullable-aware converter.
+- `toInt()` or another parser: the input does not satisfy the parser's contract.
+- An enum branch throwing `IllegalArgumentException`: an entry has no target counterpart.
+- A custom converter or target constructor: its own validation or implementation failed.
+
+Use [nullability](guides/nullability.md), [conversion semantics](reference/conversions.md), and [enum behavior](guides/enums-and-sealed.md#enum-entries) to choose the right policy rather than suppressing the exception.
+
+## Still stuck?
+
+Create a minimal reproducer with the smallest source/target models, the complete mapper declaration, converter registrations, dependency versions, and first diagnostic. Follow the [bug report checklist](contributing.md#report-a-bug); remove credentials and private application data before sharing a project.

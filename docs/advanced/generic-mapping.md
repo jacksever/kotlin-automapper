@@ -1,8 +1,28 @@
+---
+title: Generic models, converters, and projections
+description: Map generic Kotlin models with concrete or open arguments, upper bounds, inherited properties, aliases, projections, sealed leaves, and reified converters.
+---
+
 # Generic Mapping
 
 AutoMapper preserves type arguments in generated extensions and resolves properties and constructor parameters using those arguments. A mapping can use concrete types such as `Source<Int>`, or keep a type parameter such as `Source<T>` in its generated signature.
 
 The examples below are independent. Annotations come from `io.github.jacksever.automapper.annotation`; generated extensions are placed in the mapper module's package.
+
+## Choose a generic mapping shape
+
+| You need to…                                     | Start with                                                    |
+|--------------------------------------------------|---------------------------------------------------------------|
+| Convert a known argument such as `Int` to `Long` | [Concrete type arguments](#concrete-type-arguments)           |
+| Keep the caller's type unchanged                 | [Open type parameters](#open-type-parameters)                 |
+| Reuse a conversion across argument types         | [Generic converters](#generic-converters)                     |
+| Construct generic sealed variants                | [Generic sealed hierarchies](#generic-sealed-hierarchies)     |
+| Map aliases or projected signatures              | [Type aliases and projections](#type-aliases-and-projections) |
+| Diagnose a JVM overload or inference conflict    | [Overloads and diagnostics](#overloads-and-diagnostics)       |
+
+!!! note "Type parameters describe types, not conversion policies"
+
+    `Source<T> -> Target<T>` can preserve a value of `T`. `Source<T> -> Target<U>` still needs a valid way to turn the property value into `U`. Use concrete arguments or an applicable converter when a representation changes.
 
 ## Concrete Type Arguments
 
@@ -373,14 +393,14 @@ interface TypeDescriptionMapperModule {
 
 `describeList` does not need a reified `T`: the converter's runtime type is `List<T>`, whose element argument is erased. Arrays retain their runtime element type, so their elements need an additional check.
 
-| Inferred reified argument | Supported? |
-| --- | --- |
-| `String` | Yes |
-| `List<T>` with an ordinary `T` | Yes |
-| `Array<String>` | Yes |
-| An ordinary type parameter `T` directly | No |
-| `Array<T>` with an ordinary `T` | No |
-| A reified mapper type parameter `T` | Yes |
+| Inferred reified argument               | Supported? |
+|-----------------------------------------|------------|
+| `String`                                | Yes        |
+| `List<T>` with an ordinary `T`          | Yes        |
+| `Array<String>`                         | Yes        |
+| An ordinary type parameter `T` directly | No         |
+| `Array<T>` with an ordinary `T`         | No         |
+| A reified mapper type parameter `T`     | Yes        |
 
 Legal inline mapper declarations retain their reified parameters in the generated extension. Reification of a collection type does not make its element type available at runtime.
 
@@ -407,10 +427,10 @@ Kotlin callers use `asOverloadTarget()` for both mappings. To distinguish erased
 
 Return types alone cannot distinguish Kotlin overloads. Two methods mapping the same `Source<String>` to different target arguments can therefore conflict before JVM erasure is considered.
 
-| Declaration or situation | Required action |
-| --- | --- |
-| `Source<T>` to `Target<U>` with no conversion between their properties | Provide a converter or matching mapper |
-| Nullable root model such as `Source<String>?` | Declare non-nullable source and target models; nullable properties and arguments are supported |
-| A sealed leaf parameter absent from the root's type relationship | Map concrete leaf types or make the parameter inferable from the root |
-| A projected target whose upper bounds do not form a valid constructor type | Specify concrete target arguments |
+| Declaration or situation                                                    | Required action                                                                                                      |
+|-----------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------|
+| `Source<T>` to `Target<U>` with no conversion between their properties      | Provide a converter or matching mapper                                                                               |
+| Nullable root model such as `Source<String>?`                               | Declare non-nullable source and target models; nullable properties and arguments are supported                       |
+| A sealed leaf parameter absent from the root's type relationship            | Map concrete leaf types or make the parameter inferable from the root                                                |
+| A projected target whose upper bounds do not form a valid constructor type  | Specify concrete target arguments                                                                                    |
 | Same generated receiver, function name, runtime parameter types, and bounds | Use distinguishable generated Kotlin signatures; changing only the return type or mapper method name is insufficient |

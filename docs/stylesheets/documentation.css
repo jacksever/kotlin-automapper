@@ -1,0 +1,4 @@
+/* Keep API names readable inside horizontally scrollable reference tables. */
+.md-typeset table:not([class]) code {
+  white-space: nowrap;
+}

@@ -1,68 +1,81 @@
-# Property Mapping
-
-When mapping between two classes, it's common for properties to have different names. AutoMapper provides the `@PropertyMapping` annotation to handle these scenarios gracefully.
-
-Use the `propertyMappings` array within `@AutoMapper` to define a list of remapping. Both `from` (the name in the source class) and `to` (the name in the target class) parameters are mandatory.
-
+---
+title: Rename properties, enum entries, and sealed variants
+description: Use PropertyMapping to rename Kotlin data class properties, enum entries, and sealed variants. Learn how reverse mappings apply the same rules in reverse.
 ---
 
-## Renaming Data Class Properties
+# Property and member renaming
 
-*Models:*
+Use `PropertyMapping(from = ..., to = ...)` inside `@AutoMapper.propertyMappings` when source and target names differ. Unlisted members continue to match by name.
+
+## Rename data class properties
+
+=== "Declaration"
+
+    ```kotlin
+    import io.github.jacksever.automapper.annotation.AutoMapper
+    import io.github.jacksever.automapper.annotation.AutoMapperModule
+    import io.github.jacksever.automapper.annotation.PropertyMapping
+
+    data class User(val id: Long, val fullName: String)
+    data class UserEntity(val userId: Long, val name: String)
+
+    @AutoMapperModule
+    internal interface UserMapperModule {
+
+        @AutoMapper(
+            propertyMappings = [
+                PropertyMapping(from = "id", to = "userId"),
+                PropertyMapping(from = "fullName", to = "name"),
+            ],
+        )
+        fun userMapper(source: User): UserEntity
+    }
+    ```
+
+=== "Generated extensions"
+
+    ```kotlin
+    internal fun User.asUserEntity(): UserEntity = UserEntity(
+        userId = id,
+        name = fullName,
+    )
+
+    internal fun UserEntity.asUser(): User = User(
+        id = userId,
+        fullName = name,
+    )
+    ```
+
+Renaming chooses which source property to read; type conversion and nullability rules still apply to its value. For a default rule, use the **target** property name in `DefaultValue.property`.
+
+## Rename enum entries
+
 ```kotlin
-// Domain
-data class User(val id: Long, val fullName: String)
-
-// Data Layer
-data class UserEntity(val userId: Long, val name: String)
-```
-
-*Mapping Definition:*
-```kotlin
-import io.github.jacksever.automapper.annotation.AutoMapper
-import io.github.jacksever.automapper.annotation.PropertyMapping
-
-@AutoMapper(
-    propertyMappings = [
-        PropertyMapping(from = "id", to = "userId"),
-        PropertyMapping(from = "fullName", to = "name")
-    ]
-)
-fun userMapper(user: User): UserEntity
-```
-
-*Generated Code:*
-```kotlin
-fun User.asUserEntity(): UserEntity = UserEntity(
-    userId = id,
-    name = fullName
-)
-```
-
-!!! tip
-    If the mapping is `reversible`, the processor will automatically generate the reverse mapping for the properties as well (e.g., `userId` to `id`).
-
-## Mapping Dissimilar Sealed Classes
-
-`@PropertyMapping` is also powerful enough to map between `sealed class` or `enum` hierarchies that don't share the same names for their members.
-
-*Models:*
-```kotlin
-// Domain
 enum class Status { OPEN, IN_PROGRESS, CLOSED }
-
-// UI Layer
 enum class UiStatus { Active, Pending, Done }
+
+@AutoMapperModule
+internal interface StatusMapperModule {
+
+    @AutoMapper(
+        propertyMappings = [
+            PropertyMapping(from = "OPEN", to = "Active"),
+            PropertyMapping(from = "IN_PROGRESS", to = "Pending"),
+            PropertyMapping(from = "CLOSED", to = "Done"),
+        ],
+    )
+    fun statusMapper(source: Status): UiStatus
+}
 ```
 
-*Mapping Definition:*
-```kotlin
-@AutoMapper(
-    propertyMappings = [
-        PropertyMapping(from = "OPEN", to = "Active"),
-        PropertyMapping(from = "IN_PROGRESS", to = "Pending"),
-        PropertyMapping(from = "CLOSED", to = "Done")
-    ]
-)
-fun statusMapper(status: Status): UiStatus
-```
+These rules generate branches such as `Status.OPEN -> UiStatus.Active`. Missing enum entries follow the [warning and runtime exception behavior](../guides/enums-and-sealed.md#enum-entries).
+
+## Rename sealed leaves
+
+Use the leaf's simple class name, for example `PropertyMapping(from = "Success", to = "Ready")`. Leaf constructor properties can be renamed in the same array. See [sealed variant rules](../guides/enums-and-sealed.md#rename-a-variant-or-a-leaf-property) for how the processor distinguishes them.
+
+## Keep rules unambiguous
+
+Use one intended source per target property and check spelling against the model. Rules are names, not property-path expressions: `from = "address.city"` does not automatically traverse nested objects. Use [nested mapping](nested-object-mapping.md) or a converter for structural transformations.
+
+When `reversible = true`, each rule is flipped for the reverse extension. Several source names mapped to one target name do not define an invertible transformation. Prefer separate one-way definitions when directions require different rules.

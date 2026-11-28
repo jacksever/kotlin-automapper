@@ -1,3 +1,8 @@
+---
+title: Community Code of Conduct
+description: Read the Kotlin AutoMapper community standards, Contributor Covenant pledge, reporting process, and enforcement guidelines for respectful participation.
+---
+
 # Contributor Covenant Code of Conduct
 
 ## Our Pledge

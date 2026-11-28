@@ -106,17 +106,17 @@ jobs:
       - name: Setup Python
         uses: actions/setup-python@v6
         with:
-          python-version: '3.x'
+          python-version: '3.13'
 
       # Installs the project dependencies
       - name: Install dependencies
         run: |
           pip install --upgrade pip
-          pip install zensical
+          pip install -r requirements-docs.txt
 
       # Builds the static site using Zensical
       - name: Build documentation
-        run: zensical build --clean
+        run: zensical build --clean --strict
 
       # Uploads the build artifact for GitHub Pages
       - name: Upload artifact

@@ -1,68 +1,78 @@
-# Nested Object Mapping
-
-AutoMapper is equipped with powerful features to handle complex object graphs. It can automatically create nested objects through recursive mapping and seamlessly works with Kotlin's interface delegation (`by`).
-
+---
+title: Nested objects and delegated properties
+description: Map flat Kotlin models into nested constructors, use generated extensions for nested properties, and read inherited or delegated interface properties correctly.
 ---
 
-## Recursive Constructor-Based Mapping
+# Nested objects and delegated properties
 
-This feature activates when a target class requires a constructor parameter for which there is no property of the same name in the source, but the source *does* have properties that match the parameters of the nested object's constructor.
+Two different mechanisms can handle nested structures: converting a source property that already exists, and constructing a missing nested target from the current source's flat properties.
 
-In simpler terms, if you're mapping `Source` to `Target`, and `Target` has a property `nested` of type `Nested`, the processor will automatically try to generate:
+## Convert an existing nested property
 
 ```kotlin
-nested = Nested(
-    id = source.id,
-    value = source.value
-)
+data class Address(val city: String)
+data class AddressDto(val city: String)
+data class User(val address: Address)
+data class UserDto(val address: AddressDto)
+
+@AutoMapperModule
+internal interface UserMapperModule {
+
+    @AutoMapper
+    fun addressMapper(source: Address): AddressDto
+
+    @AutoMapper
+    fun userMapper(source: User): UserDto
+}
 ```
 
-*Models:*
-```kotlin
-// Source with a flat structure
-data class Source(val id: Int, val description: String)
+The generated `User.asUserDto()` calls `address.asAddressDto()`. The nested mapper is declared explicitly; the processor does not recursively invent every required mapper declaration.
 
-// Nested object required by the target
-data class Nested(val id: Int, val description: String)
+Keep the needed extension accessible from the generated file. Declaring nested mappings in the same package is the simplest arrangement. Otherwise, use a registered converter that can call the desired mapping. The current object conversion path assumes the conventional `asTarget()` extension exists; a missing extension is detected by Kotlin compilation.
 
-// Target that requires a nested object
-data class Target(val nested: Nested)
-```
+Compatible nested property types are assigned directly and may share references. See [object identity](../guides/data-classes.md#object-identity-and-copying).
 
-*Mapping Definition:*
-```kotlin
-@AutoMapper(reversible = false) // Reversible is false because the structure is asymmetric
-fun sourceMapper(from: Source): Target
-```
+## Construct a missing nested target from flat properties
 
-*Generated Code:*
-```kotlin
-internal fun Source.asTarget(): Target = Target(
-    nested = Nested(
-        id = id,
-        description = description,
+=== "Declaration"
+
+    ```kotlin
+    data class FlatRecord(val id: Int, val description: String)
+    data class Details(val id: Int, val description: String)
+    data class NestedRecord(val details: Details)
+
+    @AutoMapperModule
+    internal interface RecordMapperModule {
+
+        @AutoMapper(reversible = false)
+        fun recordMapper(source: FlatRecord): NestedRecord
+    }
+    ```
+
+=== "Generated extension"
+
+    ```kotlin
+    internal fun FlatRecord.asNestedRecord(): NestedRecord = NestedRecord(
+        details = Details(
+            id = id,
+            description = description,
+        ),
     )
-)
-```
+    ```
 
-!!! warning "Asymmetric Mappings Require `reversible = false`"
+This happens when the target's required `details` parameter has no matching source property and no earlier fallback applies. Its eligible custom class constructor is populated from **the same flat source**. A constructor default or nullable target parameter is resolved before this recursive construction.
 
-    The example above will fail to generate a **reverse** mapper (`Target` -> `Source`) because `Target` does not have `id` and `description` properties at its top level. For such asymmetric structures, you must specify `reversible = false`.
+!!! warning "Automatic construction is not arbitrary flattening"
 
----
+    The reverse direction cannot automatically read `details.id` as a top-level `id`. Use `reversible = false`, expose readable delegated properties, or define a converter for the reverse transformation. String paths such as `"details.id"` are not supported property rules.
 
-## Mapping with Interface Delegation (`by`)
+Outer `propertyMappings` and `defaultValues` are not automatically forwarded to this nested constructor step. Use constructor defaults or explicit nested conversion when a nested object needs its own policy. Recursive or otherwise unconstructible graphs should use explicit converters.
 
-Kotlin's interface delegation provides a powerful way to compose behavior. From AutoMapper's perspective, properties from a delegated interface are treated as if they were declared directly in the class.
+## Mapping with interface delegation (`by`)
 
-This is **not** recursive mapping but direct property-to-property mapping, and it works automatically for both direct and reverse mappings.
-
-*Models:*
-
-`Product` is an interface with `id` and `name`. `CoreProduct` is a concrete implementation. `OnlineProduct` is a decorated product that adds a `url` and delegates the core properties via `by product`.
+Delegation can expose a nested object's properties as readable properties on its wrapper:
 
 ```kotlin
-// Domain Models
 interface Product {
     val id: String
     val name: String
@@ -76,36 +86,30 @@ data class CoreProduct(
 data class OnlineProduct(
     private val product: CoreProduct,
     val url: String,
-) : Product by product // Delegates id and name to `product`
+) : Product by product
 
-// Entity
-data class ProductEntity(
-    val id: String,
-    val name: String,
-    val url: String,
-)
+data class ProductEntity(val id: String, val name: String, val url: String)
+
+@AutoMapperModule
+internal interface ProductMapperModule {
+
+    @AutoMapper
+    fun productMapper(source: ProductEntity): OnlineProduct
+}
 ```
 
-*Mapping Definition:*
-```kotlin
-// This is reversible by default and works correctly
-@AutoMapper
-fun productEntityMapper(from: ProductEntity): OnlineProduct
-```
-
-*Generated Code (Reverse Mapping):*
-
-Because of `by product`, the Kotlin compiler exposes `id` and `name` properties on the `OnlineProduct` class. The processor sees these properties and generates a standard, flat mapping.
+The forward mapping constructs `CoreProduct` from `id` and `name`. The reverse mapping reads the delegated `id` and `name` properties directly:
 
 ```kotlin
 internal fun OnlineProduct.asProductEntity(): ProductEntity = ProductEntity(
-    id = id,       // Works because `id` is exposed by delegation
-    name = name,   // Works because `name` is exposed by delegation
-    url = url      // Works because it's a direct property
+    id = id,
+    name = name,
+    url = url,
 )
 ```
 
-!!! tip "Key Takeaway"
+This works because `id` and `name` are publicly exposed by the delegated interface. It does not require reading the private backing `product` property.
 
-    - **Recursive Mapping** handles nested object creation when source properties are flat.
-    - **Interface Delegation (`by`)** flattens the property structure, allowing for simple, direct mapping.
+## Choose the simplest model boundary
+
+Use direct constructor mapping for structural differences, a separate nested mapper for an existing object, and a converter for a transformation involving multiple rules or domain decisions. Keep validation and graph traversal explicit rather than relying on recursive constructor matching for complex object graphs.

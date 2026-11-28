@@ -1,0 +1,61 @@
+---
+title: Supported behavior and current limitations
+description: Check Kotlin AutoMapper boundaries before adoption, including supported roots, runtime failures, deep copying, generic projections, nested mapping, and KMP source sets.
+---
+
+# Supported behavior and limitations
+
+Use this checklist to decide whether a transformation is structural enough for a generated mapper or needs an explicit converter.
+
+## Root mapping strategies
+
+| Pair                                                                        | Support                                                                   |
+|-----------------------------------------------------------------------------|---------------------------------------------------------------------------|
+| Data class → data class                                                     | Primary-constructor mapping                                               |
+| Enum → enum                                                                 | Name/rule-based branches                                                  |
+| Sealed class/interface → sealed class/interface                             | Matching leaf variants and their constructors                             |
+| Plain classes, arbitrary interfaces, mixed root strategies, or scalar roots | No general root strategy; use explicit conversion functions               |
+| Nullable root models                                                        | Not accepted; use a non-null declaration and a safe call at the call site |
+
+Generic arguments are supported within these strategies. See [generic mapping](../advanced/generic-mapping.md) for bounds, aliases, projections, inferred sealed leaves, and reified constraints.
+
+## Runtime behavior still matters
+
+Generated Kotlin can compile and still fail or lose information for particular data:
+
+- Nullable-to-required mapping without a fallback can throw on null.
+- Parsing strings can throw, narrowing numbers can lose information, and Boolean parsing is not strict validation.
+- Missing enum entries generate throwing branches with KSP warnings.
+- Converters and constructors can throw their own exceptions.
+- List-to-set conversion removes duplicates.
+
+Test these cases at your application's data boundaries. Compile-time processing validates structure and generated types; it does not validate all runtime values.
+
+## Copying and mutation
+
+The processor creates new target root objects. It does not guarantee deep copying, immutable results, independent mutable collections, cyclic graph handling, or updates to existing objects. Compatible property values may share references. Use explicit converters for copying contracts or graph transformations.
+
+## Constructor and property scope
+
+Only primary-constructor parameters are populated. Source properties must be accessible from generated code. Private/protected members, setters, body-property population, builder APIs, and arbitrary nested property paths are not handled as general strategies.
+
+Missing required nested targets can be constructed from flat source properties. This is not arbitrary flattening, and outer rename/default rules are not automatically inherited by that nested step. Missing nullable targets and target constructor defaults take precedence over recursive construction.
+
+## Collections and generic constraints
+
+Automatic element conversion is defined for supported list and set types, including mutable targets. Other containers require direct assignability or a converter. Generic declarations do not supply a conversion between unrelated type variables; projected targets must have constructible arguments, and sealed leaf parameters must be inferable from the root.
+
+## Defaults and converters
+
+Runtime default parameters currently require data-class target roots. Defaults describe the forward target and are not copied into reverse mappings. A null fallback is not an exception handler or an unconditional property override.
+
+Converter owners must be callable from generated code. Registration does not instantiate services or inject dependencies. Ambiguous applicable converters currently produce a warning and use the first candidate, so avoid relying on that order.
+
+## Integration boundaries
+
+- Per-target KSP generation does not automatically expose extensions to `commonMain`.
+- A generated nested `asTarget()` call requires an accessible corresponding extension; some errors surface during Kotlin compilation rather than as an earlier KSP diagnostic.
+- Source-derived generated file names can collide across modules in the same package.
+- The sample's JVM behavior tests are not a promise of every Gradle/plugin/target combination being tested.
+
+For a concrete failure, start with [troubleshooting](../troubleshooting.md). For unsupported behavior you need, [open an issue](../contributing.md#propose-a-feature) with the desired source, target, and generated API.

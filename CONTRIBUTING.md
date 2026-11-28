@@ -1,29 +1,28 @@
 # Contributing to Kotlin AutoMapper
 
-First off, thank you for considering contributing to Kotlin AutoMapper! It's people like you that make such a project great.
+Bug reports, documentation improvements, and focused code changes are welcome. For substantial behavior or API changes, discuss the proposed source models, mapping declaration, and generated result in an [issue](https://github.com/jacksever/kotlin-automapper/issues) first.
 
-## Where to Start?
+The [contributor guide](docs/contributing.md) covers bug reports, test placement, code organization, documentation previews, and pull requests. Participation follows the [Code of Conduct](CODE_OF_CONDUCT.md). Report vulnerabilities through the [security policy](SECURITY.md).
 
-If you've noticed a bug or have a feature request, please [open a new issue](https://github.com/jacksever/kotlin-automapper/issues/new/choose). It's generally best to discuss your proposal before you start writing code.
+## Run focused checks
 
-## Making Changes
+Use JDK 21 and the checked-in Gradle wrapper:
 
-1.  Fork the repository and create your branch from `main`.
-2.  Make your changes.
-3.  Ensure your code follows the project's coding style.
-4.  Submit a pull request to the `main` branch.
+```shell
+./gradlew :sample:jvmTest :automapper:processor:test
+```
 
-## Running Tests
+Keep generated mapper behavior tests in `sample/src/jvmTest`. Use isolated sources in `ProcessorDiagnosticTest` for expected processing failures. Add a regression test for changed behavior.
 
-Run all project checks with `./gradlew check`.
+CI also runs `./gradlew check` and `./gradlew checkLegacyAbi`. Update ABI files only for intentional public API changes. Available platform checks depend on your host and tooling.
 
-- `./gradlew :sample:jvmTest` checks the behavior of generated mappers.
-- `./gradlew :automapper:processor:test` checks processor diagnostics by running KSP over isolated invalid sources in the test JVM. The KSP runtime uses the same version as the processor API.
+## Preview documentation
 
-Add invalid examples to `ProcessorDiagnosticTest` and assert the expected processing failure and diagnostic message. Source examples are written to a temporary directory and do not become part of the test suite's own compilation. Keep checks of generated mapper behavior in `sample/src/jvmTest`.
+```shell
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements-docs.txt
+zensical serve
+```
 
-## Code of Conduct
-
-This project and everyone participating in it is governed by the [Code of Conduct](CODE_OF_CONDUCT.md). By participating, you are expected to uphold this code.
-
-We look forward to your contributions!
+Open `http://localhost:8000/`. Validate the site with `zensical build --clean --strict` before submitting documentation changes. The same pinned dependency is used by checks and deployment workflows.

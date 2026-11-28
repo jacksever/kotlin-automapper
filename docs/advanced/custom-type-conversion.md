@@ -1,147 +1,102 @@
-# Custom Type Conversion with `@AutoConverter`
-
-While AutoMapper handles primitive conversions (e.g., `Int` to `String`), you often need custom logic for complex types, like converting a `kotlin.uuid.Uuid` to a `String` or a `kotlin.time.Instant` to a `Long`. The `@AutoConverter` annotation is designed for this.
-
+---
+title: Custom type converters and selection rules
+description: Register AutoConverter functions for Kotlin properties and collection elements. Learn converter scope, nullability adaptation, generic inference, precedence, and opt-ins.
 ---
 
-## How It Works
+# Custom type converters
 
-The easiest way to understand custom converters is with a non-nullable example.
+Use `@AutoConverter` for representation changes and domain-specific transformations that constructor matching cannot express. Define callable functions with **one input parameter and a non-Unit result**, and register their owner in a mapper module or mapping declaration.
 
-1.  **Define Converter Functions:** Create an `object` or `class` to hold your converter logic. Inside, create functions that take one parameter and return the converted type. Annotate these functions with `@AutoConverter`.
+## Define and register a converter
 
-2.  **Register the Converter Class:** Add your converter class to the `converters` array in either `@AutoMapperModule` (to make it available globally to all mappers in that module) or `@AutoMapper` (for a specific mapping).
-
-*Models:*
 ```kotlin
-import kotlin.uuid.Uuid
-import kotlin.uuid.ExperimentalUuidApi
-
-// Domain
-@OptIn(ExperimentalUuidApi::class)
-data class User(val id: Uuid)
-
-// Data Layer
-data class UserEntity(val id: String)
-```
-
-*Converter Definition:*
-```kotlin
-package com.example.converter
-
 import io.github.jacksever.automapper.annotation.AutoConverter
-import kotlin.uuid.ExperimentalUuidApi
-import kotlin.uuid.Uuid
-
-@OptIn(ExperimentalUuidApi::class)
-object UuidConverter {
-    
-    @AutoConverter
-    fun fromUuid(value: Uuid): String = value.toString()
-
-    @AutoConverter
-    fun toUuid(value: String): Uuid = Uuid.parse(uuidString = value)
-}
-```
-
-*Mapping Definition:*
-```kotlin
-import com.example.converter.UuidConverter
 import io.github.jacksever.automapper.annotation.AutoMapper
 import io.github.jacksever.automapper.annotation.AutoMapperModule
 
-@AutoMapperModule(
-    // Register the class containing the converters globally
-    converters = [UuidConverter::class]
-)
-interface MapperModule {
-    
-    // The processor will find the correct converters for both directions
-    @AutoMapper(reversible = true)
-    fun userMapper(user: User): UserEntity
+data class CustomerId(val raw: String)
+data class Customer(val id: CustomerId)
+data class CustomerDto(val id: String)
+
+object CustomerIdConverter {
+
+    @AutoConverter
+    fun encode(value: CustomerId): String = value.raw
+
+    @AutoConverter
+    fun decode(value: String): CustomerId = CustomerId(raw = value)
+}
+
+@AutoMapperModule(converters = [CustomerIdConverter::class])
+internal interface CustomerMapperModule {
+
+    @AutoMapper
+    fun customerMapper(source: Customer): CustomerDto
 }
 ```
 
-## Generic Converters
+The generated property assignments call `encode(id)` and `decode(id)` respectively, with imports for the converter functions. Registering an owner makes its annotated methods available; it does not instantiate an ordinary converter class or integrate with a DI container. An `object` is the straightforward choice for callable converter functions.
 
-A converter can declare type parameters and reuse the same conversion for different property types:
+## Module scope and mapping scope
+
+```kotlin
+@AutoMapperModule(converters = [SharedConverter::class])
+internal interface MapperModule {
+
+    @AutoMapper(converters = [SpecificConverter::class])
+    fun map(source: Source): Target
+}
+```
+
+This is a scope illustration: substitute your own converter owners and models. Module registration is available to every annotated method in that module. Method registration adds converters for that mapping, including its generated reverse direction.
+
+For the **same declared input/output type pair**, the method-level converter takes priority over the module-level one. Different applicable signatures still go through nullability and specificity selection; local registration does not universally override a more specific signature.
+
+## How converters are selected
+
+1. Find applicable converters, resolving generic arguments and checking their bounds.
+2. Prefer candidates whose input nullability matches the source property's nullability.
+3. Prefer more specific compatible input/output signatures; generic constraints also participate when instantiated signatures match.
+4. If candidates remain ambiguous, emit a warning and select the first candidate found.
+
+Avoid relying on discovery order for ambiguous conversions. Narrow the registered scope or signatures until the intended rule is unambiguous.
+
+A matching converter is considered **before built-in conversion or compatible direct assignment**. This lets you normalize a `String -> String` property or override the built-in `Int -> String` representation.
+
+## Nullability adaptation
+
+| Converter signature | Source/target situation | Behavior                               |
+|---------------------|-------------------------|----------------------------------------|
+| `A -> B`            | Source is `A?`          | Safe call via `?.let { value -> ... }` |
+| `A? -> B`           | Source is nullable      | Converter receives null directly       |
+| `A -> B?`           | Target requires `B`     | Explicit fallback or `!!`              |
+| `A -> B`            | Target is `B?`          | Result can be assigned directly        |
+
+If both a nullable-input and a non-null-input converter apply to an `A?` property, the nullable-input match is preferred. Supply a [DefaultValue](default-values.md) rule to handle a nullable mapped result for a required target. Exceptions thrown inside a converter still propagate.
+
+## Collection elements and whole collections
+
+An element converter such as `CustomerId -> String` also applies inside supported lists and sets. A matching whole-property converter such as `List<CustomerId> -> List<String>` wins before built-in element mapping and can implement filtering or batch logic.
+
+See [collection mapping](../guides/collections.md) for mutable targets, null elements, and allocation behavior.
+
+## Generic and inherited converters
 
 ```kotlin
 data class Box<T>(val value: T)
 data class BoxDto<T>(val value: T)
-data class BoxSource(val content: Box<String>)
-data class BoxTarget(val content: BoxDto<String>)
 
 object BoxConverter {
 
     @AutoConverter
     fun <T> convert(value: Box<T>): BoxDto<T> = BoxDto(value = value.value)
 }
-
-@AutoMapperModule(converters = [BoxConverter::class])
-interface BoxMapperModule {
-
-    @AutoMapper(reversible = false)
-    fun map(source: BoxSource): BoxTarget
-}
 ```
 
-AutoMapper infers `T = String` for `content`. The same converter can handle other arguments and collection elements. This example disables reverse mapping because it only provides a converter from `Box<T>` to `BoxDto<T>`.
+Registering `BoxConverter` allows inference of `T` for compatible properties and collection elements. This example provides only the forward conversion. Upper bounds, inherited owner arguments, projected types, and reified constraints are covered in [generic mapping](generic-mapping.md#generic-converters).
 
-Type arguments are inferred from the source and, when needed, the expected result. Upper bounds are checked before a converter is selected; a matching concrete converter takes priority over an unconstrained generic one. Reified parameters require concrete or reified arguments.
+## Experimental API opt-ins
 
-See [Generic Mapping](generic-mapping.md) for inherited converters, type parameter constraints, and generic mapper signatures.
+The processor collects applicable opt-in markers from source/target types and the converters actually used, including collection element converters and inherited converter methods. Required `@OptIn` annotations are added to the generated mapping function.
 
-## Nullability and Converter Selection
-
-AutoMapper's processor is designed to intelligently handle nullability differences between your properties and your converters. It can automatically generate safe calls (`?.let`) or non-null assertions (`!!`) where necessary.
-
-For instance, if your `User` had a nullable `Uuid?` and your `UserEntity` had a `String?`, you would define converters to handle the nullable types:
-
-```kotlin
-@OptIn(ExperimentalUuidApi::class)
-object NullableUuidConverter {
-    
-    @AutoConverter
-    fun fromUuid(value: Uuid?): String? = value?.toString()
-
-    @AutoConverter
-    fun toUuid(value: String?): Uuid? = value?.let { Uuid.parse(uuidString = value) }
-}
-```
-
-### Converter Selection Logic
-
-When multiple converters can handle a type conversion, the processor follows a two-step process to find the best candidate:
-
-1.  **Prioritize by Nullability Match:** The processor first searches for converters where the nullability of the input parameter **exactly matches** the nullability of the source property. This is the preferred scenario, as it avoids generating extra null-handling code.
-
-2.  **Find the Most Specific Type:** If multiple converters match (or if no exact nullability match is found), the processor selects the most specific one based on the type hierarchy. For example:
-    -   A converter from `String` is more specific than one from `CharSequence` or `Any`.
-    -   If two converters are equally specific (e.g., one from `CharSequence` and one from `Serializable` for a `String` property), the processor will issue a warning and pick the first one it finds.
-
-### Example
-
-Consider mapping a `Uuid?` property. You have two available converters:
-
-```kotlin
-object UuidConverter {
-
-    // 1. Accepts a non-nullable Uuid
-    @AutoConverter
-    fun fromNonNullUuid(value: Uuid): String = value.toString()
-    
-    // 2. Accepts a nullable Uuid
-    @AutoConverter
-    fun fromNullableUuid(value: Uuid?): String? = value?.toString()
-}
-```
-
-The processor will choose `fromNullableUuid` because its input type (`Uuid?`) perfectly matches the source property's type. This avoids generating an unnecessary `?.let` block that would be required if it chose `fromNonNullUuid`.
-
-!!! tip "Key Points"
-
-    *   **Reversible Mappings:** If you use `reversible = true`, you must provide converters for both directions (e.g., `Uuid -> String` and `String -> Uuid`) for the generated code to compile.
-    *   **Converter Priority:** If you register a converter for the same type pair both globally (`@AutoMapperModule`) and locally (`@AutoMapper`), the **local converter will be used**.
-    *   **Nullability Awareness:** The processor can bridge nullability differences, but it will always prefer the most direct and type-safe conversion path available.
-    *   **`@OptIn` Propagation:** If your converter function, or the class containing it, is marked with an `@OptIn` annotation (like `@OptIn(ExperimentalUuidApi::class)` in the example), the processor will automatically apply that same `@OptIn` annotation to the generated mapping function. This preserves compile-time safety and suppresses warnings in the generated code.
+That does not opt your application code into unrelated experimental APIs. Keep converter declarations and their call sites valid for your Kotlin version.
