@@ -112,7 +112,7 @@ jobs:
       - name: Install dependencies
         run: |
           pip install --upgrade pip
-          pip install -r requirements-docs.txt
+          pip install -r docs/requirements.txt
 
       # Builds the static site using Zensical
       - name: Build documentation

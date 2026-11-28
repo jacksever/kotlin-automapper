@@ -66,7 +66,7 @@ From the repository root, create an environment and install the shared documenta
 ```shell
 python3 -m venv .venv
 source .venv/bin/activate
-python -m pip install -r requirements-docs.txt
+python -m pip install -r docs/requirements.txt
 zensical serve
 ```
 

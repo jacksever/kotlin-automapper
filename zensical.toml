@@ -6,7 +6,10 @@ site_author = "Alexander Gorodnikov"
 site_url = "https://jacksever.github.io/kotlin-automapper/"
 
 extra_css = ["stylesheets/logo.css", "stylesheets/documentation.css"]
-exclude_docs = "overrides/**"
+exclude_docs = """
+overrides/**
+requirements.txt
+"""
 
 # Repository
 repo_name = "jacksever/kotlin-automapper"
