@@ -19,11 +19,20 @@
 }
 
 .automapper-brand {
-  margin-block: 1.5rem;
+  margin-block: 0 1.5rem;
 }
 
 .automapper-brand img {
   display: block;
   width: 100%;
   height: auto;
+}
+
+.md-typeset h1.automapper-intro {
+  color: inherit;
+  font-size: 1em;
+  font-weight: 700;
+  letter-spacing: normal;
+  line-height: inherit;
+  margin: 1em 0;
 }

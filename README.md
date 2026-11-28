@@ -1,5 +1,3 @@
-# Kotlin AutoMapper
-
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/brand/readme-dark.svg">
   <source media="(prefers-color-scheme: light)" srcset="docs/assets/brand/readme-light.svg">
