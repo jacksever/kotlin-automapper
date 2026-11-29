@@ -10,6 +10,6 @@ automapper {
         id = "annotation"
         name = "Kotlin AutoMapper Annotation"
         description =
-            "Annotations for the Kotlin AutoMapper KSP library, used to define mapping modules and functions"
+            "Annotations for Kotlin AutoMapper, a KSP-based compile-time object mapper for Kotlin Multiplatform"
     }
 }
