@@ -15,7 +15,7 @@ jobs:
   tag-release:
     name: Tag Release
     # This condition ensures the workflow only runs for release merges
-    if: contains(github.event.head_commit.message, 'Prepare release of Kotlin AutoMapper')
+    if: startsWith(github.event.head_commit.message, 'Prepare release of Kotlin AutoMapper ')
     runs-on: ubuntu-latest
 
     outputs:
@@ -28,13 +28,21 @@ jobs:
         with:
           fetch-depth: 0
 
-      # Extracts the version number from the release merge commit message
-      - name: Extract version from merge commit
+      # Validates the commit subject against the project version and exports it
+      - name: Extract and validate release version
         id: get_version
+        env:
+          COMMIT_MESSAGE: ${{ github.event.head_commit.message }}
         run: |
-          COMMIT_MSG="${{ github.event.head_commit.message }}"
-          VERSION=$(echo "$COMMIT_MSG" | sed 's/Prepare release of Kotlin AutoMapper //')
-          echo "version=$VERSION" >> $GITHUB_OUTPUT
+          COMMIT_SUBJECT="${COMMIT_MESSAGE%%$'\n'*}"
+          VERSION=$(sed -n 's/^VERSION_NAME=//p' gradle.properties)
+
+          if [[ -z "$VERSION" || "$COMMIT_SUBJECT" != "Prepare release of Kotlin AutoMapper $VERSION" ]]; then
+            echo "::error::Release commit title must be 'Prepare release of Kotlin AutoMapper <VERSION_NAME from gradle.properties>'"
+            exit 1
+          fi
+
+          printf 'version=%s\n' "$VERSION" >> "$GITHUB_OUTPUT"
 
       # Creates and pushes a new Git tag based on the extracted version
       - name: Create and push Git Tag
