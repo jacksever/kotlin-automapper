@@ -364,6 +364,7 @@ internal object ParameterHelper {
             ?: CollectionConverter.getConversion(
                 sourceType = sourceType,
                 targetType = targetType,
+                useSafeCalls = sourceType.isMarkedNullable && (targetType.isMarkedNullable || defaultValue != null),
                 getInnerConversion = { sourceElementType, targetElementType ->
                     buildCollectionElementConversion(
                         logger = logger,

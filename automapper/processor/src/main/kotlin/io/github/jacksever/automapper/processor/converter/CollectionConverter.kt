@@ -34,12 +34,14 @@ internal object CollectionConverter {
     /**
      * Attempts to generate a conversion expression for collection types (List, Set)
      *
+     * @param useSafeCalls whether chained calls must preserve a nullable intermediate result
      * @param getInnerConversion builds a complete expression for an element named `value`,
      * or an empty block when no element conversion is needed
      */
     fun getConversion(
         sourceType: KSType,
         targetType: KSType,
+        useSafeCalls: Boolean,
         getInnerConversion: (
             sourceType: KSType,
             targetType: KSType,
@@ -73,17 +75,20 @@ internal object CollectionConverter {
                         packageName = "kotlin.collections",
                         simpleName = if (targetKind == CollectionKind.SET) "mutableSetOf" else "mutableListOf",
                     )
+
                     add(".mapTo(%M()) { value -> %L }", factory, innerConversion)
                 } else {
                     add(if (targetKind == CollectionKind.SET) ".toMutableSet()" else ".toMutableList()")
                 }
             } else {
                 val elementExpression =
-                    innerConversion.takeIf { it.isNotEmpty() } ?: CodeBlock.of("value")
+                    innerConversion.takeIf { expression -> expression.isNotEmpty() }
+                        ?: CodeBlock.of("value")
+
                 add(".map { value -> %L }", elementExpression)
 
                 if (targetKind == CollectionKind.SET) {
-                    add(".toSet()")
+                    add(if (useSafeCalls) "?.toSet()" else ".toSet()")
                 }
             }
         }
