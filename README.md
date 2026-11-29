@@ -144,7 +144,7 @@ See the [release notes](https://github.com/jacksever/kotlin-automapper/releases)
 
 ## Examples and Contributing
 
-Explore the [sample module](sample) for mappings between domain, entity, and UI models. The [behavior tests](sample/src/jvmTest/kotlin/io/github/jacksever/automapper/sample) cover mapping results, including generics, collections, nullability, and custom converters.
+Explore the [sample module](sample) for mappings between domain, entity, and UI models. The [behavior tests](sample/src/jvmTest/README.md) cover mapping results, including generics, collections, nullability, and custom converters.
 
 ```shell
 ./gradlew :sample:jvmTest :automapper:processor:test

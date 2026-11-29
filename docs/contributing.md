@@ -44,12 +44,14 @@ Platform checks depend on host capabilities and installed tooling. Do not interp
 
 ### Testing strategy
 
-| Change                        | Where to test it                                                                                               |
-|-------------------------------|----------------------------------------------------------------------------------------------------------------|
-| Valid mapping behavior        | `sample/src/jvmTest`: model fixtures, module declarations, and value assertions                                |
-| Expected invalid declarations | Processor `ProcessorDiagnosticTest`: isolated KSP input with assertions on failure and the relevant diagnostic |
-| Documentation                 | Strict Zensical build, working links/anchors, and a local browser preview                                      |
-| Platform integration          | A reproducer for the affected target/source sets; JVM behavior tests alone do not cover it                     |
+| Change                        | Where to test it                                                                                                         |
+|-------------------------------|--------------------------------------------------------------------------------------------------------------------------|
+| Valid mapping behavior        | `sample/src/jvmTest`: model fixtures, module declarations, and value assertions                                          |
+| Expected invalid declarations | Processor mapper, converter, and generic diagnostic tests: isolated KSP input, failure status, and diagnostic assertions |
+| Documentation                 | Strict Zensical build, working links/anchors, and a local browser preview                                                |
+| Platform integration          | A reproducer for the affected target/source sets; JVM behavior tests alone do not cover it                               |
+
+The [test organization and style guide](https://github.com/jacksever/kotlin-automapper/blob/main/sample/src/jvmTest/README.md) lists the feature packages, coverage areas, and conventions for both suites. Use one `Given / When / Then` sequence, named arguments, explicit expected values, and deterministic inputs. Keep KDoc on model declarations and test classes.
 
 For behavior changes, add a regression test showing the old failure and the intended result. Cover both directions only when both are meaningful. Assert null handling, converter selection, generics, or reference semantics when they are part of the change; avoid asserting every formatting detail of generated source.
 
