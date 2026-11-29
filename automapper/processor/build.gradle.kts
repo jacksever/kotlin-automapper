@@ -10,7 +10,7 @@ automapper {
         id = "processor"
         name = "Kotlin AutoMapper Processor"
         description =
-            "The KSP processor for Kotlin AutoMapper, which generates mapping extension functions"
+            "KSP processor for Kotlin AutoMapper, generating Kotlin extension functions for compile-time object mapping in Kotlin Multiplatform"
     }
 }
 

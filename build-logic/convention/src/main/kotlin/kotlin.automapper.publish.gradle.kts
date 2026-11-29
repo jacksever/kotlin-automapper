@@ -39,7 +39,7 @@ afterEvaluate {
             licenses {
                 license {
                     name.set("The Apache License, Version 2.0")
-                    url.set("http://www.apache.org/licenses/LICENSE-2.0.txt")
+                    url.set("https://www.apache.org/licenses/LICENSE-2.0.txt")
                 }
             }
 
@@ -48,14 +48,12 @@ afterEvaluate {
                     id.set("jacksever")
                     name.set("Alexander Gorodnikov")
                     email.set("alexander.gorodnikov@gmail.com")
-                    organization.set("GitHub")
-                    organizationUrl.set("https://github.com/jacksever")
                 }
             }
 
             scm {
-                connection.set("scm:git:github.com/jacksever/kotlin-automapper.git")
-                developerConnection.set("scm:git:ssh://github.com/jacksever/kotlin-automapper.git")
+                connection.set("scm:git:https://github.com/jacksever/kotlin-automapper.git")
+                developerConnection.set("scm:git:ssh://git@github.com/jacksever/kotlin-automapper.git")
                 url.set("https://github.com/jacksever/kotlin-automapper/tree/main")
             }
 
