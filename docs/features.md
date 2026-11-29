@@ -1,20 +1,47 @@
--   **Kotlin Multiplatform First:** Works seamlessly across a wide range of targets:
-    -   **Android** & **JVM/Desktop**
-    -   **JavaScript** (Browser & Node.js)
-    -   **Wasm** (JS & Wasi)
-    -   **iOS**, **macOS**, **watchOS**, **tvOS**
-    -   **Linux**
--   **Type-Safe & Compile-Time Verified:** All mappings are generated and validated by KSP at compile time. No reflection, no runtime errors.
--   **Zero Runtime Dependencies:** The annotation library is `SOURCE`-only and adds no overhead to your production app.
--   **Broad Class Support:** Out-of-the-box support for `data`, `enum`, and `sealed` classes, including complex nested hierarchies.
--   **Generic Type Support:** Preserve concrete type arguments and open type parameters across data classes, sealed hierarchies, collections, converters, and runtime defaults. See [Generic Mapping](advanced/generic-mapping.md).
--   **Powerful Mapping Customization:**
-    -   **Property Renaming:** Easily map properties with different names using `@PropertyMapping`.
-    -   **Default Values:** Provide fallback values for missing or `null` properties with `@DefaultValue`.
--   **Advanced Type Conversion:**
-    -   **Custom Converters:** Define your own conversion logic for complex types (like `Uuid` or `Instant`) using `@AutoConverter`.
-    -   **Automatic Primitive Conversion:** Handles conversions between primitives like `Int`, `Long`, `String` automatically.
--   **Smart & Safe Generation:**
-    -   **Bidirectional Mapping:** Generate forward and reverse mappings with a single `reversible = true` flag.
-    -   **Visibility Control:** Generated code automatically inherits the visibility (`public` or `internal`) of your `@AutoMapperModule`.
-    -   **`@OptIn` Propagation:** Automatically propagates `@OptIn` annotations from your custom converters to the generated functions, ensuring compile-time safety for experimental APIs.
+---
+title: Object mapping capabilities
+description: Choose the right Kotlin AutoMapper feature for DTO mapping, property names, nullability, collections, custom converters, generic models, and sealed hierarchies.
+---
+
+# Object mapping capabilities
+
+Start with name-based constructor mapping, then add rules only where your models differ. This page links each capability to a working example and its important constraints.
+
+## Choose a mapping feature
+
+| Your models need…                       | Use                                                                             | What to expect                                                                      |
+|-----------------------------------------|---------------------------------------------------------------------------------|-------------------------------------------------------------------------------------|
+| Matching properties on two data classes | [Data class mapping](guides/data-classes.md)                                    | A target primary-constructor call, with matching source properties as arguments     |
+| Different property names                | [Property mappings](advanced/property-mapping.md)                               | Explicit `from` → `to` rules, reversed for the reverse direction                    |
+| Only one conversion direction           | [Mapping directions](advanced/unidirectional-mapping.md)                        | `reversible = false` generates only the declared direction                          |
+| Missing fields or nullable inputs       | [Defaults](advanced/default-values.md) and [nullability](guides/nullability.md) | Constructor defaults, nullable values, inline fallbacks, or runtime parameters      |
+| A domain-specific representation        | [Custom converters](advanced/custom-type-conversion.md)                         | Registered `@AutoConverter` functions used for properties or collection elements    |
+| Lists, sets, or mutable containers      | [Collections](guides/collections.md)                                            | Element conversion and supported container transformations                          |
+| Generic models and converters           | [Generic mapping](advanced/generic-mapping.md)                                  | Resolved arguments, preserved type parameters, bounds, and supported projections    |
+| Enum or sealed variants                 | [Enums and sealed hierarchies](guides/enums-and-sealed.md)                      | Generated `when` branches matched by member names or explicit rules                 |
+| A flat source and a nested target       | [Nested object mapping](advanced/nested-object-mapping.md)                      | Construction of a missing required nested object from flat source properties        |
+| Traceable generated code                | [Generated code reference](reference/generated-code.md)                         | Source file headers, KDoc links, module visibility, and predictable extension names |
+
+## What happens at build time
+
+KSP reads annotated module interfaces and produces Kotlin source. Kotlin then compiles those extensions along with your application. You can open the generated files and test them like hand-written functions.
+
+The generated mapping calls constructors, conversion functions, or your converters directly. There is no runtime mapper registry or reflective property lookup. Allocations and exceptions still depend on that generated code: new objects and transformed collections allocate, converters can throw, and nullable-to-required assignments can fail if no fallback is provided.
+
+## What to check before adopting it
+
+<div class="grid cards" markdown>
+
+-   **Build and platform setup**
+
+    Keep annotations and processor versions aligned. Configure KSP for the module and compilation that owns your declarations.
+
+    [Installation](setup.md) · [Kotlin Multiplatform](platforms/kotlin-multiplatform.md)
+
+-   **Data semantics**
+
+    Decide whether a reverse conversion is meaningful, whether null is allowed, and whether collections can share references.
+
+    [Mapping directions](advanced/unidirectional-mapping.md) · [Limitations](reference/limitations.md)
+
+</div>

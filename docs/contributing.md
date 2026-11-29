@@ -1,29 +1,89 @@
+---
+title: Contributing, testing, and documentation
+description: Contribute to Kotlin AutoMapper with reproducible bug reports, focused mapping tests, processor diagnostics, documentation previews, and clear pull requests.
+---
+
 # Contributing to Kotlin AutoMapper
 
-First off, thank you for considering contributing to Kotlin AutoMapper! It's people like you that make such a project great.
+Contributions can be a reproducible bug report, a clearer example, a documentation fix, or a code change. Discuss substantial behavior or API changes in an [issue](https://github.com/jacksever/kotlin-automapper/issues) before investing in an implementation.
 
-## Where to Start?
+## Report a bug
 
-If you've noticed a bug or have a feature request, please [open a new issue](https://github.com/jacksever/kotlin-automapper/issues/new/choose). It's generally best to discuss your proposal before you start writing code.
+Include enough information to reproduce the mapping independently:
 
-## Making Changes
+- AutoMapper, Kotlin, KSP, Gradle, and Gradle runtime JDK versions.
+- Target platform and the source set containing the mapper and its call site.
+- Small source and target model declarations.
+- The complete mapper annotation and registered converter signatures/implementations.
+- Expected behavior, actual generated code or result, and the first relevant build diagnostic.
+- A minimal project or test when the issue depends on Gradle/source-set configuration.
 
-1.  Fork the repository and create your branch from `main`.
-2.  Make your changes.
-3.  Ensure your code follows the project's coding style.
-4.  Submit a pull request to the `main` branch.
+Remove credentials and private data. Report security concerns through the repository's [security policy](https://github.com/jacksever/kotlin-automapper/blob/main/SECURITY.md), rather than posting sensitive details in a public issue.
 
-## Running Tests
+[Open an issue](https://github.com/jacksever/kotlin-automapper/issues/new){ .md-button }
 
-Run all project checks with `./gradlew check`.
+## Propose a feature
 
-- `./gradlew :sample:jvmTest` checks the behavior of generated mappers.
-- `./gradlew :automapper:processor:test` checks processor diagnostics by running KSP over isolated invalid sources in the test JVM. The KSP runtime uses the same version as the processor API.
+Show the input models, the declaration you would like to write, and the generated function you expect. Explain null handling, reverse mapping, generic types, collection semantics, and platform requirements where relevant. This helps separate a generally useful generation rule from application-specific business logic.
 
-Add invalid examples to `ProcessorDiagnosticTest` and assert the expected processing failure and diagnostic message. Source examples are written to a temporary directory and do not become part of the test suite's own compilation. Keep checks of generated mapper behavior in `sample/src/jvmTest`.
+## Work on the project
 
-## Code of Conduct
+Use the checked-in Gradle wrapper and a build JDK compatible with Gradle, Kotlin, and KSP. The [CI workflow](https://github.com/jacksever/kotlin-automapper/blob/main/.github/workflows/build-and-test.yml) records the JDK used for project verification:
 
-This project and everyone participating in it is governed by the [Code of Conduct](https://jacksever.github.io/kotlin-automapper/code_of_conduct). By participating, you are expected to uphold this code.
+```shell
+./gradlew :sample:jvmTest :automapper:processor:test
+```
 
-We look forward to your contributions!
+The CI workflow runs broader checks and public API compatibility validation:
+
+```shell
+./gradlew check checkLegacyAbi
+```
+
+Platform checks depend on host capabilities and installed tooling. Do not interpret a target skipped on your host as having passed. Run `./gradlew updateLegacyAbi` only for an intentional public API change, and include the resulting ABI files for review.
+
+### Testing strategy
+
+| Change                        | Where to test it                                                                                               |
+|-------------------------------|----------------------------------------------------------------------------------------------------------------|
+| Valid mapping behavior        | `sample/src/jvmTest`: model fixtures, module declarations, and value assertions                                |
+| Expected invalid declarations | Processor `ProcessorDiagnosticTest`: isolated KSP input with assertions on failure and the relevant diagnostic |
+| Documentation                 | Strict Zensical build, working links/anchors, and a local browser preview                                      |
+| Platform integration          | A reproducer for the affected target/source sets; JVM behavior tests alone do not cover it                     |
+
+For behavior changes, add a regression test showing the old failure and the intended result. Cover both directions only when both are meaningful. Assert null handling, converter selection, generics, or reference semantics when they are part of the change; avoid asserting every formatting detail of generated source.
+
+### Code organization
+
+The annotation module defines the public API. In the processor, collectors read declarations, resolvers handle type/signature decisions, builders produce Kotlin source, and helpers/converters assemble property expressions. Keep a new rule in the appropriate layer and add KDoc where it clarifies its contract.
+
+Follow the surrounding Kotlin style and use descriptive lambda parameter names. Keep processor diagnostics useful to someone who only sees their own models and build output.
+
+## Preview the documentation
+
+From the repository root, create an environment and install the shared documentation dependency:
+
+```shell
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r docs/requirements.txt
+zensical serve
+```
+
+Open `http://localhost:8000/`. Changes to Markdown are reloaded during development. Before submitting, run:
+
+```shell
+zensical build --clean --strict
+```
+
+Use [Zensical authoring features](https://zensical.org/docs/authoring/) where they improve comprehension: tabs for alternatives, admonitions for important constraints, and cards for navigation. Keep code examples accurate and avoid claims stronger than the implementation or tests support.
+
+Each content page has a distinct title and description. Preserve existing page URLs and useful anchors, or provide a deliberate migration for links. Keep release version literals in the existing catalog examples in `README.md` and `docs/setup.md`, which the release preparation workflow updates.
+
+The site also generates Markdown copies and an `llms.txt` index through Zensical. These improve access to the documentation as text; they do not guarantee search ranking or recommendations by AI systems.
+
+## Submit a pull request
+
+Create a focused branch from `main`, explain the problem and resulting behavior, and report what you tested. Include documentation updates for user-visible behavior. Keep unrelated refactors out of the change so reviewers can assess its purpose.
+
+Participation follows the [Code of Conduct](code_of_conduct.md). The project is licensed under [Apache 2.0](https://github.com/jacksever/kotlin-automapper/blob/main/LICENSE).

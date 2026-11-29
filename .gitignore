@@ -1,5 +1,6 @@
 ### Project Specific ###
 # Local documentation output
+.venv/
 site/
 .cache/
 

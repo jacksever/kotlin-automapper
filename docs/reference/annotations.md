@@ -1,0 +1,97 @@
+---
+title: Annotation API reference
+description: Reference for AutoMapperModule, AutoMapper, AutoConverter, PropertyMapping, DefaultValue, and DefaultValueSource, with defaults, valid declarations, and guide links.
+---
+
+# Annotation API reference
+
+All public annotations and `DefaultValueSource` are in `io.github.jacksever.automapper.annotation`, supplied by the `annotation` artifact. Annotations have source retention and configure build-time generation.
+
+## `AutoMapperModule`
+
+Marks the interface containing mapping declarations.
+
+| Argument     | Type               | Default | Purpose                                                       |
+|--------------|--------------------|---------|---------------------------------------------------------------|
+| `converters` | `Array<KClass<*>>` | `[]`    | Owners of converter functions available throughout the module |
+
+```kotlin
+@AutoMapperModule
+internal interface UserMapperModule {
+
+    @AutoMapper
+    fun map(source: User): UserDto
+}
+```
+
+An `internal` module generates internal functions; otherwise generated functions are public. Keep modules public or internal as intended for your API. Only annotated methods declared in the module are collected; inherited mapper declarations are not a module-composition mechanism.
+
+## `AutoMapper`
+
+Marks a mapper declaration with one source parameter and an explicit target return type. Root source and target types must be non-nullable.
+
+| Argument           | Type                     | Default | Purpose                                                                        |
+|--------------------|--------------------------|---------|--------------------------------------------------------------------------------|
+| `reversible`       | `Boolean`                | `true`  | Also generate the reverse extension                                            |
+| `converters`       | `Array<KClass<*>>`       | `[]`    | Additional converter owners for this mapping                                   |
+| `defaultValues`    | `Array<DefaultValue>`    | `[]`    | Values for missing properties or required null fallbacks in the forward target |
+| `propertyMappings` | `Array<PropertyMapping>` | `[]`    | Rename properties, enum entries, or sealed leaves                              |
+
+The declaration's method name appears in diagnostics, KDoc source links, and disambiguating JVM names. It does not set the Kotlin extension name. Root strategies support data/data, enum/enum, and sealed/sealed pairs; generic arguments are resolved within those strategies.
+
+[Quick start](../how-to-use.md) · [Directions](../advanced/unidirectional-mapping.md) · [Generated names](generated-code.md)
+
+## `AutoConverter`
+
+Marks a conversion function inside a registered owner. It has no arguments.
+
+```kotlin
+object CodeConverter {
+
+    @AutoConverter
+    fun normalize(value: String): String = value.trim()
+}
+```
+
+Use one input parameter and a non-Unit result. The generated file must be able to call the function. Registration does not create converter instances; prefer callable functions on an `object`. Generic and inherited converter functions are supported within the resolver's constraints.
+
+[Registration and selection](../advanced/custom-type-conversion.md) · [Generic converters](../advanced/generic-mapping.md#generic-converters)
+
+## `PropertyMapping`
+
+Nested configuration used inside `AutoMapper.propertyMappings`.
+
+| Argument | Type     | Required | Purpose                        |
+|----------|----------|----------|--------------------------------|
+| `from`   | `String` | Yes      | Source property or member name |
+| `to`     | `String` | Yes      | Target property or member name |
+
+```kotlin
+PropertyMapping(from = "fullName", to = "name")
+```
+
+Names are not nested property paths. Automatic reverse generation flips `from` and `to`.
+
+[Property and member renaming](../advanced/property-mapping.md)
+
+## `DefaultValue`
+
+Nested configuration used inside `AutoMapper.defaultValues`.
+
+| Argument   | Type                 | Default  | Purpose                                                    |
+|------------|----------------------|----------|------------------------------------------------------------|
+| `property` | `String`             | Required | Forward target constructor property name                   |
+| `value`    | `String`             | `""`     | Text formatted as a target-typed inline/default expression |
+| `source`   | `DefaultValueSource` | `INLINE` | How the value is supplied                                  |
+
+Use an explicit suitable `value` for `INLINE` and `PARAMETER_WITH_DEFAULT`; `PARAMETER` takes its value at the call site. Default rules are not copied to the reverse direction.
+
+## `DefaultValueSource`
+
+| Entry                    | Meaning                                                         |
+|--------------------------|-----------------------------------------------------------------|
+| `INLINE`                 | Emit a value expression directly into the generated mapping     |
+| `PARAMETER`              | Add a required parameter of the resolved target property's type |
+| `PARAMETER_WITH_DEFAULT` | Add an optional parameter with the formatted default expression |
+
+Runtime parameters are currently supported for data-class target roots. See [default values](../advanced/default-values.md) for complete examples and the distinction between fallbacks and overrides.

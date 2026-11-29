@@ -1,11 +1,15 @@
 [project]
 # Project information
 site_name = "Kotlin AutoMapper"
-site_description = "Boilerplate-free, type-safe object mapping for Kotlin Multiplatform. A KSP annotation processor that automatically generates conversion code for data, enum, and sealed classes"
+site_description = "Generate Kotlin object and DTO mapping extensions with KSP. Guides for data classes, enums, sealed hierarchies, converters, generics, and Kotlin Multiplatform."
 site_author = "Alexander Gorodnikov"
 site_url = "https://jacksever.github.io/kotlin-automapper/"
 
-extra_css = ["stylesheets/logo.css"]
+extra_css = ["stylesheets/logo.css", "stylesheets/documentation.css"]
+exclude_docs = """
+overrides/**
+requirements.txt
+"""
 
 # Repository
 repo_name = "jacksever/kotlin-automapper"
@@ -17,19 +21,37 @@ copyright = "Copyright &copy; 2026 Alexander Gorodnikov"
 # Navigation
 nav = [
     { "Overview" = "index.md" },
-    { "Features" = "features.md" },
-    { "Setup" = "setup.md" },
-    { "How to Use" = "how-to-use.md" },
-    { "Advanced Usage" = [
-        { "Unidirectional Mapping" = "advanced/unidirectional-mapping.md" },
-        { "Property Mapping" = "advanced/property-mapping.md" },
-        { "Default Values" = "advanced/default-values.md" },
-        { "Custom Type Conversion" = "advanced/custom-type-conversion.md" },
-        { "Generic Mapping" = "advanced/generic-mapping.md" },
-        { "Nested Object Mapping" = "advanced/nested-object-mapping.md" },
+    { "Getting started" = [
+        { "Capabilities" = "features.md" },
+        { "Installation" = "setup.md" },
+        { "Your first mapper" = "how-to-use.md" },
+        { "Kotlin Multiplatform" = "platforms/kotlin-multiplatform.md" },
     ] },
-    { "Contributing" = "contributing.md" },
-    { "Code of Conduct" = "code_of_conduct.md" }
+    { "Mapping guides" = [
+        { "Data classes" = "guides/data-classes.md" },
+        { "Mapping directions" = "advanced/unidirectional-mapping.md" },
+        { "Property renaming" = "advanced/property-mapping.md" },
+        { "Nullability" = "guides/nullability.md" },
+        { "Default values" = "advanced/default-values.md" },
+        { "Custom converters" = "advanced/custom-type-conversion.md" },
+        { "Collections" = "guides/collections.md" },
+        { "Enums and sealed hierarchies" = "guides/enums-and-sealed.md" },
+        { "Nested objects" = "advanced/nested-object-mapping.md" },
+        { "Generic types" = "advanced/generic-mapping.md" },
+        { "DTO-to-domain recipe" = "recipes.md" },
+    ] },
+    { "Reference" = [
+        { "Annotations" = "reference/annotations.md" },
+        { "Conversions" = "reference/conversions.md" },
+        { "Generated code" = "reference/generated-code.md" },
+        { "Limitations" = "reference/limitations.md" },
+    ] },
+    { "Help and community" = [
+        { "Troubleshooting" = "troubleshooting.md" },
+        { "FAQ" = "faq.md" },
+        { "Contributing" = "contributing.md" },
+        { "Code of Conduct" = "code_of_conduct.md" },
+    ] },
 ]
 
 # Configuration
@@ -40,7 +62,11 @@ favicon = "assets/brand/favicon.svg"
 features = [
     "navigation.top",
     "navigation.path",
-    "navigation.expand",
+    "navigation.sections",
+    "navigation.footer",
+    "toc.follow",
+    "content.code.copy",
+    "content.tabs.link",
     "navigation.instant",
     "navigation.instant.progress",
     "search.share",
@@ -81,13 +107,23 @@ toggle.name = "Switch to system preference"
 [project.extra.consent]
 title = "Cookie consent"
 description = """
-We use cookies to recognize your repeated visits and preferences, as well
-as to measure the effectiveness of our documentation and whether users
-find what they're searching for. With your consent, you're helping us to
-make our documentation better.
+With your consent, this site can contact GitHub to display repository statistics.
+Your theme and consent choices are saved in your browser. No analytics service
+is configured for this documentation site.
 """
 actions = [
     "accept",
     "reject",
     "manage"
 ]
+
+# Native Markdown exports for reading, copying, and documentation tools
+[project.plugins.llmstxt]
+full_output = "llms-full.txt"
+markdown_description = "Use these guides for Kotlin AutoMapper behavior and configuration. Match the documentation to your installed release; main can contain unreleased changes."
+
+[project.plugins.llmstxt.sections]
+"Getting started" = ["index.md", "features.md", "setup.md", "how-to-use.md", "platforms/*.md"]
+"Mapping guides" = ["guides/*.md", "advanced/*.md", "recipes.md"]
+"Reference" = ["reference/*.md"]
+"Help and community" = ["troubleshooting.md", "faq.md", "contributing.md", "code_of_conduct.md"]

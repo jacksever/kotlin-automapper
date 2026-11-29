@@ -69,7 +69,7 @@ Generated extensions use the mapper module's package. Their visibility is `inter
 
 ## Installation
 
-For a Kotlin/JVM project, use a Gradle version catalog and run Gradle with JDK 21.
+For a Kotlin/JVM project, use a Gradle version catalog.
 
 Add these entries to `gradle/libs.versions.toml`:
 
@@ -103,10 +103,6 @@ repositories {
 dependencies {
     implementation(libs.kotlin.automapper.annotation)
     ksp(libs.kotlin.automapper.processor)
-}
-
-kotlin {
-    jvmToolchain(21)
 }
 ```
 
@@ -142,7 +138,7 @@ Generated code keeps Kotlin's runtime behavior: `String.toInt()` can fail, a nul
 
 The annotation module declares JVM, JavaScript, Wasm JS/WASI, iOS, macOS, watchOS, tvOS, and Linux targets. Kotlin Android projects consume the JVM artifact. The KSP processor runs on the JVM during the build; configure KSP for the target compilations where you need generated mappings.
 
-The repository's [version catalog](gradle/libs.versions.toml) records the Kotlin and KSP versions used by this branch. The [Gradle wrapper](gradle/wrapper/gradle-wrapper.properties) defines its Gradle version. Building the processor requires JDK 21.
+The repository's [version catalog](gradle/libs.versions.toml) records the Kotlin and KSP versions used by this branch. The [Gradle wrapper](gradle/wrapper/gradle-wrapper.properties) defines its Gradle version. See the [installation guide](https://jacksever.github.io/kotlin-automapper/setup/#2-configure-the-module) for the published processor's build-JVM requirement. Generated mapping functions are compiled with your application's JVM target.
 
 See the [release notes](https://github.com/jacksever/kotlin-automapper/releases) for the toolchain changes in published versions.
 

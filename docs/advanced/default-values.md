@@ -1,117 +1,132 @@
-# Providing Default Values
-
-AutoMapper provides a powerful `@DefaultValue` annotation to handle scenarios where a source property is missing or `null`. This allows you to ensure data integrity and avoid nullable types in your target models.
-
-`@DefaultValue` is configured with a `DefaultValueSource` enum, which determines how the default value is provided to the mapper.
-
+---
+title: Default values and runtime mapping parameters
+description: Provide missing target values and null fallbacks with DefaultValue. Compare inline, required parameter, optional parameter, and Kotlin constructor default behavior.
 ---
 
-## Inline Source
+# Default values and runtime parameters
 
-This is the simplest and default mode, corresponding to `DefaultValueSource.INLINE`. The value is hardcoded directly into the generated mapper function.
+`DefaultValue` supplies a value when a target constructor property has no matching source property, or supplies a null fallback when its mapped result must be non-null. It is configured inside `@AutoMapper.defaultValues`.
 
-!!! tip
-    Use this for static, unchanging default values, like statuses, roles, or empty strings.
+## Choose a value source
 
-*Models:*
+| Mode                       | Generated API                                        | Use it for                                              |
+|----------------------------|------------------------------------------------------|---------------------------------------------------------|
+| `INLINE` (default)         | The value is written into the constructor expression | Fixed labels, numeric values, enum entries              |
+| `PARAMETER`                | A required mapping-function parameter                | Tenant IDs or request context supplied at the call site |
+| `PARAMETER_WITH_DEFAULT`   | An optional parameter with a default expression      | A conventional fallback callers can override            |
+| Kotlin constructor default | The argument is omitted when no source/rule exists   | Defaults already owned by the target model              |
+
+Annotations are imported from `io.github.jacksever.automapper.annotation`. Runtime parameter modes currently require a **data-class target root**.
+
+## Inline values
+
 ```kotlin
-enum class Role { ADMIN, GUEST }
+enum class Role { GUEST, ADMIN }
 
-// Domain: nullable address, no role
 data class User(val id: Long, val address: String?)
-
-// Data Layer: non-nullable address, has a role
 data class UserEntity(val id: Long, val address: String, val role: Role)
+
+@AutoMapperModule
+internal interface UserMapperModule {
+
+    @AutoMapper(
+        reversible = false,
+        defaultValues = [
+            DefaultValue(property = "role", value = "GUEST"),
+            DefaultValue(property = "address", value = "Unknown"),
+        ],
+    )
+    fun userMapper(source: User): UserEntity
+}
 ```
 
-*Mapping Definition:*
-```kotlin
-import io.github.jacksever.automapper.annotation.DefaultValue
-import io.github.jacksever.automapper.annotation.DefaultValueSource
+The generated constructor uses `address = address ?: "Unknown"` and `role = Role.GUEST`. A non-null source address wins over the fallback.
 
-@AutoMapper(
-    defaultValues = [
-        // Provides a value for 'role' which is missing in the source
-        DefaultValue(
-            property = "role", 
-            value = "Role.GUEST", 
-            source = DefaultValueSource.INLINE
-        ),
-        // Provides a value for 'address' if it's null
-        DefaultValue(
-            property = "address", 
-            value = "Unknown",
-            source = DefaultValueSource.INLINE
-        )
-    ]
+### How value strings become Kotlin code
+
+| Target type | Example `value`             | Interpretation                                                            |
+|-------------|-----------------------------|---------------------------------------------------------------------------|
+| `String`    | `"Unknown"`                 | A quoted Kotlin string literal is generated; do not add expression syntax |
+| `Char`      | `"X"`                       | A single character literal                                                |
+| Enum        | `"GUEST"` or `"Role.GUEST"` | Member of the target enum type                                            |
+| Sealed type | `"Empty"`                   | Member reference such as `Result.Empty`; suitable for an object leaf      |
+| Other types | `"0"`, `"42L"`, `"true"`    | Kotlin code emitted as an expression                                      |
+
+Values are not an arbitrary expression language with automatic imports. Referenced symbols must resolve in the generated file. Prefer runtime parameters or converters for computed objects, complex expressions, or special character handling.
+
+## Required runtime values
+
+```kotlin
+data class Document(val title: String)
+data class StoredDocument(val title: String, val tenantId: String)
+
+@AutoMapperModule
+internal interface DocumentMapperModule {
+
+    @AutoMapper(
+        reversible = false,
+        defaultValues = [
+            DefaultValue(property = "tenantId", source = DefaultValueSource.PARAMETER),
+        ],
+    )
+    fun documentMapper(source: Document): StoredDocument
+}
+```
+
+The generated extension has the signature:
+
+```kotlin
+internal fun Document.asStoredDocument(tenantId: String): StoredDocument
+```
+
+Call it with the value available to your application:
+
+```kotlin
+val result = Document(title = "Notes").asStoredDocument(tenantId = "tenant-7")
+```
+
+The runtime parameter type is the resolved target constructor type, including generic arguments. The mapper declaration itself still has exactly one source parameter.
+
+## Optional runtime fallbacks
+
+```kotlin
+data class OptionalLabel(val label: String?)
+data class RequiredLabel(val label: String)
+
+@AutoMapperModule
+internal interface LabelMapperModule {
+
+    @AutoMapper(
+        reversible = false,
+        defaultValues = [
+            DefaultValue(
+                value = "Untitled",
+                property = "label",
+                source = DefaultValueSource.PARAMETER_WITH_DEFAULT,
+            ),
+        ],
+    )
+    fun labelMapper(source: OptionalLabel): RequiredLabel
+}
+```
+
+The generated function qualifies the source property to avoid shadowing:
+
+```kotlin
+internal fun OptionalLabel.asRequiredLabel(label: String = "Untitled"): RequiredLabel = RequiredLabel(
+    label = this.label ?: label,
 )
-fun userMapper(user: User): UserEntity
 ```
 
-*Generated Code:*
-```kotlin
-fun User.asUserEntity(): UserEntity = UserEntity(
-    id = id,
-    address = address ?: "Unknown",
-    role = Role.GUEST
-)
-```
+Call `source.asRequiredLabel()` for the default, or `source.asRequiredLabel(label = "No title")` to supply a different fallback. It remains a fallback, so an existing non-null source value is retained.
 
----
+## Rules that are easy to miss
 
-## Parameter Source
+- `property` names the target constructor property, including after a rename.
+- A Kotlin constructor default is used only when the argument is omitted, not automatically when a matching source property is null.
+- A nullable target can retain null; an explicit fallback is used for a null mapped value when the target requires non-null.
+- Fallbacks do not catch exceptions from converters or parsing functions.
+- Default rules are not copied into automatically generated reverse mappings.
+- Outer rules are not automatically forwarded into a recursively constructed nested object. Use a suitable constructor default, a separate mapping, or a converter for nested policies.
 
-For dynamic scenarios, you can configure `@DefaultValue` to add parameters to the generated function, allowing you to provide default values at runtime.
-
-!!! example "Use Cases"
-    - Providing a tenant ID or user ID that is only known at runtime.
-    - Using a dynamic configuration value as a fallback.
-    - Injecting a dependency from a DI container in your application layer.
-
-### Required Parameter
-
-This mode, corresponding to `DefaultValueSource.PARAMETER`, adds a **required** parameter to the mapping function. The compiler will force you to provide a value every time you call the mapper.
-
-*Mapping Definition:*
-```kotlin
-@AutoMapper(
-    defaultValues = [
-        DefaultValue(
-            property = "id",
-            source = DefaultValueSource.PARAMETER
-        )
-    ]
-)
-fun userMapper(user: User): UserEntity
-```
-
-*Generated Function Signature:*
-```kotlin
-fun User.asUserEntity(id: String): UserEntity
-```
-
-### Optional Parameter
-
-This mode, corresponding to `DefaultValueSource.PARAMETER_WITH_DEFAULT`, adds an **optional** parameter with a compile-time default. You can override it at runtime, but you don't have to.
-
-*Mapping Definition:*
-```kotlin
-@AutoMapper(
-    defaultValues = [
-        DefaultValue(
-            property = "address",
-            value = "Not Provided",
-            source = DefaultValueSource.PARAMETER_WITH_DEFAULT
-        )
-    ]
-)
-fun userMapper(user: User): UserEntity
-```
-
-*Generated Function Signature:*
-```kotlin
-fun User.asUserEntity(address: String = "Not Provided"): UserEntity
-```
-
-!!! warning "Property Shadowing"
-    When a runtime parameter has the same name as a property in the source object (like `address` in the example above), the processor correctly generates `this.address ?: address`. This ensures the source property's value is used if it's not `null`, and the runtime parameter is used only as a fallback.
+[Nullability guide](../guides/nullability.md) · [Mapping directions](unidirectional-mapping.md) · [Generic runtime defaults](generic-mapping.md#runtime-defaults)

@@ -1,0 +1,50 @@
+---
+title: Built-in conversions and precedence
+description: Look up supported Kotlin primitive conversions and the order of custom converters, list and set transformations, object mapper calls, and direct assignments.
+---
+
+# Conversion reference
+
+AutoMapper resolves each matched source property against the corresponding target constructor parameter. A registered custom converter is considered first; built-in conversions handle the remaining supported pairs.
+
+## Built-in primitive conversions
+
+This is the current supported table, not every conversion available in Kotlin:
+
+| Source    | Targets                                     | Generated operation                                             |
+|-----------|---------------------------------------------|-----------------------------------------------------------------|
+| `String`  | `Int`, `Long`, `Float`, `Double`, `Boolean` | `toInt()`, `toLong()`, `toFloat()`, `toDouble()`, `toBoolean()` |
+| `Int`     | `Long`, `String`                            | `toLong()`, `toString()`                                        |
+| `Long`    | `Int`, `String`                             | `toInt()`, `toString()`                                         |
+| `Float`   | `Double`, `String`                          | `toDouble()`, `toString()`                                      |
+| `Double`  | `Float`, `String`                           | `toFloat()`, `toString()`                                       |
+| `Boolean` | `String`                                    | `toString()`                                                    |
+
+No automatic conversion is defined here for `Byte`, `Short`, unsigned numeric types, or `Char`. Compatible values can still be assigned directly. Supply a converter for other transformations.
+
+!!! warning "Kotlin's conversion semantics still apply"
+
+    Numeric string parsing can throw; narrowing numeric conversions can lose range or precision. `String.toBoolean()` is not strict validation: strings other than a case-insensitive `"true"` become false. Use a converter when invalid data should be rejected, replaced, or reported differently.
+
+## Property conversion order
+
+1. Resolve a suitable registered **custom converter**.
+2. For compatible exact types with no converter work needed, assign directly.
+3. Otherwise, try a registered built-in **primitive conversion**.
+4. Try supported **list/set container and element conversion**.
+5. For compatible types, assign directly. For eligible different custom object types, emit the conventional **`asTarget()` extension call**.
+6. If no suitable conversion can be generated for incompatible types, report a processing error.
+
+The custom object call assumes an accessible mapper exists. If it does not, Kotlin reports an unresolved extension during compilation. See [nested object mapping](../advanced/nested-object-mapping.md#convert-an-existing-nested-property).
+
+Nullability is applied around the selected conversion: safe calls, fallbacks, or non-null assertions may be added. A converter can return nullable output even when the input is non-null.
+
+## Assignability is not a request to copy
+
+A `Dog` value can be passed to an `Animal` parameter when Kotlin considers it assignable. Likewise, matching generic values and compatible containers can be passed directly. This preserves references unless a converter or container transformation is required.
+
+## Root mappings versus property conversions
+
+`@AutoMapper` root declarations use matching data, enum, or sealed strategies. A primitive pair such as `String -> Int` is a supported **property conversion**, not a root data-class mapper declaration. Wrap values in models or use an ordinary function when you only need a scalar conversion.
+
+[Collection conversions](../guides/collections.md) · [Custom converters](../advanced/custom-type-conversion.md) · [Null handling](../guides/nullability.md)
