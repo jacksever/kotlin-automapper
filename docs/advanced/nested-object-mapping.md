@@ -12,6 +12,7 @@ Two different mechanisms can handle nested structures: converting a source prope
 ```kotlin
 data class Address(val city: String)
 data class AddressDto(val city: String)
+
 data class User(val address: Address)
 data class UserDto(val address: AddressDto)
 

@@ -18,8 +18,8 @@ ksp = "2.3.14"
 kotlin-automapper = "0.11.0"
 
 [libraries]
-kotlin-automapper-annotation = { module = "io.github.jacksever.automapper:annotation", version.ref = "kotlin-automapper" }
 kotlin-automapper-processor = { module = "io.github.jacksever.automapper:processor", version.ref = "kotlin-automapper" }
+kotlin-automapper-annotation = { module = "io.github.jacksever.automapper:annotation", version.ref = "kotlin-automapper" }
 
 [plugins]
 kotlin-jvm = { id = "org.jetbrains.kotlin.jvm", version.ref = "kotlin" }
@@ -76,7 +76,9 @@ The shared `kotlin-automapper` version keeps the two artifacts aligned. You do n
 
 !!! info "Build JVM and application bytecode are different settings"
 
-    Use **JDK 21 for the Gradle process** with the published processor release shown above. Its processor artifact targets Java 21. Changing your application's `jvmTarget` does not change the JVM that loads KSP processors. The generated mapping code does not itself require you to target Java 21 in your application.
+    The published processor release shown above requires **Java 21 or newer** for the JVM that loads it: its class files and Gradle metadata target Java 21. This is a minimum, not a requirement to use exactly JDK 21. Choose a build JDK also supported by your Gradle and KSP versions.
+
+    The application's `jvmTarget` is a separate setting. Generated mapping functions are compiled with your application and do not themselves impose Java 21 bytecode. Runtime compatibility still depends on the application's complete code and dependencies, not on the mapper alone.
 
 ## 3. Build and use the generated extensions
 

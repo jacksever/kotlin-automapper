@@ -6,7 +6,7 @@ The [contributor guide](docs/contributing.md) covers bug reports, test placement
 
 ## Run focused checks
 
-Use JDK 21 and the checked-in Gradle wrapper:
+Use the checked-in Gradle wrapper and a build JDK compatible with Gradle, Kotlin, and KSP. The [CI workflow](.github/workflows/build-and-test.yml) records the JDK used for project verification:
 
 ```shell
 ./gradlew :sample:jvmTest :automapper:processor:test

@@ -28,7 +28,7 @@ Show the input models, the declaration you would like to write, and the generate
 
 ## Work on the project
 
-Use JDK 21 for the repository's current build and the checked-in Gradle wrapper:
+Use the checked-in Gradle wrapper and a build JDK compatible with Gradle, Kotlin, and KSP. The [CI workflow](https://github.com/jacksever/kotlin-automapper/blob/main/.github/workflows/build-and-test.yml) records the JDK used for project verification:
 
 ```shell
 ./gradlew :sample:jvmTest :automapper:processor:test

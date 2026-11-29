@@ -55,6 +55,7 @@ fun PacketDto<Long>.asPacket(): Packet<Int> = Packet<Int>(
 ```kotlin
 val dto = Packet(payload = 7).asPacketDto()
 val original = dto.asPacket()
+
 // dto.payload == 7L; original.payload == 7
 ```
 
@@ -79,9 +80,7 @@ interface EnvelopeMapperModule {
 The generated function retains `T` and assigns the property directly:
 
 ```kotlin
-fun <T> Envelope<T>.asEnvelopeDto(): EnvelopeDto<T> = EnvelopeDto<T>(
-    payload = payload,
-)
+fun <T> Envelope<T>.asEnvelopeDto(): EnvelopeDto<T> = EnvelopeDto<T>(payload = payload)
 ```
 
 The same extension works with `Envelope<String>`, `Envelope<Int>`, or `Envelope<String?>`. Nullable type arguments are supported; the source and target model instances in the mapper declaration must themselves be non-nullable.
@@ -98,8 +97,7 @@ data class NumericBoxDto<T : Number>(val payload: T)
 interface NumericBoxMapperModule {
 
     @AutoMapper
-    fun <T> map(source: NumericBox<T>): NumericBoxDto<T>
-            where T : Number, T : Comparable<T>
+    fun <T> map(source: NumericBox<T>): NumericBoxDto<T> where T : Number, T : Comparable<T>
 }
 ```
 
@@ -107,9 +105,7 @@ The forward extension has the same constraints:
 
 ```kotlin
 fun <T> NumericBox<T>.asNumericBoxDto(): NumericBoxDto<T>
-        where T : Number, T : Comparable<T> = NumericBoxDto<T>(
-    payload = payload,
-)
+        where T : Number, T : Comparable<T> = NumericBoxDto<T>(payload = payload)
 ```
 
 ### Module Type Parameters
@@ -193,8 +189,7 @@ data class WrappedTarget(val value: WrappedDto<String>)
 object WrappedConverter {
 
     @AutoConverter
-    fun <T> convert(value: Wrapped<T>): WrappedDto<T> =
-        WrappedDto(payload = value.payload)
+    fun <T> convert(value: Wrapped<T>): WrappedDto<T> = WrappedDto(payload = value.payload)
 }
 
 @AutoMapperModule(converters = [WrappedConverter::class])
@@ -280,13 +275,13 @@ Generic arguments are propagated from the sealed root to each compatible leaf:
 
 ```kotlin
 sealed interface Event<out T> {
-    data class Value<T>(val payload: T) : Event<T>
     data object Empty : Event<Nothing>
+    data class Value<T>(val payload: T) : Event<T>
 }
 
 sealed interface EventDto<out T> {
-    data class Value<T>(val payload: T) : EventDto<T>
     data object Empty : EventDto<Nothing>
+    data class Value<T>(val payload: T) : EventDto<T>
 }
 
 @AutoMapperModule
@@ -301,8 +296,8 @@ The forward function keeps the leaf's type argument:
 
 ```kotlin
 fun <T> Event<T>.asEventDto(): EventDto<T> = when (this) {
-    is Event.Value<T> -> EventDto.Value<T>(payload = payload)
     Event.Empty -> EventDto.Empty
+    is Event.Value<T> -> EventDto.Value<T>(payload = payload)
 }
 ```
 

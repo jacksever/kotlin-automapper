@@ -32,8 +32,8 @@ internal interface UserMapperModule {
     @AutoMapper(
         reversible = false,
         defaultValues = [
-            DefaultValue(property = "address", value = "Unknown"),
             DefaultValue(property = "role", value = "GUEST"),
+            DefaultValue(property = "address", value = "Unknown"),
         ],
     )
     fun userMapper(source: User): UserEntity
@@ -100,8 +100,8 @@ internal interface LabelMapperModule {
         reversible = false,
         defaultValues = [
             DefaultValue(
-                property = "label",
                 value = "Untitled",
+                property = "label",
                 source = DefaultValueSource.PARAMETER_WITH_DEFAULT,
             ),
         ],
