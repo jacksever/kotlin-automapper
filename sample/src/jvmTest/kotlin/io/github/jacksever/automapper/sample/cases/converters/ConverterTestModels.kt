@@ -66,3 +66,22 @@ data class GlobalPrioritySource(val createdAt: Instant)
 
 /** Used for testing module-level converter selection */
 data class GlobalPriorityTarget(val createdAt: Long)
+
+/** Used for testing that Unit remains a valid converter input */
+data class UnitInputSource(val value: Unit)
+
+/** Used for testing that Unit remains a valid converter input */
+data class UnitInputTarget(val value: String)
+
+/** Used for testing valid converter results named Unit or containing Unit */
+data class UnitConverterSource(val value: Int)
+
+/** Used for testing a user-defined return type named Unit */
+data class CustomUnitTarget(val value: Unit) {
+
+    /** A user-defined result type distinct from kotlin.Unit */
+    data class Unit(val value: Int)
+}
+
+/** Used for testing a collection result containing Unit elements */
+data class UnitCollectionTarget(val value: List<Unit>)
