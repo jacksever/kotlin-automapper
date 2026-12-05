@@ -139,4 +139,196 @@ class ConverterDiagnosticTest {
             message = "Expected diagnostic '$expectedMessage', got:\n${result.errors.joinToString(separator = "\n")}",
         )
     }
+
+    @Test
+    fun `test converter returning Unit reports a diagnostic`() {
+        // Given
+        val source = """
+            package example
+
+            import io.github.jacksever.automapper.annotation.AutoConverter
+            import io.github.jacksever.automapper.annotation.AutoMapper
+            import io.github.jacksever.automapper.annotation.AutoMapperModule
+
+            data class Source(val value: Int)
+            data class Target(val value: Long)
+
+            object InvalidConverter {
+                @AutoConverter
+                fun convert(value: Int): Unit = Unit
+            }
+
+            @AutoMapperModule(converters = [InvalidConverter::class])
+            internal interface MapperModule {
+                @AutoMapper(reversible = false)
+                fun map(source: Source): Target
+            }
+            """.trimIndent()
+        val expectedMessage = "Invalid @AutoConverter function 'example.InvalidConverter.convert': must have a non-Unit return type"
+
+        // When
+        val result = processSource(workingDirectory = workingDirectory, source = source)
+
+        // Then
+        assertEquals(expected = KotlinSymbolProcessing.ExitCode.PROCESSING_ERROR, actual = result.exitCode)
+        assertTrue(
+            actual = result.errors.any { message -> expectedMessage in message },
+            message = "Expected diagnostic '$expectedMessage', got:\n${result.errors.joinToString(separator = "\n")}",
+        )
+    }
+
+    @Test
+    fun `test converter with implicit Unit return reports a diagnostic`() {
+        // Given
+        val source = """
+            package example
+
+            import io.github.jacksever.automapper.annotation.AutoConverter
+            import io.github.jacksever.automapper.annotation.AutoMapper
+            import io.github.jacksever.automapper.annotation.AutoMapperModule
+
+            data class Source(val value: Int)
+            data class Target(val value: Long)
+
+            object InvalidConverter {
+                @AutoConverter
+                fun convert(value: Int) {
+                    value.toLong()
+                }
+            }
+
+            @AutoMapperModule(converters = [InvalidConverter::class])
+            internal interface MapperModule {
+                @AutoMapper(reversible = false)
+                fun map(source: Source): Target
+            }
+            """.trimIndent()
+        val expectedMessage = "Invalid @AutoConverter function 'example.InvalidConverter.convert': must have a non-Unit return type"
+
+        // When
+        val result = processSource(workingDirectory = workingDirectory, source = source)
+
+        // Then
+        assertEquals(expected = KotlinSymbolProcessing.ExitCode.PROCESSING_ERROR, actual = result.exitCode)
+        assertTrue(
+            actual = result.errors.any { message -> expectedMessage in message },
+            message = "Expected diagnostic '$expectedMessage', got:\n${result.errors.joinToString(separator = "\n")}",
+        )
+    }
+
+    @Test
+    fun `test converter returning nullable Unit reports a diagnostic`() {
+        // Given
+        val source = """
+            package example
+
+            import io.github.jacksever.automapper.annotation.AutoConverter
+            import io.github.jacksever.automapper.annotation.AutoMapper
+            import io.github.jacksever.automapper.annotation.AutoMapperModule
+
+            data class Source(val value: Int)
+            data class Target(val value: Long)
+
+            object InvalidConverter {
+                @AutoConverter
+                fun convert(value: Int): Unit? = null
+            }
+
+            @AutoMapperModule
+            internal interface MapperModule {
+                @AutoMapper(reversible = false, converters = [InvalidConverter::class])
+                fun map(source: Source): Target
+            }
+            """.trimIndent()
+        val expectedMessage = "Invalid @AutoConverter function 'example.InvalidConverter.convert': must have a non-Unit return type"
+
+        // When
+        val result = processSource(workingDirectory = workingDirectory, source = source)
+
+        // Then
+        assertEquals(expected = KotlinSymbolProcessing.ExitCode.PROCESSING_ERROR, actual = result.exitCode)
+        assertTrue(
+            actual = result.errors.any { message -> expectedMessage in message },
+            message = "Expected diagnostic '$expectedMessage', got:\n${result.errors.joinToString(separator = "\n")}",
+        )
+    }
+
+    @Test
+    fun `test converter returning an alias of Unit reports a diagnostic`() {
+        // Given
+        val source = """
+            package example
+
+            import io.github.jacksever.automapper.annotation.AutoConverter
+            import io.github.jacksever.automapper.annotation.AutoMapper
+            import io.github.jacksever.automapper.annotation.AutoMapperModule
+
+            data class Source(val value: Int)
+            data class Target(val value: Long)
+
+            typealias Completion = Unit
+            typealias ConverterResult = Completion
+
+            object InvalidConverter {
+                @AutoConverter
+                fun convert(value: Int): ConverterResult = Unit
+            }
+
+            @AutoMapperModule(converters = [InvalidConverter::class])
+            internal interface MapperModule {
+                @AutoMapper(reversible = false)
+                fun map(source: Source): Target
+            }
+            """.trimIndent()
+        val expectedMessage = "Invalid @AutoConverter function 'example.InvalidConverter.convert': must have a non-Unit return type"
+
+        // When
+        val result = processSource(workingDirectory = workingDirectory, source = source)
+
+        // Then
+        assertEquals(expected = KotlinSymbolProcessing.ExitCode.PROCESSING_ERROR, actual = result.exitCode)
+        assertTrue(
+            actual = result.errors.any { message -> expectedMessage in message },
+            message = "Expected diagnostic '$expectedMessage', got:\n${result.errors.joinToString(separator = "\n")}",
+        )
+    }
+
+    @Test
+    fun `test inherited converter returning substituted Unit reports a diagnostic`() {
+        // Given
+        val source = """
+            package example
+
+            import io.github.jacksever.automapper.annotation.AutoConverter
+            import io.github.jacksever.automapper.annotation.AutoMapper
+            import io.github.jacksever.automapper.annotation.AutoMapperModule
+
+            data class Source(val value: Int)
+            data class Target(val value: Long)
+
+            open class ConverterBase<T> {
+                @AutoConverter
+                fun convert(value: Int): T = error(message = "Unused test converter")
+            }
+
+            object InvalidConverter : ConverterBase<Unit>()
+
+            @AutoMapperModule(converters = [InvalidConverter::class])
+            internal interface MapperModule {
+                @AutoMapper(reversible = false)
+                fun map(source: Source): Target
+            }
+            """.trimIndent()
+        val expectedMessage = "Invalid @AutoConverter function 'example.InvalidConverter.convert': must have a non-Unit return type"
+
+        // When
+        val result = processSource(workingDirectory = workingDirectory, source = source)
+
+        // Then
+        assertEquals(expected = KotlinSymbolProcessing.ExitCode.PROCESSING_ERROR, actual = result.exitCode)
+        assertTrue(
+            actual = result.errors.any { message -> expectedMessage in message },
+            message = "Expected diagnostic '$expectedMessage', got:\n${result.errors.joinToString(separator = "\n")}",
+        )
+    }
 }

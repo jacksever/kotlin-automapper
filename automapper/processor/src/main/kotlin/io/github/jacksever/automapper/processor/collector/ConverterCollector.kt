@@ -16,11 +16,13 @@
 
 package io.github.jacksever.automapper.processor.collector
 
+import com.google.devtools.ksp.findActualType
 import com.google.devtools.ksp.processing.KSPLogger
 import com.google.devtools.ksp.symbol.KSAnnotation
 import com.google.devtools.ksp.symbol.KSClassDeclaration
 import com.google.devtools.ksp.symbol.KSFunctionDeclaration
 import com.google.devtools.ksp.symbol.KSType
+import com.google.devtools.ksp.symbol.KSTypeAlias
 import io.github.jacksever.automapper.annotation.AutoConverter
 import io.github.jacksever.automapper.processor.extension.getArgument
 import io.github.jacksever.automapper.processor.model.ConverterDefinition
@@ -82,7 +84,7 @@ internal class ConverterCollectorImpl(
      *
      * A valid converter function must:
      * 1. Have exactly one parameter (the source type)
-     * 2. Have a non-Unit return type (the target type)
+     * 2. Have a return type other than `Unit` or `Unit?`, including aliases (the target type)
      *
      * Inherited class parameters are substituted in the registered owner's scope. Function type
      * parameters remain available for inference when the converter is selected for a property.
@@ -109,6 +111,19 @@ internal class ConverterCollectorImpl(
             logger.error(
                 message = "Cannot resolve signature of @AutoConverter function '${function.qualifiedName?.asString()}' in registered converter '${owner.qualifiedName?.asString()}'. Check the parameter and return types, including inherited generic arguments",
                 symbol = function,
+            )
+
+            return null
+        }
+
+        val returnDeclaration = returnType.declaration
+        val actualReturnDeclaration =
+            (returnDeclaration as? KSTypeAlias)?.findActualType() ?: returnDeclaration
+
+        if (actualReturnDeclaration.qualifiedName?.asString() == Unit::class.qualifiedName) {
+            logger.error(
+                message = "Invalid @AutoConverter function '${function.qualifiedName?.asString()}': must have a non-Unit return type",
+                symbol = function
             )
 
             return null

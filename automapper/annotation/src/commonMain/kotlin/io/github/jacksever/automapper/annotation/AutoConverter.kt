@@ -19,7 +19,7 @@ package io.github.jacksever.automapper.annotation
 /**
  * Marks a function as a type converter
  *
- * The function must have exactly one parameter and a non-Unit return type.
+ * The function must have exactly one parameter and a return type other than `Unit` or `Unit?`.
  * These converters are collected by the AutoMapper processor and used to
  * automatically convert between types when generating mappers
  *
