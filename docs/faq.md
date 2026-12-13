@@ -35,7 +35,13 @@ Only if the constructor argument is omitted. A matching source property is mappe
 
 ## Does mapping copy nested objects and collections?
 
-Not necessarily. Compatible properties can be assigned directly, preserving references. Transforming elements or requesting a different/mutable container can allocate new collections. See [collection allocation and sharing](guides/collections.md#allocation-and-shared-references).
+Not necessarily. Compatible properties can be assigned directly, preserving references. Transforming elements or requesting a different/mutable container can allocate new collections. See [collection allocation and sharing](guides/collections.md#allocation-and-shared-references) and [map copying rules](guides/maps.md#assignment-copying-and-mutability).
+
+## Can I map `Map` and `MutableMap`?
+
+Yes, as model properties. AutoMapper can convert keys, values, or both, and create mutable copies when required. See [map mapping](guides/maps.md) for examples, nullability, and collision rules.
+
+A root declaration such as `fun map(source: Map<Int, Int>): Map<Long, Long>` is not a supported root mapping strategy. Use data-class properties containing the maps, or write an ordinary function for a standalone map conversion. A registered whole-map converter can also handle a map-valued property.
 
 ## Can I pass extra context to a mapper?
 

@@ -92,14 +92,18 @@ import example.model.User
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
+/** Verifies the generated User-to-DTO mapping */
 class UserMappingTest {
 
     @Test
     fun `test user maps to dto`() {
+        // Given
         val source = User(id = 7, name = "Ada")
 
+        // When
         val result = source.asUserDto()
 
+        // Then
         assertEquals(expected = 7L, actual = result.id)
         assertEquals(expected = "Ada", actual = result.name)
     }
