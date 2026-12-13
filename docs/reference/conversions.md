@@ -1,6 +1,6 @@
 ---
 title: Built-in conversions and precedence
-description: Look up supported Kotlin primitive conversions and the order of custom converters, list and set transformations, object mapper calls, and direct assignments.
+description: Look up supported Kotlin primitive conversions and the order of custom converters, list/set and map transformations, object mapper calls, and direct assignments.
 ---
 
 # Conversion reference
@@ -31,7 +31,7 @@ No automatic conversion is defined here for `Byte`, `Short`, unsigned numeric ty
 1. Resolve a suitable registered **custom converter**.
 2. For compatible exact types with no converter work needed, assign directly.
 3. Otherwise, try a registered built-in **primitive conversion**.
-4. Try supported **list/set container and element conversion**.
+4. Try supported **list/set element conversion** or **map key/value conversion**, including container copying when required.
 5. For compatible types, assign directly. For eligible different custom object types, emit the conventional **`asTarget()` extension call**.
 6. If no suitable conversion can be generated for incompatible types, report a processing error.
 
@@ -49,4 +49,4 @@ A `Dog` value can be passed to an `Animal` parameter when Kotlin considers it as
 
 `@AutoMapper` root declarations use matching data, enum, or sealed strategies. A primitive pair such as `String -> Int` is a supported **property conversion**, not a root data-class mapper declaration. Wrap values in models or use an ordinary function when you only need a scalar conversion.
 
-[Collection conversions](../guides/collections.md) · [Custom converters](../advanced/custom-type-conversion.md) · [Null handling](../guides/nullability.md)
+[Collection conversions](../guides/collections.md) · [Map conversions](../guides/maps.md) · [Custom converters](../advanced/custom-type-conversion.md) · [Null handling](../guides/nullability.md)

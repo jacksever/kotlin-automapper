@@ -18,6 +18,7 @@ Under `kotlin/io/github/jacksever/automapper/sample/`, each package in `cases/` 
 | `collections/mutable`     | Mutable copies, element conversion, type widening, fallbacks, and instance preservation                           |
 | `collections/nullable`    | Null/empty/present containers, mutable variants, nested nullability, and fallback precedence                      |
 | `collections/converters`  | Element versus whole-collection conversion, converter precedence, null inputs/results, and fallbacks              |
+| `maps` | Key/value conversion, mutable copies, collisions, nullable entries, fallbacks, generics, nested maps, and converters |
 | `enums`                   | Matching and renamed entries, both directions, defaults, and unmatched entries                                    |
 | `sealedclasses`           | Object/data-class branches, nested hierarchies, renaming, defaults, and delegation                                |
 | `generics`                | Concrete/open arguments, bounds, aliases, inherited members, converters, projections, defaults, and sealed leaves |
@@ -30,7 +31,7 @@ The generic suite is split into type, converter, default, nested, projection, an
 
 Only genuinely shared fixtures belong in `fixtures/`. Keep a model or converter used by one group alongside that group's tests. Put mappings for the same root source type in one module per package: they contribute to the same generated file.
 
-Compatible `Map` assignment tests verify reference preservation. They do not imply automatic conversion of map keys or values. The tests above verify JVM behavior; platform/source-set integration needs a reproducer for the affected configuration.
+The `maps` suite separates basic, mutable, nullable, nested, converter, and generic scenarios. Compatible assignment cases verify reference preservation, while entry conversion cases check independent key/value mapping and last-value-wins collisions. The tests above verify JVM behavior; platform/source-set integration needs a reproducer for the affected configuration.
 
 ## Write a behavior test
 
@@ -88,6 +89,7 @@ Sources that must fail processing belong in [`automapper/processor/src/test`](..
 - `ConverterDiagnosticTest`: invalid or unresolved converter signatures.
 - `GenericDiagnosticTest`: inference failures, conflicting signatures, projections, and reified converter restrictions.
 - `ContextParameterDiagnosticTest`: missing or ambiguous dependencies, context-only generic inference, signature conflicts, and runtime parameter name collisions.
+- `MapDiagnosticTest`: unsupported key/value or container conversions and unavailable contextual entry converters.
 
 These tests follow the same three phases. Declare a minimal Kotlin source and expected message in `Given`, call `processSource(...)` in `When`, then assert the processing error status and relevant diagnostic in `Then`. Each test receives its own temporary directory. `ProcessorTestSupport.kt` runs the real processor through KSP; it does not introduce another build system.
 

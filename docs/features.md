@@ -18,6 +18,7 @@ Start with name-based constructor mapping, then add rules only where your models
 | A domain-specific representation        | [Custom converters](advanced/custom-type-conversion.md)                         | Registered `@AutoConverter` functions used for properties or collection elements    |
 | Caller-supplied conversion dependencies | [Context parameters](advanced/context-parameters.md)                            | Explicit contexts retained on extensions and available to registered converters     |
 | Lists, sets, or mutable containers      | [Collections](guides/collections.md)                                            | Element conversion and supported container transformations                          |
+| Dictionary keys and values              | [Map mapping](guides/maps.md)                                                   | Independent entry conversion, mutable copies, and explicit collision behavior       |
 | Generic models and converters           | [Generic mapping](advanced/generic-mapping.md)                                  | Resolved arguments, preserved type parameters, bounds, and supported projections    |
 | Enum or sealed variants                 | [Enums and sealed hierarchies](guides/enums-and-sealed.md)                      | Generated `when` branches matched by member names or explicit rules                 |
 | A flat source and a nested target       | [Nested object mapping](advanced/nested-object-mapping.md)                      | Construction of a missing required nested object from flat source properties        |

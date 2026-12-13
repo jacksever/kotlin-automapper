@@ -5,7 +5,7 @@ description: Map Kotlin lists and sets with element conversions and custom conve
 
 # Collection mapping
 
-AutoMapper supports property conversions between Kotlin `List`, `Set`, `MutableList`, and `MutableSet`. Element conversions use the same supported primitive, object-mapper, and custom-converter rules as other properties.
+AutoMapper supports property conversions between Kotlin `List`, `Set`, `MutableList`, and `MutableSet`. Element conversions use the same supported primitive, object-mapper, and custom-converter rules as other properties. For key/value containers, see [Map and MutableMap mapping](maps.md).
 
 ## Convert elements and choose a container
 
@@ -80,6 +80,6 @@ Null containers and null elements are handled separately. A required target elem
 
 ## Other collection types
 
-Do not assume automatic element mapping for `Map`, `Sequence`, `Array`, primitive arrays, arbitrary collection implementations, or every subtype of `Collection`. Compatible values may be assigned directly, but transformations beyond the supported list/set types require a custom converter.
+Map key/value transformations are covered separately in [map mapping](maps.md). Do not assume automatic element mapping for `Sequence`, `Array`, primitive arrays, arbitrary collection implementations, or every subtype of `Collection`. Compatible values may be assigned directly; unsupported transformations require a custom converter.
 
 For large collections, inspect the generated code and measure with your workload before making performance claims.

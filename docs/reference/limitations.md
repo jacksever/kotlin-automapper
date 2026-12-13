@@ -43,7 +43,7 @@ Missing required nested targets can be constructed from flat source properties. 
 
 ## Collections and generic constraints
 
-Automatic element conversion is defined for supported list and set types, including mutable targets. Other containers require direct assignability or a converter. Generic declarations do not supply a conversion between unrelated type variables; projected targets must have constructible arguments, and sealed leaf parameters must be inferable from the root.
+Automatic container transformations support list/set elements and map keys/values, including mutable targets. Map key collisions retain the last value in source iteration order; see [map semantics](../guides/maps.md#collisions-and-iteration-order). Other containers and arbitrary implementations require direct assignability or a converter. Generic declarations do not supply a conversion between unrelated type variables; projected targets must have constructible arguments, and sealed leaf parameters must be inferable from the root.
 
 ## Defaults and converters
 

@@ -57,6 +57,8 @@ Converter exceptions propagate to the caller. A fallback handles a null result; 
 
 `List<String>?`, `List<String?>`, and `List<String?>?` express different contracts. The collection's nullability controls whether the container can be null; element nullability controls conversion of each element.
 
+For [maps](maps.md#nullable-maps-keys-and-values), the map property, keys, and values have independent nullability. A default for the map property does not replace individual null keys or values.
+
 Default rules apply to target constructor properties, not individually to collection elements. Use a nullable-aware element converter or a whole-collection converter when you need to replace or discard null elements.
 
 ## Test the data boundary

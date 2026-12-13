@@ -161,7 +161,7 @@ If context alone leaves a variable unresolved, or yields multiple valid converte
 
 ## Collections, nested mapping, and reverse direction
 
-- Contextual converters work for individual properties and supported collection elements, including nullable containers and elements.
+- Contextual converters work for individual properties, supported collection elements, and [map keys/values](../guides/maps.md#custom-converters-and-context-dependencies), including nullable containers and entries.
 - Context remains in scope during recursive target construction and calls to nested mapping extensions. A nested extension must be accessible and its context requirements must be satisfiable; Kotlin checks those calls when compiling generated code.
 - Enum and sealed mappings retain the declared contexts too. Data-class leaves can use them for property conversion.
 - Both generated directions retain the **same declared context parameters**, even if one direction does not use all of them. Use separate one-way declarations when the two directions need different dependencies.

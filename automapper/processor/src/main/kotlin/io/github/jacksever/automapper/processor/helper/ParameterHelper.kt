@@ -32,6 +32,7 @@ import io.github.jacksever.automapper.annotation.DefaultValueSource.PARAMETER
 import io.github.jacksever.automapper.annotation.DefaultValueSource.PARAMETER_WITH_DEFAULT
 import io.github.jacksever.automapper.annotation.PropertyMapping
 import io.github.jacksever.automapper.processor.converter.CollectionConverter
+import io.github.jacksever.automapper.processor.converter.MapConverter
 import io.github.jacksever.automapper.processor.converter.ObjectConverter
 import io.github.jacksever.automapper.processor.converter.PrimitiveConverter
 import io.github.jacksever.automapper.processor.exception.MappingException
@@ -307,13 +308,14 @@ internal object ParameterHelper {
     }
 
     /**
-     * Builds the complete expression for converting an element named `value`.
-     * An empty block means the element can be assigned without conversion.
+     * Builds the complete expression for converting a list/set element or a map key/value.
+     * An empty block means the element can be assigned without conversion
      */
-    private fun buildCollectionElementConversion(
+    private fun buildContainerElementConversion(
         logger: KSPLogger,
         sourceType: KSType,
         targetType: KSType,
+        sourceName: CodeBlock,
         context: MappingContext,
         converters: List<ConverterDefinition>,
     ): CodeBlock {
@@ -331,7 +333,7 @@ internal object ParameterHelper {
                 converter = converter,
                 sourceType = sourceType,
                 targetType = targetType,
-                sourceName = CodeBlock.of(format = "value"),
+                sourceName = sourceName,
             )
         }
 
@@ -344,7 +346,11 @@ internal object ParameterHelper {
             converters = converters,
         )
 
-        return if (conversion.isEmpty()) conversion else CodeBlock.of("value%L", conversion)
+        return if (conversion.isEmpty()) conversion else CodeBlock.of(
+            "%L%L",
+            sourceName,
+            conversion
+        )
     }
 
     /**
@@ -358,7 +364,7 @@ internal object ParameterHelper {
         converters: List<ConverterDefinition>,
         defaultValue: DefaultValue?,
     ): CodeBlock {
-        // Exact collection types can still require element converters.
+        // Exact container types can still require key or element converters
         if (sourceType == targetType && converters.isEmpty()) return CodeBlock.of("")
 
         val conversion = PrimitiveConverter.getConversion(from = sourceType, to = targetType)
@@ -368,9 +374,25 @@ internal object ParameterHelper {
                 targetType = targetType,
                 useSafeCalls = sourceType.isMarkedNullable && (targetType.isMarkedNullable || defaultValue != null),
                 getInnerConversion = { sourceElementType, targetElementType ->
-                    buildCollectionElementConversion(
+                    buildContainerElementConversion(
                         logger = logger,
                         context = context,
+                        converters = converters,
+                        sourceType = sourceElementType,
+                        targetType = targetElementType,
+                        sourceName = CodeBlock.of(format = "value"),
+                    )
+                },
+            ).takeIf { expression -> expression.isNotEmpty() }
+            ?: MapConverter.getConversion(
+                sourceType = sourceType,
+                targetType = targetType,
+                useSafeCalls = sourceType.isMarkedNullable && (targetType.isMarkedNullable || defaultValue != null),
+                getInnerConversion = { sourceElementType, targetElementType, sourceName ->
+                    buildContainerElementConversion(
+                        logger = logger,
+                        context = context,
+                        sourceName = sourceName,
                         converters = converters,
                         sourceType = sourceElementType,
                         targetType = targetElementType,
