@@ -208,4 +208,43 @@ class ConverterMappingTest {
         // Then
         assertIs<IllegalArgumentException>(value = result.exceptionOrNull())
     }
+
+    @Test
+    fun `test Unit remains a valid converter input`() {
+        // Given
+        val source = UnitInputSource(value = Unit)
+
+        // When
+        val target = source.asUnitInputTarget()
+
+        // Then
+        assertEquals(expected = UnitInputTarget(value = "kotlin.Unit"), actual = target)
+    }
+
+    @Test
+    fun `test converter can return a user-defined type named Unit`() {
+        // Given
+        val source = UnitConverterSource(value = 7)
+
+        // When
+        val target = source.asCustomUnitTarget()
+
+        // Then
+        assertEquals(
+            expected = CustomUnitTarget(value = CustomUnitTarget.Unit(value = 7)),
+            actual = target
+        )
+    }
+
+    @Test
+    fun `test converter can return a collection containing Unit`() {
+        // Given
+        val source = UnitConverterSource(value = 2)
+
+        // When
+        val target = source.asUnitCollectionTarget()
+
+        // Then
+        assertEquals(expected = UnitCollectionTarget(value = listOf(Unit, Unit)), actual = target)
+    }
 }

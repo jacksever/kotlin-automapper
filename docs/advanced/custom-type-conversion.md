@@ -5,7 +5,9 @@ description: Register AutoConverter functions for Kotlin properties and collecti
 
 # Custom type converters
 
-Use `@AutoConverter` for representation changes and domain-specific transformations that constructor matching cannot express. Define callable functions with **one input parameter and a non-Unit result**, and register their owner in a mapper module or mapping declaration.
+Use `@AutoConverter` for representation changes and domain-specific transformations that constructor matching cannot express. Define callable functions with **one input parameter and a result type other than `Unit` or `Unit?`**, and register their owner in a mapper module or mapping declaration.
+
+Aliases of `Unit` and inherited generic results resolved to `Unit` are rejected as well. A `Unit` input, a collection containing `Unit`, or a user-defined class named `Unit` remains valid.
 
 ## Define and register a converter
 

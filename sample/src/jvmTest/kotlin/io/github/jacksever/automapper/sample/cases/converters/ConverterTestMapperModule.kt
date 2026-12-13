@@ -52,4 +52,13 @@ internal interface ConverterTestMapperModule {
 
     @AutoMapper
     fun globalPriorityMapper(from: GlobalPrioritySource): GlobalPriorityTarget
+
+    @AutoMapper(reversible = false, converters = [UnitTestConverter::class])
+    fun unitInputMapper(from: UnitInputSource): UnitInputTarget
+
+    @AutoMapper(reversible = false, converters = [UnitTestConverter::class])
+    fun customUnitMapper(from: UnitConverterSource): CustomUnitTarget
+
+    @AutoMapper(reversible = false, converters = [UnitTestConverter::class])
+    fun unitCollectionMapper(from: UnitConverterSource): UnitCollectionTarget
 }
