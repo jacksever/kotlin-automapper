@@ -16,7 +16,10 @@
 
 package io.github.jacksever.automapper.processor.model
 
+import com.google.devtools.ksp.symbol.KSFunctionDeclaration
+import com.google.devtools.ksp.symbol.KSType
 import com.squareup.kotlinpoet.ksp.TypeParameterResolver
+import io.github.jacksever.automapper.processor.resolver.ContextParameterResolver
 import io.github.jacksever.automapper.processor.resolver.ConverterResolver
 import io.github.jacksever.automapper.processor.resolver.MappingTypeResolver
 
@@ -28,17 +31,37 @@ import io.github.jacksever.automapper.processor.resolver.MappingTypeResolver
  * Contexts and their KSP symbols are never retained between processing rounds
  *
  * @property types shared resolver for the current round
+ * @property receiverType implicit extension receiver available during conversion
+ * @property function original mapper declaration used for diagnostics and opt-in propagation
  * @property typeParameters KotlinPoet scope for the generated function's type variables and bounds
+ * @property contextParameters explicitly declared Kotlin context parameters
  */
 internal class MappingContext(
     val types: MappingTypeResolver,
+    val receiverType: KSType,
+    val function: KSFunctionDeclaration,
     val typeParameters: TypeParameterResolver,
+    val contextParameters: List<ContextParameterDefinition>,
 ) {
+
+    /**
+     * Resolves implicit arguments available to generated converter calls
+     */
+    val contextParameterResolver = ContextParameterResolver(
+        types = types,
+        receiverType = receiverType,
+        parameters = contextParameters,
+    )
 
     /**
      * Resolves converter signatures before checking their applicability
      */
-    val converterResolver = ConverterResolver(types = types)
+    val converterResolver = ConverterResolver(types = types, contexts = contextParameterResolver)
+
+    /**
+     * Context names which could otherwise shadow properties of the extension receiver
+     */
+    val contextNames: Set<String> = contextParameters.map { parameter -> parameter.name }.toSet()
 
     /**
      * Declarations of converters actually used by this function

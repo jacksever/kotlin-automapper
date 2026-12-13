@@ -23,6 +23,7 @@ Under `kotlin/io/github/jacksever/automapper/sample/`, each package in `cases/` 
 | `generics`                | Concrete/open arguments, bounds, aliases, inherited members, converters, projections, defaults, and sealed leaves |
 | `objects`                 | Compatible object assignment, subtype widening, converters, and reference preservation                            |
 | `identifiers`             | Keywords and names containing spaces in properties, parameters, enum entries, and defaults                        |
+| `contextparameters`       | Declared contexts, reverse and nested mapping, collections, generic inference, dependency resolution, and opt-ins |
 | `optin`                   | Annotation ordering, aliases, multiple markers, model members, converter functions, and converter owners          |
 
 The generic suite is split into type, converter, default, nested, projection, and sealed tests within one package. Larger collection suites separate assignment, nested containers, defaults, and element conversion into focused test classes.
@@ -86,6 +87,7 @@ Sources that must fail processing belong in [`automapper/processor/src/test`](..
 - `MapperDiagnosticTest`: mapper parameters, nullable roots, missing properties/leaves, unsupported conversions, and invalid fallback declarations.
 - `ConverterDiagnosticTest`: invalid or unresolved converter signatures.
 - `GenericDiagnosticTest`: inference failures, conflicting signatures, projections, and reified converter restrictions.
+- `ContextParameterDiagnosticTest`: missing or ambiguous dependencies, context-only generic inference, signature conflicts, and runtime parameter name collisions.
 
 These tests follow the same three phases. Declare a minimal Kotlin source and expected message in `Given`, call `processSource(...)` in `When`, then assert the processing error status and relevant diagnostic in `Then`. Each test receives its own temporary directory. `ProcessorTestSupport.kt` runs the real processor through KSP; it does not introduce another build system.
 

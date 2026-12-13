@@ -34,6 +34,7 @@ nav = [
         { "Nullability" = "guides/nullability.md" },
         { "Default values" = "advanced/default-values.md" },
         { "Custom converters" = "advanced/custom-type-conversion.md" },
+        { "Context parameters" = "advanced/context-parameters.md" },
         { "Collections" = "guides/collections.md" },
         { "Enums and sealed hierarchies" = "guides/enums-and-sealed.md" },
         { "Nested objects" = "advanced/nested-object-mapping.md" },

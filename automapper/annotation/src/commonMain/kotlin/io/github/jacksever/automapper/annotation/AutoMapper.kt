@@ -21,7 +21,9 @@ import kotlin.reflect.KClass
 /**
  * Marks a function within an `@AutoMapperModule` as a mapping definition
  *
- * The function signature must have one parameter (the source) and a return type (the target).
+ * The function signature must have one ordinary parameter (the source) and a return type (the target).
+ * Explicit context parameters are retained on both generated directions and are available to
+ * registered converters. They do not count as source parameters or populate target properties.
  * The processor will generate extension functions based on this signature
  *
  * Example of a simple mapper:

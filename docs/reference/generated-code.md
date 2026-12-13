@@ -45,15 +45,19 @@ internal fun User.asUserDto(): UserDto = UserDto(
 )
 ```
 
-The header identifies the declaration that caused generation. KDoc links back to that method for both directions. Runtime default parameters receive `@param` descriptions before the `@see` tag.
+The header identifies the declaration that caused generation. KDoc links back to that method for both directions. Named context parameters and runtime default parameters receive `@param` descriptions before the `@see` tag.
 
 Generated source can contain escaped identifiers such as `` `value` ``. KotlinPoet emits these to keep names valid; the quoting does not change which property is read.
+
+## Context-aware signatures
+
+Context parameters declared on a mapper method are retained on its generated forward and reverse extensions, together with their names, generic arguments, and bounds. Registered converters can consume those dependencies. See [context parameters](../advanced/context-parameters.md) for declaration and call-site examples.
 
 ## Overloads and name conflicts
 
 Generic receivers such as `Source<String>` and `Source<Int>` can require different JVM names after type erasure. Where needed, generated overloads receive `@JvmName` values derived from the extension and mapper method names. Kotlin callers continue using `asTarget()`.
 
-Return types alone do not distinguish Kotlin overloads. The processor reports duplicate generated signatures within the file; renaming the declaration method alone does not change the Kotlin extension signature.
+Context types participate in Kotlin overload signatures and can also require distinct JVM names. Context parameter names, context declaration order, and return types alone do not distinguish Kotlin overloads. The processor reports duplicate generated signatures within the file; renaming the declaration method alone does not change the Kotlin extension signature.
 
 Different mapper modules can also attempt to generate the same file name in the same package. Keep ownership of each source mapping group clear. Place conflicting groups in separate packages or adjust model/module organization; simply renaming the module interface does not change the source-derived file name.
 

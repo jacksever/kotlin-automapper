@@ -27,21 +27,23 @@ import io.github.jacksever.automapper.annotation.PropertyMapping
  * @property source full source type, including arguments
  * @property target full target type, including arguments
  * @property function original mapper declaration, retained in both mapping directions for source links
- * @property typeParameters type variables required by the mapping signature and their bounds
  * @property reversible if true, a reverse mapping function will also be generated
+ * @property typeParameters type variables required by the mapping signature and their bounds
  * @property defaultValues list of default value mappings for target properties
  * @property converters list of custom converter functions available for this mapping
  * @property propertyMappings list of custom property mappings
+ * @property contextParameters context dependencies retained in both generated directions
  */
 internal data class MapperDefinition(
     val source: MappingType,
     val target: MappingType,
     val function: KSFunctionDeclaration,
-    val typeParameters: List<KSTypeParameter>,
     val reversible: Boolean,
+    val typeParameters: List<KSTypeParameter>,
     val defaultValues: List<DefaultValue>,
     val converters: List<ConverterDefinition>,
     val propertyMappings: List<PropertyMapping>,
+    val contextParameters: List<ContextParameterDefinition>,
 ) {
 
     /**
@@ -51,7 +53,7 @@ internal data class MapperDefinition(
         get() = function.simpleName.asString()
 
     /**
-     * Builds the reverse mapping with the same generic scope and reversed property names
+     * Builds the reverse mapping with the same generic scope, contexts, and reversed property names
      *
      * Default values belong to the original target and are not applied to the reverse direction
      */
