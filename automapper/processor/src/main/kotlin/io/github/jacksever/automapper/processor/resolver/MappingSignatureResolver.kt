@@ -32,7 +32,8 @@ import io.github.jacksever.automapper.processor.model.MappingFunction
  * Validates generated Kotlin overloads and assigns JVM names for one mapper file
  *
  * Kotlin conflicts are checked before type erasure. Generic overloads that remain distinguishable
- * in Kotlin receive separate JVM names while keeping their public Kotlin extension names
+ * in Kotlin, including context overloads, receive separate JVM names while keeping their public
+ * Kotlin extension names
  *
  * @property logger logger used to report conflicts against the mapper module
  */
@@ -63,15 +64,22 @@ internal class MappingSignatureResolver(private val logger: KSPLogger) {
             function.definition.source.declaration to function.name
         }.eachCount()
 
-        return functions.map { function ->
+        val methodCounts =
+            functions.groupingBy { function -> function.name to function.definition.name }
+                .eachCount()
+
+        return functions.mapIndexed { index, function ->
             val definition = function.definition
             val overloadCount =
                 overloadCounts.getValue(key = definition.source.declaration to function.name)
             val hasGenericTypes = definition.source.type.arguments.isNotEmpty() ||
                     definition.target.type.arguments.isNotEmpty() || definition.typeParameters.isNotEmpty()
 
-            if (overloadCount > 1 && hasGenericTypes) {
-                function.copy(jvmName = "${function.name}_${definition.name}")
+            if (overloadCount > 1 && (hasGenericTypes || definition.contextParameters.isNotEmpty())) {
+                val suffix =
+                    if (methodCounts.getValue(key = function.name to definition.name) > 1) "_$index" else ""
+
+                function.copy(jvmName = "${function.name}_${definition.name}$suffix")
             } else {
                 function
             }
@@ -96,8 +104,9 @@ internal class MappingSignatureResolver(private val logger: KSPLogger) {
     /**
      * Describes a Kotlin overload using canonical type-variable names and no return type
      *
-     * Runtime parameter types and upper bounds participate in overload resolution. Their textual
-     * forms are compared separately instead of encoding the entire signature in a single string
+     * Context types, runtime parameter types, and upper bounds participate in overload resolution.
+     * Their textual forms are compared separately instead of encoding the signature in one string.
+     * Context names and declaration order do not distinguish overloads
      */
     private fun kotlinSignature(function: MappingFunction): KotlinSignature {
         val definition = function.definition
@@ -114,6 +123,9 @@ internal class MappingSignatureResolver(private val logger: KSPLogger) {
             typeParameterBounds = bounds,
             parameterTypes = runtimeParameterTypes(definition = definition, scope = scope),
             receiver = definition.source.type.toTypeName(typeParamResolver = scope).toString(),
+            contextTypes = definition.contextParameters.map { parameter ->
+                parameter.type.toTypeName(typeParamResolver = scope).toString()
+            }.sorted(),
         )
     }
 
@@ -161,6 +173,7 @@ internal class MappingSignatureResolver(private val logger: KSPLogger) {
     private data class KotlinSignature(
         val name: String,
         val receiver: String,
+        val contextTypes: List<String>,
         val parameterTypes: List<String>,
         val typeParameterBounds: List<List<String>>,
     )

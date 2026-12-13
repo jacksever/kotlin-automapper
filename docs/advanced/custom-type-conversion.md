@@ -50,11 +50,11 @@ internal interface MapperModule {
 
 This is a scope illustration: substitute your own converter owners and models. Module registration is available to every annotated method in that module. Method registration adds converters for that mapping, including its generated reverse direction.
 
-For the **same declared input/output type pair**, the method-level converter takes priority over the module-level one. Different applicable signatures still go through nullability and specificity selection; local registration does not universally override a more specific signature.
+For the **same declared input/output types and context requirements**, the method-level converter takes priority over the module-level one. Different applicable signatures still go through nullability and specificity selection; local registration does not universally override a more specific signature.
 
 ## How converters are selected
 
-1. Find applicable converters, resolving generic arguments and checking their bounds.
+1. Find applicable converters, resolving generic arguments, checking their bounds, and ensuring every required context has one available argument.
 2. Prefer candidates whose input nullability matches the source property's nullability.
 3. Prefer more specific compatible input/output signatures; generic constraints also participate when instantiated signatures match.
 4. If candidates remain ambiguous, emit a warning and select the first candidate found.
@@ -94,6 +94,12 @@ object BoxConverter {
 ```
 
 Registering `BoxConverter` allows inference of `T` for compatible properties and collection elements. This example provides only the forward conversion. Upper bounds, inherited owner arguments, projected types, and reified constraints are covered in [generic mapping](generic-mapping.md#generic-converters).
+
+## Contextual converters
+
+Converters may declare Kotlin context parameters in addition to their one ordinary input parameter. Declare the needed context explicitly on the `@AutoMapper` method; the generated extension retains it. Compatible context types also participate in generic converter inference.
+
+See [context parameters](context-parameters.md) for a complete example, missing/ambiguous dependency diagnostics, and reverse-mapping behavior. Registration still does not instantiate a converter or its dependencies.
 
 ## Experimental API opt-ins
 

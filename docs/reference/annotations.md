@@ -28,7 +28,7 @@ An `internal` module generates internal functions; otherwise generated functions
 
 ## `AutoMapper`
 
-Marks a mapper declaration with one source parameter and an explicit target return type. Root source and target types must be non-nullable.
+Marks a mapper declaration with one ordinary source parameter and an explicit target return type. Root source and target types must be non-nullable. Explicit [context parameters](../advanced/context-parameters.md) are retained on the generated forward and reverse functions; they are separate from the source parameter.
 
 | Argument           | Type                     | Default | Purpose                                                                        |
 |--------------------|--------------------------|---------|--------------------------------------------------------------------------------|
@@ -53,7 +53,7 @@ object CodeConverter {
 }
 ```
 
-Use one input parameter and a non-Unit result. The generated file must be able to call the function. Registration does not create converter instances; prefer callable functions on an `object`. Generic and inherited converter functions are supported within the resolver's constraints.
+Use one ordinary input parameter and a non-Unit result. Context parameters are supported as implicit dependencies, including generic requirements; the generated mapping must provide one unambiguous value for each required type. The generated file must be able to call the function. Registration does not create converter instances; prefer callable functions on an `object`. Generic and inherited converter functions are supported within the resolver's constraints.
 
 [Registration and selection](../advanced/custom-type-conversion.md) · [Generic converters](../advanced/generic-mapping.md#generic-converters)
 

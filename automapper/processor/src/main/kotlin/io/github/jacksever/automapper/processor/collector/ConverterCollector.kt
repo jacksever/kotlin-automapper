@@ -24,6 +24,7 @@ import com.google.devtools.ksp.symbol.KSType
 import io.github.jacksever.automapper.annotation.AutoConverter
 import io.github.jacksever.automapper.processor.extension.getArgument
 import io.github.jacksever.automapper.processor.model.ConverterDefinition
+import io.github.jacksever.automapper.processor.resolver.MappingTypeResolver
 
 /**
  * A common interface for collecting converters from annotations
@@ -34,9 +35,13 @@ internal interface ConverterCollector {
      * Parses a list of converter classes from an `@AutoMapperModule` or `@AutoMapper` annotation
      *
      * @param annotation annotation instance to process
+     * @param types shared resolver for context types and inherited owner arguments
      * @return List of [ConverterDefinition]s
      */
-    fun collectConverters(annotation: KSAnnotation): List<ConverterDefinition>
+    fun collectConverters(
+        annotation: KSAnnotation,
+        types: MappingTypeResolver,
+    ): List<ConverterDefinition>
 }
 
 /**
@@ -47,7 +52,8 @@ internal class ConverterCollectorImpl(
 ) : ConverterCollector {
 
     override fun collectConverters(
-        annotation: KSAnnotation
+        annotation: KSAnnotation,
+        types: MappingTypeResolver,
     ): List<ConverterDefinition> {
         val converterTypes = (annotation.getArgument(name = "converters") as? List<*>)
             ?.filterIsInstance<KSType>()
@@ -61,27 +67,36 @@ internal class ConverterCollectorImpl(
             .asSequence()
             .map(transform = KSType::declaration)
             .filterIsInstance<KSClassDeclaration>()
-            .flatMap(transform = ::collectFromConverterClass)
+            .flatMap { declaration ->
+                collectFromConverterClass(types = types, converterClass = declaration)
+            }
             .toList()
     }
 
     /**
      * Scans a given [KSClassDeclaration] for functions annotated with `@AutoConverter`
      */
-    private fun collectFromConverterClass(converterClass: KSClassDeclaration): Sequence<ConverterDefinition> =
+    private fun collectFromConverterClass(
+        types: MappingTypeResolver,
+        converterClass: KSClassDeclaration,
+    ): Sequence<ConverterDefinition> =
         converterClass
             .getAllFunctions()
             .mapNotNull { function ->
                 if (!function.hasAutoConverterAnnotation()) return@mapNotNull null
 
-                validateAndBuildConverter(function = function, owner = converterClass)
+                validateAndBuildConverter(
+                    types = types,
+                    function = function,
+                    owner = converterClass,
+                )
             }
 
     /**
      * Validates a function annotated with `@AutoConverter` and builds a [ConverterDefinition] if it's valid
      *
      * A valid converter function must:
-     * 1. Have exactly one parameter (the source type)
+     * 1. Have exactly one ordinary parameter (the source type); contexts are separate dependencies
      * 2. Have a non-Unit return type (the target type)
      *
      * Inherited class parameters are substituted in the registered owner's scope. Function type
@@ -90,6 +105,7 @@ internal class ConverterCollectorImpl(
      */
     private fun validateAndBuildConverter(
         owner: KSClassDeclaration,
+        types: MappingTypeResolver,
         function: KSFunctionDeclaration,
     ): ConverterDefinition? {
         if (function.parameters.size != 1) {
@@ -104,8 +120,11 @@ internal class ConverterCollectorImpl(
         val signature = function.asMemberOf(containing = owner.asStarProjectedType())
         val fromType = signature.parameterTypes.singleOrNull()
         val returnType = signature.returnType
+        val contextTypes = function.contextParameters.map { parameter -> parameter.type.resolve() }
 
-        if (signature.isError || fromType == null || returnType == null || fromType.isError || returnType.isError) {
+        if (signature.isError || fromType == null || returnType == null || fromType.isError ||
+            returnType.isError || contextTypes.any { type -> type.isError }
+        ) {
             logger.error(
                 message = "Cannot resolve signature of @AutoConverter function '${function.qualifiedName?.asString()}' in registered converter '${owner.qualifiedName?.asString()}'. Check the parameter and return types, including inherited generic arguments",
                 symbol = function,
@@ -121,6 +140,9 @@ internal class ConverterCollectorImpl(
             from = fromType,
             to = returnType,
             function = function,
+            contextTypes = contextTypes.map { type ->
+                types.memberType(type = type, owner = owner)
+            },
         )
     }
 

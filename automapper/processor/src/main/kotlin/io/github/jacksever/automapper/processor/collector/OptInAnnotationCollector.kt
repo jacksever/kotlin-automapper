@@ -20,6 +20,7 @@ import com.google.devtools.ksp.processing.KSPLogger
 import com.google.devtools.ksp.symbol.KSAnnotated
 import com.google.devtools.ksp.symbol.KSClassDeclaration
 import com.google.devtools.ksp.symbol.KSType
+import com.google.devtools.ksp.symbol.KSTypeParameter
 import com.squareup.kotlinpoet.AnnotationSpec
 import com.squareup.kotlinpoet.ClassName
 import com.squareup.kotlinpoet.ksp.toClassName
@@ -66,6 +67,15 @@ internal class OptInAnnotationCollectorImpl(
             .distinct()
 
         val annotatedSymbols = sequence {
+            yield(value = context.function)
+
+            val contextTypes = context.contextParameters.map { parameter -> parameter.type } +
+                    context.usedConverters.flatMap { converter -> converter.contextTypes }
+            val visited = mutableSetOf<KSTypeParameter>()
+
+            contextTypes.forEach { type ->
+                yieldAll(sequence = type.contextSymbols(visited = visited))
+            }
             declarations.forEach { declaration ->
                 yield(value = declaration)
                 yieldAll(sequence = declaration.getAllProperties())
@@ -100,15 +110,43 @@ internal class OptInAnnotationCollectorImpl(
     }
 
     /**
-     * Extracts the marker types explicitly listed by this symbol's `@OptIn` annotations
+     * Visits context types, their generic arguments, and type-variable bounds without cycles
      */
-    private fun KSAnnotated.optInMarkers(): Sequence<KSType> = annotations
-        .filter { annotation ->
-            annotation.annotationType.resolve().declaration.qualifiedName?.asString() == "kotlin.OptIn"
+    private fun KSType.contextSymbols(visited: MutableSet<KSTypeParameter>): Sequence<KSAnnotated> =
+        sequence {
+            yield(value = declaration)
+            val parameter = declaration as? KSTypeParameter
+
+            if (parameter != null && visited.add(element = parameter)) {
+                parameter.bounds.forEach { bound ->
+                    yieldAll(sequence = bound.resolve().contextSymbols(visited = visited))
+                }
+            }
+
+            arguments.forEach { argument ->
+                argument.type?.resolve()
+                    ?.let { type -> yieldAll(sequence = type.contextSymbols(visited = visited)) }
+            }
         }
-        .flatMap { annotation ->
-            (annotation.arguments.firstOrNull()?.value as? List<*>)
-                .orEmpty()
-                .filterIsInstance<KSType>()
+
+    /**
+     * Extracts explicit opt-ins and experimental marker annotations present on a declaration
+     */
+    private fun KSAnnotated.optInMarkers(): Sequence<KSType> = annotations.flatMap { annotation ->
+        val type = annotation.annotationType.resolve()
+
+        when {
+            type.declaration.qualifiedName?.asString() == "kotlin.OptIn" ->
+                (annotation.arguments.firstOrNull()?.value as? List<*>)
+                    .orEmpty()
+                    .filterIsInstance<KSType>()
+                    .asSequence()
+
+            type.declaration.annotations.any { marker ->
+                marker.annotationType.resolve().declaration.qualifiedName?.asString() == "kotlin.RequiresOptIn"
+            } -> sequenceOf(element = type)
+
+            else -> emptySequence()
         }
+    }
 }

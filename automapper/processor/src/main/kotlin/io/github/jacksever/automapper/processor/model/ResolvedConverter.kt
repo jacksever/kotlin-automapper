@@ -26,10 +26,25 @@ import com.google.devtools.ksp.symbol.KSType
  *
  * @property from substituted input type
  * @property to substituted output type
+ * @property contextTypes context requirements after function argument inference
  * @property definition original converter declaration and registered owner
+ * @property contextInference outcome of inferring variables used by context requirements
  */
 internal data class ResolvedConverter(
     val from: KSType,
     val to: KSType,
+    val contextTypes: List<KSType>,
     val definition: ConverterDefinition,
+    val contextInference: ContextInference = ContextInference.RESOLVED,
 )
+
+/**
+ * Distinguishes a concrete converter signature from missing or ambiguous context type arguments
+ */
+internal enum class ContextInference {
+
+    RESOLVED,
+    UNRESOLVED,
+    AMBIGUOUS,
+    ;
+}

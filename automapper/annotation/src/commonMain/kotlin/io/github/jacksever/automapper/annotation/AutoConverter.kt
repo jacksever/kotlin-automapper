@@ -19,7 +19,9 @@ package io.github.jacksever.automapper.annotation
 /**
  * Marks a function as a type converter
  *
- * The function must have exactly one parameter and a non-Unit return type.
+ * The function must have exactly one ordinary parameter and a non-Unit return type.
+ * It may also declare context parameters, resolved from the generated mapping's explicit contexts
+ * and extension receiver. Generic context requirements participate in converter type inference.
  * These converters are collected by the AutoMapper processor and used to
  * automatically convert between types when generating mappers
  *
