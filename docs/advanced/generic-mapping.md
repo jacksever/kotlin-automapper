@@ -124,7 +124,7 @@ interface ModuleMapperModule<T : CharSequence> {
 }
 ```
 
-This produces a standalone extension with `<T : CharSequence>`; calling it does not require a module instance. Only parameters referenced by the mapping signature or its bounds are included. Unused module parameters do not become extra parameters that callers would need to infer.
+This produces a standalone extension with `<T : CharSequence>`; calling it does not require a module instance. Only parameters referenced by the source, target, declared context types, or their bounds are included. Unused module parameters do not become extra parameters that callers would need to infer.
 
 ## Inherited Properties and Collections
 
@@ -202,9 +202,11 @@ interface WrappedMapperModule {
 
 AutoMapper infers `T = String` for `value`. The same converter can handle `Wrapped<Int>` or elements of a `List<Wrapped<String>>`. Reverse mapping is disabled here because only a forward converter is registered.
 
-Arguments are inferred from the source and, when needed, the expected result type. Every upper bound is checked before the converter is selected. For example, `<T : Number>` excludes a `String` argument.
+Arguments are inferred from the source, the expected result type, and available context types. Every upper bound is checked before the converter is selected. For example, `<T : Number>` excludes a `String` argument.
 
-When several candidates apply, nullability matching and type specificity still participate in selection. A matching concrete converter takes priority over an unconstrained generic one, and generic upper bounds participate in specificity comparisons. Local registration takes priority over module registration for matching declared type pairs.
+Type variables used only by mapper context parameters are retained in the generated extension. Converter variables can also be inferred exclusively from context, provided it determines one valid instantiation. See [generic contexts and converters](context-parameters.md#generic-contexts-and-converters) for an example and missing or ambiguous inference diagnostics.
+
+When several candidates apply, nullability matching and type specificity still participate in selection. A matching concrete converter takes priority over an unconstrained generic one, and generic upper bounds participate in specificity comparisons. Local registration takes priority over module registration for matching declared input/output types and the same context requirements; the order of those requirements does not affect that priority.
 
 ### Inherited Converter Methods
 
@@ -422,10 +424,12 @@ Kotlin callers use `asOverloadTarget()` for both mappings. To distinguish erased
 
 Return types alone cannot distinguish Kotlin overloads. Two methods mapping the same `Source<String>` to different target arguments can therefore conflict before JVM erasure is considered.
 
+Declared context types also participate in the generated Kotlin signature, including generic arguments. Renaming or reordering the same context parameters does not distinguish overloads. Context overloads can require separate JVM names too; see [context-aware signatures](../reference/generated-code.md#context-aware-signatures).
+
 | Declaration or situation                                                    | Required action                                                                                                      |
 |-----------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------|
 | `Source<T>` to `Target<U>` with no conversion between their properties      | Provide a converter or matching mapper                                                                               |
 | Nullable root model such as `Source<String>?`                               | Declare non-nullable source and target models; nullable properties and arguments are supported                       |
 | A sealed leaf parameter absent from the root's type relationship            | Map concrete leaf types or make the parameter inferable from the root                                                |
 | A projected target whose upper bounds do not form a valid constructor type  | Specify concrete target arguments                                                                                    |
-| Same generated receiver, function name, runtime parameter types, and bounds | Use distinguishable generated Kotlin signatures; changing only the return type or mapper method name is insufficient |
+| Same receiver, extension name, context types, runtime types, and bounds     | Use distinct signatures; return types, mapper method names, and context names/order do not distinguish overloads     |

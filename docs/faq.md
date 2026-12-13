@@ -1,6 +1,6 @@
 ---
 title: Frequently asked questions
-description: Answers about Kotlin AutoMapper runtime dependencies, MapStruct-style mapping, module interfaces, reverse conversions, commonMain, nullability, and collection copying.
+description: Answers about Kotlin AutoMapper context parameters, runtime defaults, generated extensions, reverse conversions, commonMain, nullability, and collection copying.
 ---
 
 # Frequently asked questions
@@ -39,7 +39,9 @@ Not necessarily. Compatible properties can be assigned directly, preserving refe
 
 ## Can I pass extra context to a mapper?
 
-Use a [runtime default parameter](advanced/default-values.md#required-runtime-values) to supply a missing target value or required fallback. Mapper declarations themselves have one source parameter. This does not provide arbitrary dependency injection or automatically forward context through nested mapper calls.
+Yes. Declare [Kotlin context parameters](advanced/context-parameters.md) on the `@AutoMapper` method to supply caller-owned dependencies to registered converters. Both generated mapping directions retain the declared contexts. The mapper still has exactly one ordinary source parameter.
+
+Use a [runtime default parameter](advanced/default-values.md#required-runtime-values) to supply a missing target value or required fallback. Context values do not automatically populate target properties, instantiate services, or integrate with a DI container.
 
 ## Can I rename generated extension functions?
 

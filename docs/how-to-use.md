@@ -113,5 +113,6 @@ Main-source mapper declarations do not need to be repeated in tests. If you decl
 - Names differ: add [property mappings](advanced/property-mapping.md).
 - A target field is missing or a source value can be null: choose [defaults](advanced/default-values.md).
 - Values need domain logic: register a [custom converter](advanced/custom-type-conversion.md).
+- A converter needs caller-owned services or settings: declare [context parameters](advanced/context-parameters.md).
 - Only one direction makes sense: set [reversible = false](advanced/unidirectional-mapping.md).
 - You are sharing declarations across platforms: read the [KMP guide](platforms/kotlin-multiplatform.md) before calling generated functions from shared code.

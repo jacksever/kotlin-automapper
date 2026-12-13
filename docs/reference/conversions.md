@@ -35,6 +35,8 @@ No automatic conversion is defined here for `Byte`, `Short`, unsigned numeric ty
 5. For compatible types, assign directly. For eligible different custom object types, emit the conventional **`asTarget()` extension call**.
 6. If no suitable conversion can be generated for incompatible types, report a processing error.
 
+Converter applicability includes [context requirements](../advanced/context-parameters.md#dependency-resolution). If registered converters match the input/output types but none can obtain unambiguous required context, processing fails instead of silently falling back to a built-in conversion or direct assignment.
+
 The custom object call assumes an accessible mapper exists. If it does not, Kotlin reports an unresolved extension during compilation. See [nested object mapping](../advanced/nested-object-mapping.md#convert-an-existing-nested-property).
 
 Nullability is applied around the selected conversion: safe calls, fallbacks, or non-null assertions may be added. A converter can return nullable output even when the input is non-null.
