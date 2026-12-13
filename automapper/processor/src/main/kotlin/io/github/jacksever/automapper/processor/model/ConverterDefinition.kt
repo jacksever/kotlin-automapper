@@ -27,10 +27,12 @@ import com.google.devtools.ksp.symbol.KSType
  * @property to target type of the conversion
  * @property function declaration of the converter function itself
  * @property owner registered converter class or object, including inherited methods
+ * @property contextTypes context requirements with registered owner arguments substituted
  */
 internal data class ConverterDefinition(
     val from: KSType,
     val to: KSType,
     val function: KSFunctionDeclaration,
     val owner: KSClassDeclaration,
+    val contextTypes: List<KSType>,
 )

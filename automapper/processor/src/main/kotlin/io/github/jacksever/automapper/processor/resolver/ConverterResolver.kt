@@ -20,6 +20,7 @@ import com.google.devtools.ksp.symbol.KSType
 import com.google.devtools.ksp.symbol.KSTypeArgument
 import com.google.devtools.ksp.symbol.KSTypeParameter
 import io.github.jacksever.automapper.processor.extension.isAssignableConsideringNullability
+import io.github.jacksever.automapper.processor.model.ContextInference
 import io.github.jacksever.automapper.processor.model.ConverterDefinition
 import io.github.jacksever.automapper.processor.model.ResolvedConverter
 
@@ -31,8 +32,12 @@ import io.github.jacksever.automapper.processor.model.ResolvedConverter
  * behavior for converters whose bounds prohibit null
  *
  * @property types shared type resolver for the current KSP round
+ * @property contexts context scopes available to the generated mapper
  */
-internal class ConverterResolver(private val types: MappingTypeResolver) {
+internal class ConverterResolver(
+    private val types: MappingTypeResolver,
+    private val contexts: ContextParameterResolver,
+) {
 
     /**
      * Instantiates a converter for a particular source and target pair
@@ -48,19 +53,23 @@ internal class ConverterResolver(private val types: MappingTypeResolver) {
         val fromPattern = types.expand(type = converter.from)
         val toPattern = types.expand(type = converter.to)
         val parameters = converter.function.typeParameters
+        val contextsForConverter = converter.contextTypes.map { type -> types.expand(type = type) }
 
         if (parameters.isEmpty()) {
-            return ResolvedConverter(definition = converter, from = fromPattern, to = toPattern)
-                .takeIf { resolved ->
-                    compatible(to = targetType, from = sourceType, converter = resolved)
-                }
+            return ResolvedConverter(
+                to = toPattern,
+                from = fromPattern,
+                definition = converter,
+                contextTypes = contextsForConverter,
+            ).takeIf { resolved ->
+                compatible(to = targetType, from = sourceType, converter = resolved)
+            }
         }
 
         val parameterSet = parameters.toSet()
-
-        return listOf(sourceType, sourceType.makeNotNullable())
+        val resolutions = listOf(sourceType, sourceType.makeNotNullable())
             .distinct()
-            .firstNotNullOfOrNull { input ->
+            .flatMap { input ->
                 val bindings = linkedMapOf<KSTypeParameter, KSTypeArgument>()
 
                 types.infer(
@@ -71,38 +80,37 @@ internal class ConverterResolver(private val types: MappingTypeResolver) {
                 )
                 types.infer(
                     actual = targetType,
-                    bindings = bindings,
                     pattern = toPattern,
+                    bindings = bindings,
                     parameters = parameterSet,
                 )
-
-                if (!types.boundsSatisfied(parameters = parameters, bindings = bindings)) {
-                    return@firstNotNullOfOrNull null
+                contexts.inferBindings(
+                    bindings = bindings,
+                    typeParameters = parameterSet,
+                    requirements = contextsForConverter,
+                ).mapNotNull { inferred ->
+                    instantiate(converter = converter, bindings = inferred)
+                        ?.takeIf { resolved ->
+                            compatible(to = targetType, from = sourceType, converter = resolved)
+                        }
                 }
+            }.distinct()
 
-                val hasInvalidReifiedArgument = parameters.any { parameter ->
-                    parameter.isReified && bindings[parameter]?.type?.resolve()
-                        ?.let(block = ::isReifiable) != true
+        val applicable = resolutions.filter { resolved ->
+            resolved.contextInference == ContextInference.RESOLVED && contexts.satisfies(
+                requirements = resolved.contextTypes
+            )
+        }
+        val selected = (applicable.ifEmpty { resolutions }).firstOrNull() ?: return null
+
+        return selected.copy(
+            contextInference =
+                if (applicable.map { resolved -> resolved.contextTypes }.distinct().size > 1) {
+                    ContextInference.AMBIGUOUS
+                } else {
+                    selected.contextInference
                 }
-
-                if (hasInvalidReifiedArgument) return@firstNotNullOfOrNull null
-
-                ResolvedConverter(
-                    definition = converter,
-                    from = types.expand(
-                        type = types.substitute(type = fromPattern, bindings = bindings)
-                    ),
-                    to = types.expand(
-                        type = types.substitute(type = toPattern, bindings = bindings)
-                    ),
-                ).takeIf { resolved ->
-                    compatible(
-                        to = targetType,
-                        from = sourceType,
-                        converter = resolved,
-                    )
-                }
-            }
+        )
     }
 
     /**
@@ -114,6 +122,57 @@ internal class ConverterResolver(private val types: MappingTypeResolver) {
     fun isMoreSpecific(first: ConverterDefinition, second: ConverterDefinition): Boolean =
         resolve(converter = second, from = first.from, to = first.to) != null &&
                 resolve(converter = first, from = second.from, to = second.to) == null
+
+    /**
+     * Applies inferred variables after checking upper bounds and reified arguments
+     *
+     * Unresolved context-only variables are retained for a useful dependency diagnostic. Variables
+     * unrelated to context must have been inferred from the ordinary input or expected result
+     */
+    private fun instantiate(
+        converter: ConverterDefinition,
+        bindings: Map<KSTypeParameter, KSTypeArgument>,
+    ): ResolvedConverter? {
+        val parameters = converter.function.typeParameters
+        val unresolved = parameters.filter { parameter -> parameter !in bindings }
+
+        if (unresolved.any { parameter ->
+                converter.contextTypes.none { type -> type.references(parameter = parameter) }
+            }
+        ) return null
+
+        val resolved = parameters.filter { parameter -> parameter in bindings }
+
+        if (!types.boundsSatisfied(parameters = resolved, bindings = bindings)) return null
+
+        val hasInvalidReifiedArgument = resolved.any { parameter ->
+            parameter.isReified && bindings[parameter]?.type?.resolve()
+                ?.let(block = ::isReifiable) != true
+        }
+
+        if (hasInvalidReifiedArgument) return null
+
+        return ResolvedConverter(
+            definition = converter,
+            from = types.expand(
+                type = types.substitute(type = converter.from, bindings = bindings)
+            ),
+            to = types.expand(type = types.substitute(type = converter.to, bindings = bindings)),
+            contextTypes = converter.contextTypes.map { type ->
+                types.expand(type = types.substitute(type = type, bindings = bindings))
+            },
+            contextInference = ContextInference.RESOLVED.takeIf { unresolved.isEmpty() }
+                ?: ContextInference.UNRESOLVED,
+        )
+    }
+
+    /**
+     * Finds variables whose inference depends on context rather than source or result
+     */
+    private fun KSType.references(parameter: KSTypeParameter): Boolean =
+        declaration == parameter || arguments.any { argument ->
+            argument.type?.resolve()?.references(parameter = parameter) == true
+        }
 
     /**
      * Checks whether Kotlin can provide the runtime type required by a reified call

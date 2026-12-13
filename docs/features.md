@@ -16,6 +16,7 @@ Start with name-based constructor mapping, then add rules only where your models
 | Only one conversion direction           | [Mapping directions](advanced/unidirectional-mapping.md)                        | `reversible = false` generates only the declared direction                          |
 | Missing fields or nullable inputs       | [Defaults](advanced/default-values.md) and [nullability](guides/nullability.md) | Constructor defaults, nullable values, inline fallbacks, or runtime parameters      |
 | A domain-specific representation        | [Custom converters](advanced/custom-type-conversion.md)                         | Registered `@AutoConverter` functions used for properties or collection elements    |
+| Caller-supplied conversion dependencies | [Context parameters](advanced/context-parameters.md)                            | Explicit contexts retained on extensions and available to registered converters     |
 | Lists, sets, or mutable containers      | [Collections](guides/collections.md)                                            | Element conversion and supported container transformations                          |
 | Generic models and converters           | [Generic mapping](advanced/generic-mapping.md)                                  | Resolved arguments, preserved type parameters, bounds, and supported projections    |
 | Enum or sealed variants                 | [Enums and sealed hierarchies](guides/enums-and-sealed.md)                      | Generated `when` branches matched by member names or explicit rules                 |

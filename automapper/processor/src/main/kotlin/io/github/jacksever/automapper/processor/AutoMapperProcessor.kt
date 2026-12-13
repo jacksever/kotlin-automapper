@@ -84,7 +84,7 @@ internal class AutoMapperProcessor(
                         annotation.shortName.asString() == AutoMapperModule::class.simpleName
                     }
                     .let { annotation ->
-                        collectConverters(annotation = annotation)
+                        collectConverters(annotation = annotation, types = types)
                     }
 
                 val mappers = module.declarations
@@ -95,9 +95,15 @@ internal class AutoMapperProcessor(
                                 annotation.shortName.asString() == AutoMapper::class.simpleName
                             }
                             ?.let { annotation ->
-                                val localConverters = collectConverters(annotation = annotation)
+                                val localConverters = collectConverters(annotation = annotation, types = types)
                                 val allConverters = (localConverters + globalConverters)
-                                    .groupBy { converter -> converter.from to converter.to }
+                                    .groupBy { converter ->
+                                        Triple(
+                                            first = converter.from,
+                                            second = converter.to,
+                                            third = converter.contextTypes.toSet(),
+                                        )
+                                    }
                                     .mapValues { (types, group) ->
                                         if (group.size > 1) {
                                             logger.warn(

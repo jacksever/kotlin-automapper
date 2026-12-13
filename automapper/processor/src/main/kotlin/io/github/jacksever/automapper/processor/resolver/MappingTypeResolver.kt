@@ -246,6 +246,38 @@ internal class MappingTypeResolver(private val resolver: Resolver) {
     }
 
     /**
+     * Substitutes class parameters in a member type using a registered converter owner's supertypes
+     *
+     * KSP's resolved function signature does not expose context parameter types. Function parameters
+     * remain unbound here and are inferred separately when the converter is selected
+     */
+    fun memberType(type: KSType, owner: KSClassDeclaration): KSType {
+        val bindings = linkedMapOf<KSTypeParameter, KSTypeArgument>()
+
+        fun visit(current: KSType) {
+            val parameter = current.declaration as? KSTypeParameter
+            val declaringClass = parameter?.parentDeclaration as? KSClassDeclaration
+
+            if (declaringClass != null) {
+                val view = supertype(type = owner.asStarProjectedType(), target = declaringClass)
+
+                if (view != null) {
+                    bindings.putAll(pairs = declaringClass.typeParameters.zip(other = view.arguments))
+                }
+            }
+
+            current.arguments.forEach { argument ->
+                argument.type?.resolve()?.let { argumentType -> visit(current = argumentType) }
+            }
+        }
+
+        val expanded = expand(type = type)
+        visit(current = expanded)
+
+        return expand(type = substitute(type = expanded, bindings = bindings))
+    }
+
+    /**
      * Finds a supertype while substituting arguments at each inheritance step
      */
     private fun supertype(

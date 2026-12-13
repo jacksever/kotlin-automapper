@@ -39,6 +39,7 @@ import io.github.jacksever.automapper.processor.exception.RecursiveMappingExcept
 import io.github.jacksever.automapper.processor.extension.isAssignableConsideringNullability
 import io.github.jacksever.automapper.processor.formatter.DefaultValueFormatter.format
 import io.github.jacksever.automapper.processor.logger.FailableMappingLogger
+import io.github.jacksever.automapper.processor.model.ContextInference
 import io.github.jacksever.automapper.processor.model.ConverterDefinition
 import io.github.jacksever.automapper.processor.model.MappingContext
 import io.github.jacksever.automapper.processor.model.MappingType
@@ -102,8 +103,9 @@ internal object ParameterHelper {
                         context = context,
                         converters = converters,
                     )
-                    val isShadowed = defaultValue != null && defaultValue.source != INLINE &&
-                            targetParameterName == sourceParameterName
+
+                    val isShadowed = sourceParameterName in context.contextNames ||
+                            (defaultValue != null && defaultValue.source != INLINE && targetParameterName == sourceParameterName)
 
                     if (converter != null) {
                         buildConverterAssignment(
@@ -425,11 +427,21 @@ internal object ParameterHelper {
         context: MappingContext,
         converters: List<ConverterDefinition>,
     ): ResolvedConverter? {
-        val candidates = converters.mapNotNull { converter ->
+        val resolved = converters.mapNotNull { converter ->
             context.converterResolver.resolve(converter = converter, from = from, to = to)
         }
 
-        if (candidates.isEmpty()) return null
+        if (resolved.isEmpty()) return null
+
+        val candidates = resolved.filter { converter ->
+            converter.contextInference == ContextInference.RESOLVED &&
+                    context.contextParameterResolver.satisfies(requirements = converter.contextTypes)
+        }
+
+        if (candidates.isEmpty()) {
+            reportContextFailure(logger = logger, context = context, converter = resolved.first())
+        }
+
         if (candidates.size == 1) {
             return candidates.first()
                 .also { converter -> context.usedConverters += converter.definition }
@@ -475,6 +487,38 @@ internal object ParameterHelper {
         context.usedConverters += selected.definition
 
         return selected
+    }
+
+    /**
+     * Reports why an otherwise compatible converter cannot obtain its implicit arguments
+     */
+    private fun reportContextFailure(
+        logger: KSPLogger,
+        context: MappingContext,
+        converter: ResolvedConverter,
+    ): Nothing {
+        val inferenceFailure = when (converter.contextInference) {
+            ContextInference.AMBIGUOUS -> "Ambiguous context type arguments"
+            ContextInference.UNRESOLVED -> "Cannot infer context type arguments"
+            ContextInference.RESOLVED -> null
+        }
+        val name = converter.definition.function.qualifiedName?.asString()
+        val message = if (inferenceFailure != null) {
+            "$inferenceFailure for converter '$name'. Declare context parameters that determine a single converter instantiation"
+        } else {
+            val required = converter.contextTypes.first { type ->
+                context.contextParameterResolver.matchingTypes(required = type).size != 1
+            }
+            val matches = context.contextParameterResolver.matchingTypes(required = required)
+            val reason =
+                if (matches.isEmpty()) "no matching value is available" else "matching values are ambiguous"
+
+            "Converter '$name' requires context '$required', but $reason. " +
+                    "Declare an unambiguous matching context parameter on the @AutoMapper method"
+        }
+
+        logger.error(message = message, symbol = context.function)
+        throw MappingException(message = message)
     }
 
     /**

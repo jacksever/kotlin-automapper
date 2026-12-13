@@ -21,6 +21,8 @@ import com.google.devtools.ksp.symbol.KSClassDeclaration
 import com.squareup.kotlinpoet.AnnotationSpec
 import com.squareup.kotlinpoet.ClassName
 import com.squareup.kotlinpoet.CodeBlock
+import com.squareup.kotlinpoet.ContextParameter
+import com.squareup.kotlinpoet.ExperimentalKotlinPoetApi
 import com.squareup.kotlinpoet.FunSpec
 import com.squareup.kotlinpoet.KModifier
 import com.squareup.kotlinpoet.ParameterSpec
@@ -65,6 +67,9 @@ internal class MapperFunctionBuilder(private val logger: KSPLogger) :
         val definition = mapping.definition
         val context = MappingContext(
             types = types,
+            function = definition.function,
+            receiverType = definition.source.type,
+            contextParameters = definition.contextParameters,
             typeParameters = definition.typeParameters.toTypeParameterResolver(),
         )
         val function =
@@ -106,6 +111,7 @@ internal class MapperFunctionBuilder(private val logger: KSPLogger) :
     /**
      * Creates the generic extension declaration with its visibility and optional JVM name
      */
+    @OptIn(ExperimentalKotlinPoetApi::class)
     private fun buildDeclaration(
         visibility: KModifier,
         context: MappingContext,
@@ -123,6 +129,12 @@ internal class MapperFunctionBuilder(private val logger: KSPLogger) :
         val function = FunSpec.builder(name = mapping.name)
             .addModifiers(visibility)
             .addTypeVariables(typeVariables = typeVariables)
+            .contextParameters(parameters = definition.contextParameters.map { parameter ->
+                ContextParameter(
+                    name = parameter.name,
+                    type = parameter.type.toTypeName(typeParamResolver = context.typeParameters),
+                )
+            })
             .receiver(receiverType = definition.source.type.toTypeName(typeParamResolver = context.typeParameters))
             .returns(returnType = definition.target.type.toTypeName(typeParamResolver = context.typeParameters))
 
@@ -143,7 +155,7 @@ internal class MapperFunctionBuilder(private val logger: KSPLogger) :
     }
 
     /**
-     * Builds the summary, runtime parameter descriptions, and source link as one KDoc block
+     * Builds the summary, context and runtime parameter descriptions, and source link as one KDoc block
      *
      * Parameter tags precede the source link without blank lines between tags. Descriptions use
      * the parameters actually generated and respect renamed or missing source properties
@@ -159,7 +171,16 @@ internal class MapperFunctionBuilder(private val logger: KSPLogger) :
         )
 
         val module = definition.function.parentDeclaration as? KSClassDeclaration
-        if (parameters.isNotEmpty() || module != null) add("\n")
+        val namedContexts = definition.contextParameters
+            .filter { parameter -> parameter.name != "_" }
+
+        if (namedContexts.isNotEmpty() || parameters.isNotEmpty() || module != null) {
+            add("\n")
+        }
+
+        namedContexts.forEach { parameter ->
+            add("@param %L Context dependency supplied by the caller.\n", parameter.name)
+        }
 
         if (parameters.isNotEmpty()) {
             val sourcePropertyNames = definition.source.declaration.getAllProperties()

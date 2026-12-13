@@ -29,6 +29,7 @@ import io.github.jacksever.automapper.processor.extension.booleanArg
 import io.github.jacksever.automapper.processor.extension.enumArg
 import io.github.jacksever.automapper.processor.extension.getAnnotations
 import io.github.jacksever.automapper.processor.extension.stringArg
+import io.github.jacksever.automapper.processor.model.ContextParameterDefinition
 import io.github.jacksever.automapper.processor.model.ConverterDefinition
 import io.github.jacksever.automapper.processor.model.MapperDefinition
 import io.github.jacksever.automapper.processor.resolver.MappingTypeResolver
@@ -107,10 +108,29 @@ internal class MapperDefinitionCollectorImpl(
         check(value = !source.type.isMarkedNullable && !target.type.isMarkedNullable) {
             "Mapper '$functionName' must use non-nullable source and target types; property types may be nullable"
         }
+
+        val contextParameters = function.contextParameters.map { parameter ->
+            ContextParameterDefinition(
+                name = parameter.name?.asString() ?: "_",
+                type = types.expand(type = parameter.type.resolve()),
+            )
+        }
+        val runtimeNames = defaultValues
+            .filter { default -> default.source != DefaultValueSource.INLINE }
+            .map { default -> default.property }
+            .toSet()
+        val conflictingContext = contextParameters.firstOrNull { parameter ->
+            parameter.name != "_" && parameter.name in runtimeNames
+        }
+        check(value = conflictingContext == null) {
+            "Context parameter '${conflictingContext?.name}' in mapper '$functionName' conflicts with a runtime default parameter. Rename the context parameter or use '_'"
+        }
+
         val typeParameters = collectTypeParameters(
             function = function,
             source = source.type,
             target = target.type,
+            contextParameters = contextParameters,
         )
 
         MapperDefinition(
@@ -122,6 +142,7 @@ internal class MapperDefinitionCollectorImpl(
             defaultValues = defaultValues,
             typeParameters = typeParameters,
             propertyMappings = propertyMappings,
+            contextParameters = contextParameters,
         )
     }.onFailure { throwable ->
         logger.error(
@@ -140,6 +161,7 @@ internal class MapperDefinitionCollectorImpl(
         source: KSType,
         target: KSType,
         function: KSFunctionDeclaration,
+        contextParameters: List<ContextParameterDefinition>,
     ): List<KSTypeParameter> {
         val owners = generateSequence(seed = function.parentDeclaration) { declaration ->
             declaration.parentDeclaration
@@ -162,6 +184,7 @@ internal class MapperDefinitionCollectorImpl(
 
         visit(type = source)
         visit(type = target)
+        contextParameters.forEach { parameter -> visit(type = parameter.type) }
 
         return candidates.filter { parameter -> parameter in required }.distinct()
     }
