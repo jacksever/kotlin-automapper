@@ -45,6 +45,7 @@ class ContextParameterDiagnosticTest {
             data class Target(val value: String)
 
             object Converter {
+
                 @AutoConverter
                 context(settings: Settings)
                 fun convert(value: Int): String = value.toString()
@@ -52,6 +53,7 @@ class ContextParameterDiagnosticTest {
 
             @AutoMapperModule(converters = [Converter::class])
             internal interface MapperModule {
+
                 @AutoMapper(reversible = false)
                 fun map(from: Source): Target
             }
@@ -85,6 +87,7 @@ class ContextParameterDiagnosticTest {
             data class Target(val value: String)
 
             object Converter {
+
                 @AutoConverter
                 context(settings: Settings)
                 fun convert(value: Int): String = value.toString()
@@ -92,6 +95,7 @@ class ContextParameterDiagnosticTest {
 
             @AutoMapperModule(converters = [Converter::class])
             internal interface MapperModule {
+
                 @AutoMapper(reversible = false)
                 context(settings: OtherSettings)
                 fun map(from: Source): Target
@@ -126,6 +130,7 @@ class ContextParameterDiagnosticTest {
             data class Target(val value: String)
 
             object Converter {
+
                 @AutoConverter
                 context(settings: Settings)
                 fun convert(value: Int): String = value.toString()
@@ -133,6 +138,7 @@ class ContextParameterDiagnosticTest {
 
             @AutoMapperModule(converters = [Converter::class])
             internal interface MapperModule {
+
                 @AutoMapper(reversible = false)
                 context(settings: Settings?)
                 fun map(from: Source): Target
@@ -167,6 +173,7 @@ class ContextParameterDiagnosticTest {
             data class Target(val value: String)
 
             object Converter {
+
                 @AutoConverter
                 context(settings: Settings)
                 fun convert(value: Int): String = value.toString()
@@ -174,6 +181,7 @@ class ContextParameterDiagnosticTest {
 
             @AutoMapperModule(converters = [Converter::class])
             internal interface MapperModule {
+
                 @AutoMapper(reversible = false)
                 context(first: Settings, second: Settings)
                 fun map(from: Source): Target
@@ -210,6 +218,7 @@ class ContextParameterDiagnosticTest {
 
             @AutoMapperModule
             internal interface MapperModule {
+
                 @AutoMapper(reversible = false, defaultValues = [DefaultValue(property = "value", source = DefaultValueSource.PARAMETER)])
                 context(value: Settings)
                 fun map(from: Source): Target
@@ -245,6 +254,7 @@ class ContextParameterDiagnosticTest {
 
             @AutoMapperModule
             internal interface MapperModule {
+
                 @AutoMapper(reversible = false)
                 context(first: Settings)
                 fun first(from: Source): Target
@@ -285,6 +295,7 @@ class ContextParameterDiagnosticTest {
 
             @AutoMapperModule
             internal interface MapperModule {
+
                 @AutoMapper(reversible = false)
                 context(first: Settings)
                 fun first(from: Source): Target
@@ -323,6 +334,7 @@ class ContextParameterDiagnosticTest {
             data class Target(val value: String)
 
             object Converter {
+
                 @AutoConverter
                 context(settings: MissingSettings)
                 fun convert(value: Int): String = value.toString()
@@ -330,6 +342,7 @@ class ContextParameterDiagnosticTest {
 
             @AutoMapperModule(converters = [Converter::class])
             internal interface MapperModule {
+
                 @AutoMapper(reversible = false)
                 fun map(from: Source): Target
             }
@@ -362,6 +375,7 @@ class ContextParameterDiagnosticTest {
             data class Target(val value: String)
 
             object Converter {
+
                 @AutoConverter
                 context(settings: Settings<T>)
                 fun <T> convert(value: Int): String = value.toString()
@@ -369,6 +383,7 @@ class ContextParameterDiagnosticTest {
 
             @AutoMapperModule(converters = [Converter::class])
             internal interface MapperModule {
+
                 @AutoMapper(reversible = false)
                 context(first: Settings<Int>, second: Settings<String>)
                 fun map(from: Source): Target
@@ -402,6 +417,7 @@ class ContextParameterDiagnosticTest {
             data class Target(val value: String)
 
             object Converter {
+
                 @AutoConverter
                 context(settings: Settings<T>)
                 fun <T> convert(value: Int): String = value.toString()
@@ -409,6 +425,7 @@ class ContextParameterDiagnosticTest {
 
             @AutoMapperModule(converters = [Converter::class])
             internal interface MapperModule {
+
                 @AutoMapper(reversible = false)
                 fun map(from: Source): Target
             }
@@ -442,6 +459,7 @@ class ContextParameterDiagnosticTest {
             data class Target(val value: String)
 
             object Converter {
+
                 @AutoConverter
                 context(settings: Settings)
                 fun convert(value: Int): String = value.toString()
@@ -449,6 +467,7 @@ class ContextParameterDiagnosticTest {
 
             @AutoMapperModule(converters = [Converter::class])
             internal interface MapperModule {
+
                 @AutoMapper(reversible = false)
                 context(first: Settings, second: OtherSettings)
                 fun map(from: Source): Target
@@ -483,6 +502,7 @@ class ContextParameterDiagnosticTest {
             data class Target(val value: String)
 
             object Converter {
+
                 @AutoConverter
                 context(settings: Settings)
                 fun convert(value: Int): String = value.toString()
@@ -490,6 +510,7 @@ class ContextParameterDiagnosticTest {
 
             @AutoMapperModule(converters = [Converter::class])
             internal interface MapperModule {
+
                 @AutoMapper(reversible = false)
                 context(settings: OtherSettings)
                 fun map(from: Source): Target
@@ -524,6 +545,7 @@ class ContextParameterDiagnosticTest {
 
             @AutoMapperModule
             internal interface MapperModule {
+
                 @AutoMapper(reversible = false)
                 context(first: FirstSettings, second: SecondSettings)
                 fun firstMapper(from: Source): Target

@@ -29,7 +29,6 @@ class MapDiagnosticTest {
     @TempDir
     lateinit var workingDirectory: Path
 
-
     @Test
     fun `test unsupported map key conversion reports a diagnostic`() {
         // Given
@@ -44,6 +43,7 @@ class MapDiagnosticTest {
 
             @AutoMapperModule
             internal interface MapperModule {
+
                 @AutoMapper(reversible = false)
                 fun map(from: Source): Target
             }
@@ -75,6 +75,7 @@ class MapDiagnosticTest {
 
             @AutoMapperModule
             internal interface MapperModule {
+
                 @AutoMapper(reversible = false)
                 fun map(from: Source): Target
             }
@@ -106,6 +107,7 @@ class MapDiagnosticTest {
 
             @AutoMapperModule
             internal interface MapperModule {
+
                 @AutoMapper(reversible = false)
                 fun map(from: Source): Target
             }
@@ -137,6 +139,7 @@ class MapDiagnosticTest {
 
             @AutoMapperModule
             internal interface MapperModule {
+
                 @AutoMapper(reversible = false)
                 fun map(from: Source): Target
             }
@@ -169,6 +172,7 @@ class MapDiagnosticTest {
             data class Target(val items: Map<Long, String>)
 
             object Converter {
+
                 @AutoConverter
                 context(settings: Settings)
                 fun convert(value: Int): Long = value.toLong()
@@ -176,6 +180,7 @@ class MapDiagnosticTest {
 
             @AutoMapperModule(converters = [Converter::class])
             internal interface MapperModule {
+
                 @AutoMapper(reversible = false)
                 fun map(from: Source): Target
             }
