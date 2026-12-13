@@ -36,6 +36,7 @@ nav = [
         { "Custom converters" = "advanced/custom-type-conversion.md" },
         { "Context parameters" = "advanced/context-parameters.md" },
         { "Collections" = "guides/collections.md" },
+        { "Maps" = "guides/maps.md" },
         { "Enums and sealed hierarchies" = "guides/enums-and-sealed.md" },
         { "Nested objects" = "advanced/nested-object-mapping.md" },
         { "Generic types" = "advanced/generic-mapping.md" },

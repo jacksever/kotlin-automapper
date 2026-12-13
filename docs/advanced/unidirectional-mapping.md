@@ -34,6 +34,7 @@ Only `User.asUiUser()` is generated. This is useful for presentation models, fla
 | Source and target           | Swapped                                                            |
 | `PropertyMapping(from, to)` | Flipped to `PropertyMapping(to, from)`                             |
 | Available converters        | The same registered functions are considered for the new type pair |
+| Declared context parameters | Retained, including dependencies unused by the reverse body        |
 | `DefaultValue` rules        | Not copied; they belong to the original target                     |
 | Module visibility           | Preserved                                                          |
 
@@ -41,11 +42,11 @@ A forward `A -> B` converter does not provide `B -> A`. Supply a separate revers
 
 ## Two functions do not guarantee a lossless round trip
 
-Narrowing numbers, removing set duplicates, dropping source properties, and replacing nulls can lose information. Test round trips only where your domain actually requires them.
+Narrowing numbers, removing set duplicates, overwriting [colliding map keys](../guides/maps.md#collisions-and-iteration-order), dropping source properties, and replacing nulls can lose information. Test round trips only where your domain actually requires them.
 
 ## Different rules for each direction
 
-Declare two one-way mappings when each target needs its own defaults or conversion scope:
+Declare two one-way mappings when each direction needs its own defaults, converter scope, or context dependencies:
 
 ```kotlin
 data class Draft(val title: String?)

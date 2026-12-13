@@ -174,6 +174,8 @@ fun Page<Int>.asPageDto(): PageDto<Long> = PageDto<Long>(
 
 Custom element converters use the same inference and selection rules as property converters. Nested object mappings and recursive constructor arguments also use resolved generic types. A conversion between unrelated `T` and `U` still requires a suitable converter or mapping; declaring type parameters does not define a conversion between them.
 
+Map properties also resolve key and value arguments independently, including aliases, inherited members, and supported projections. For `Map<K, V>`, a compatible key can remain unchanged while a generic converter transforms `V`. See [generic and nested map mapping](../guides/maps.md#generic-projected-and-nested-maps).
+
 ## Generic Converters
 
 ### Reusing One Converter for Different Arguments

@@ -43,12 +43,14 @@ class ConverterDiagnosticTest {
             data class Target(val value: Long)
 
             object InvalidConverter {
+
                 @AutoConverter
                 fun convert(first: Int, second: Int): Long = (first + second).toLong()
             }
 
             @AutoMapperModule(converters = [InvalidConverter::class])
             internal interface MapperModule {
+
                 @AutoMapper(reversible = false)
                 fun map(source: Source): Target
             }
@@ -80,12 +82,14 @@ class ConverterDiagnosticTest {
             data class Target(val value: Long)
 
             object InvalidConverter {
+
                 @AutoConverter
                 fun convert(value: MissingSource): Long = 0L
             }
 
             @AutoMapperModule(converters = [InvalidConverter::class])
             internal interface MapperModule {
+
                 @AutoMapper(reversible = false)
                 fun map(source: Source): Target
             }
@@ -117,12 +121,14 @@ class ConverterDiagnosticTest {
             data class Target(val value: Long)
 
             object InvalidConverter {
+
                 @AutoConverter
                 fun convert(value: Int): MissingTarget = error("Unresolved return type")
             }
 
             @AutoMapperModule(converters = [InvalidConverter::class])
             internal interface MapperModule {
+
                 @AutoMapper(reversible = false)
                 fun map(source: Source): Target
             }
@@ -154,12 +160,14 @@ class ConverterDiagnosticTest {
             data class Target(val value: Long)
 
             object InvalidConverter {
+
                 @AutoConverter
                 fun convert(value: Int): Unit = Unit
             }
 
             @AutoMapperModule(converters = [InvalidConverter::class])
             internal interface MapperModule {
+
                 @AutoMapper(reversible = false)
                 fun map(source: Source): Target
             }
@@ -191,6 +199,7 @@ class ConverterDiagnosticTest {
             data class Target(val value: Long)
 
             object InvalidConverter {
+
                 @AutoConverter
                 fun convert(value: Int) {
                     value.toLong()
@@ -199,6 +208,7 @@ class ConverterDiagnosticTest {
 
             @AutoMapperModule(converters = [InvalidConverter::class])
             internal interface MapperModule {
+
                 @AutoMapper(reversible = false)
                 fun map(source: Source): Target
             }
@@ -230,12 +240,14 @@ class ConverterDiagnosticTest {
             data class Target(val value: Long)
 
             object InvalidConverter {
+
                 @AutoConverter
                 fun convert(value: Int): Unit? = null
             }
 
             @AutoMapperModule
             internal interface MapperModule {
+
                 @AutoMapper(reversible = false, converters = [InvalidConverter::class])
                 fun map(source: Source): Target
             }
@@ -270,12 +282,14 @@ class ConverterDiagnosticTest {
             typealias ConverterResult = Completion
 
             object InvalidConverter {
+
                 @AutoConverter
                 fun convert(value: Int): ConverterResult = Unit
             }
 
             @AutoMapperModule(converters = [InvalidConverter::class])
             internal interface MapperModule {
+
                 @AutoMapper(reversible = false)
                 fun map(source: Source): Target
             }
@@ -307,6 +321,7 @@ class ConverterDiagnosticTest {
             data class Target(val value: Long)
 
             open class ConverterBase<T> {
+
                 @AutoConverter
                 fun convert(value: Int): T = error(message = "Unused test converter")
             }
@@ -315,6 +330,7 @@ class ConverterDiagnosticTest {
 
             @AutoMapperModule(converters = [InvalidConverter::class])
             internal interface MapperModule {
+
                 @AutoMapper(reversible = false)
                 fun map(source: Source): Target
             }

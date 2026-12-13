@@ -47,6 +47,7 @@ class GenericDiagnosticTest {
 
             @AutoMapperModule
             internal interface MapperModule {
+
                 @AutoMapper(reversible = false)
                 fun map(source: Source<String>): Target<String>
             }
@@ -78,6 +79,7 @@ class GenericDiagnosticTest {
 
             @AutoMapperModule
             internal interface MapperModule {
+
                 @AutoMapper(reversible = false)
                 fun map(source: Source): Target<*>
             }
@@ -109,6 +111,7 @@ class GenericDiagnosticTest {
 
             @AutoMapperModule
             internal interface MapperModule {
+
                 @AutoMapper(reversible = false)
                 fun first(source: Source<String>): Target<String>
 
@@ -143,6 +146,7 @@ class GenericDiagnosticTest {
 
             @AutoMapperModule
             internal interface MapperModule {
+
                 @AutoMapper(reversible = false)
                 fun <T, U> map(source: Source<T>): Target<U>
             }
@@ -174,12 +178,14 @@ class GenericDiagnosticTest {
             data class Target(val payload: String)
 
             object Converter {
+
                 @AutoConverter
                 inline fun <reified T> convert(value: T): String = T::class.simpleName.orEmpty()
             }
 
             @AutoMapperModule(converters = [Converter::class])
             internal interface MapperModule {
+
                 @AutoMapper(reversible = false)
                 fun <T> map(source: Source<T>): Target
             }
@@ -211,12 +217,14 @@ class GenericDiagnosticTest {
             data class Target(val payload: String)
 
             object Converter {
+
                 @AutoConverter
                 inline fun <reified R> convert(value: R): String = R::class.simpleName.orEmpty()
             }
 
             @AutoMapperModule(converters = [Converter::class])
             internal interface MapperModule {
+
                 @AutoMapper(reversible = false)
                 fun <T> map(source: Source<T>): Target
             }

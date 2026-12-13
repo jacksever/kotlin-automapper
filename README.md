@@ -122,7 +122,8 @@ For **Android** or **Kotlin Multiplatform**, follow the [installation guide](htt
 | Context parameters                          | Caller-supplied dependencies retained on mapping extensions and available to registered converters | [Context parameters](https://jacksever.github.io/kotlin-automapper/advanced/context-parameters/)                            |
 | Nested objects and delegated properties     | Construct nested targets from flat source properties and read properties exposed through `by`      | [Nested object mapping](https://jacksever.github.io/kotlin-automapper/advanced/nested-object-mapping/)                      |
 | Generic types                               | Concrete and open arguments, upper bounds, inherited members, aliases, and supported projections   | [Generic mapping](https://jacksever.github.io/kotlin-automapper/advanced/generic-mapping/)                                  |
-| Collections                                 | Convert elements and construct the requested supported mutable or read-only collection             | [Collections](https://jacksever.github.io/kotlin-automapper/advanced/generic-mapping/#inherited-properties-and-collections) |
+| Collections                                 | Convert elements and construct the requested supported mutable or read-only collection             | [Collections](https://jacksever.github.io/kotlin-automapper/guides/collections/)                                            |
+| Maps and mutable maps                       | Independent key/value conversion, nullable entries, generics, and custom converters                | [Map mapping](https://jacksever.github.io/kotlin-automapper/guides/maps/)                                                   |
 
 Custom converters take precedence over built-in conversions. Required `@OptIn` markers from the converters actually used are propagated to generated functions.
 

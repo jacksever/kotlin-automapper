@@ -80,6 +80,8 @@ If both a nullable-input and a non-null-input converter apply to an `A?` propert
 
 An element converter such as `CustomerId -> String` also applies inside supported lists and sets. A matching whole-property converter such as `List<CustomerId> -> List<String>` wins before built-in element mapping and can implement filtering or batch logic.
 
+The same rules apply independently to [map keys and values](../guides/maps.md#custom-converters-and-context-dependencies), including generic and contextual converters. A registered whole-map converter wins before entry conversion.
+
 See [collection mapping](../guides/collections.md) for mutable targets, null elements, and allocation behavior.
 
 ## Generic and inherited converters

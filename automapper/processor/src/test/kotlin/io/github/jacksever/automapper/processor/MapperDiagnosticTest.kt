@@ -42,6 +42,7 @@ class MapperDiagnosticTest {
 
             @AutoMapperModule
             internal interface MapperModule {
+
                 @AutoMapper(reversible = false)
                 fun map(): Target
             }
@@ -73,6 +74,7 @@ class MapperDiagnosticTest {
 
             @AutoMapperModule
             internal interface MapperModule {
+
                 @AutoMapper(reversible = false)
                 fun map(source: Source): Target
             }
@@ -104,6 +106,7 @@ class MapperDiagnosticTest {
 
             @AutoMapperModule
             internal interface MapperModule {
+
                 @AutoMapper(reversible = false)
                 fun map(source: Source<String>?): Target<String>
             }
@@ -135,6 +138,7 @@ class MapperDiagnosticTest {
 
             @AutoMapperModule
             internal interface MapperModule {
+
                 @AutoMapper(reversible = false)
                 fun map(first: Source, second: Source): Target
             }
@@ -166,6 +170,7 @@ class MapperDiagnosticTest {
 
             @AutoMapperModule
             internal interface MapperModule {
+
                 @AutoMapper(reversible = false)
                 fun map(source: Source): Target?
             }
@@ -197,6 +202,7 @@ class MapperDiagnosticTest {
 
             @AutoMapperModule
             internal interface MapperModule {
+
                 @AutoMapper(reversible = false)
                 fun map(source: Source): Target
             }
@@ -233,6 +239,7 @@ class MapperDiagnosticTest {
 
             @AutoMapperModule
             internal interface MapperModule {
+
                 @AutoMapper(reversible = false)
                 fun map(source: Source): Target
             }
@@ -266,6 +273,7 @@ class MapperDiagnosticTest {
 
             @AutoMapperModule
             internal interface MapperModule {
+
                 @AutoMapper(
                     reversible = false,
                     defaultValues = [DefaultValue(property = "missing", source = DefaultValueSource.PARAMETER)],
@@ -300,6 +308,7 @@ class MapperDiagnosticTest {
 
             @AutoMapperModule
             internal interface MapperModule {
+
                 @AutoMapper(reversible = false)
                 fun map(source: Source): Target
             }
