@@ -1,6 +1,6 @@
 ---
 title: Custom type converters and selection rules
-description: Register AutoConverter functions for Kotlin properties and collection elements. Learn converter scope, nullability adaptation, generic inference, precedence, and opt-ins.
+description: Register AutoConverter functions for Kotlin properties and collection elements. Learn scopes, context dependencies, generic inference, nullability, precedence, and opt-ins.
 ---
 
 # Custom type converters
@@ -105,6 +105,6 @@ See [context parameters](context-parameters.md) for a complete example, missing/
 
 ## Experimental API opt-ins
 
-The processor collects applicable opt-in markers from source/target types and the converters actually used, including collection element converters and inherited converter methods. Required `@OptIn` annotations are added to the generated mapping function.
+The processor collects applicable opt-in markers from source/target types, the mapper method, context types, and the converters actually used. This includes generic context arguments and type-variable bounds, collection element converters, and inherited converter methods. Required `@OptIn` annotations are added to the generated mapping function.
 
 That does not opt your application code into unrelated experimental APIs. Keep converter declarations and their call sites valid for your Kotlin version.

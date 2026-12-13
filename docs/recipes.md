@@ -54,7 +54,7 @@ internal interface ApiMapperModule {
 
 Import the annotations and `DefaultValueSource` from `io.github.jacksever.automapper.annotation`, as in the [API reference](reference/annotations.md). Keep this example's declarations in the same package or import your models/converter into the module file.
 
-At the boundary, pass context explicitly:
+At the boundary, supply the target's tenant ID explicitly:
 
 ```kotlin title="Usage"
 val response = UserResponse(userId = 7L, displayName = null)
@@ -69,7 +69,7 @@ The fallback handles a null display name. An invalid identifier still throws fro
 
 ## Map a batch with caller-provided context
 
-When each result needs the same runtime parameter, call the generated function explicitly:
+Here, `tenantId` is a target property value supplied through a runtime default parameter. When each result needs the same value, call the generated function explicitly:
 
 ```kotlin
 val tenantId = "tenant-7"
@@ -82,7 +82,9 @@ val users = responses.map { response ->
 }
 ```
 
-An automatically generated nested or element mapper call does not know which runtime tenant parameter to pass. Keep that context at the call site or supply a suitable whole-property converter with an explicit design for context.
+An automatically generated nested or element mapper call does not forward the runtime `tenantId` argument. Pass this target value explicitly as above, or supply a whole-property converter that provides it.
+
+[Kotlin context parameters](advanced/context-parameters.md) serve a different purpose: they supply dependencies to converters and remain available to calls within the generated function. They do not automatically fill the target's `tenantId` property or supply its runtime fallback argument.
 
 ## Protect the contract with focused tests
 
@@ -92,7 +94,7 @@ For this mapper, verify a valid response, a non-null name, a null name, a reject
 |-------------------------------|-------------------------------------------------|
 | Rename is applied             | `displayName` becomes `name`                    |
 | Fallback only applies to null | A present name is retained                      |
-| Context is explicit           | The supplied tenant reaches the result          |
+| Tenant value is explicit      | The supplied tenant reaches the result          |
 | Validation remains visible    | A non-positive ID throws the expected exception |
 | Direction is deliberate       | Only the API-to-domain extension is generated   |
 

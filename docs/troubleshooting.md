@@ -1,6 +1,6 @@
 ---
 title: Troubleshooting KSP generation and mapping errors
-description: Resolve missing generated extensions, KSP configuration problems, required property diagnostics, ambiguous converters, generic errors, and runtime mapping failures.
+description: "Resolve Kotlin AutoMapper generation failures: missing extensions, invalid Unit converters, context dependencies, generic signatures, and runtime errors."
 ---
 
 # Troubleshooting
@@ -23,19 +23,40 @@ For mappers declared in tests, enable `kspTest` on JVM-only projects or the appr
 
 ## Diagnostic lookup
 
-| Message or symptom                                   | Likely cause                                                                | What to change                                                                                                 |
-|------------------------------------------------------|-----------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------|
-| `must have exactly one parameter`                    | Mapper or converter signature has the wrong arity                           | Use one source parameter; add runtime defaults through `DefaultValue`                                          |
-| `must use non-nullable source and target types`      | A root mapper type is nullable                                              | Declare non-null roots; use `?.asTarget()` at the call site                                                    |
-| `Unsupported mapping`                                | Root pair is not data/data, enum/enum, or sealed/sealed                     | Use supported roots or write a conversion function                                                             |
-| `Cannot map property` / `No matching property found` | Required target property has no source or usable default                    | Rename a property, supply a default, or use an explicit converter                                              |
-| `No conversion available`                            | Property types have no supported conversion                                 | Register an applicable converter or change the representation                                                  |
-| `Target hierarchy is missing implementations`        | A sealed source leaf has no corresponding target leaf                       | Add a target leaf, rename it, or disable an unnecessary reverse direction                                      |
-| `Enum constant ... has no matching constant`         | Enum entries differ in a generated direction                                | Rename entries or provide explicit enum conversion logic                                                       |
-| `Ambiguous converters`                               | Several candidates remain equally applicable                                | Narrow registration/signatures; avoid relying on first-found order                                             |
-| `Conflicting generated mapping signature`            | Methods generate the same Kotlin overload                                   | Remove duplicate directions or use distinguishable source/parameter signatures                                 |
-| Cannot create a generated file twice                 | Mapping groups produce the same source-derived name/package                 | Reorganize ownership or packages; inspect [file naming](reference/generated-code.md#where-files-are-generated) |
-| Unresolved `asNestedTarget()` in generated code      | A nested object conversion assumes an extension that is absent/inaccessible | Declare the nested mapper in scope or register a converter                                                     |
+| Message or symptom                                     | Likely cause                                                                  | What to change                                                                                                              |
+|--------------------------------------------------------|-------------------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------|
+| `must have exactly one parameter`                      | Mapper or converter signature has the wrong arity                             | Use one ordinary source parameter; use contexts for dependencies and `DefaultValue` for target fallbacks                    |
+| `must have a non-Unit return type`                     | Converter result is `Unit`, `Unit?`, or an alias of either                    | Return a converted value; see [converter return types](#invalid-converter-return-types)                                     |
+| `must use non-nullable source and target types`        | A root mapper type is nullable                                                | Declare non-null roots; use `?.asTarget()` at the call site                                                                 |
+| `Unsupported mapping`                                  | Root pair is not data/data, enum/enum, or sealed/sealed                       | Use supported roots or write a conversion function                                                                          |
+| `Cannot map property` / `No matching property found`   | Required target property has no source or usable default                      | Rename a property, supply a default, or use an explicit converter                                                           |
+| `No conversion available`                              | Property types have no supported conversion                                   | Register an applicable converter or change the representation                                                               |
+| `Target hierarchy is missing implementations`          | A sealed source leaf has no corresponding target leaf                         | Add a target leaf, rename it, or disable an unnecessary reverse direction                                                   |
+| `Enum constant ... has no matching constant`           | Enum entries differ in a generated direction                                  | Rename entries or provide explicit enum conversion logic                                                                    |
+| `Ambiguous converters`                                 | Several candidates remain equally applicable                                  | Narrow registration/signatures; avoid relying on first-found order                                                          |
+| `Conflicting generated mapping signature`              | Methods generate the same Kotlin overload                                     | Remove duplicate directions or use distinguishable source/parameter signatures                                              |
+| Cannot create a generated file twice                   | Mapping groups produce the same source-derived name/package                   | Reorganize ownership or packages; inspect [file naming](reference/generated-code.md#where-files-are-generated)              |
+| Unresolved `asNestedTarget()` in generated code        | A nested object conversion assumes an extension that is absent/inaccessible   | Declare the nested mapper in scope or register a converter                                                                  |
+
+## Invalid converter return types
+
+The diagnostic `must have a non-Unit return type` rejects registered converters whose declared or inherited result is `Unit` or `Unit?`, including aliases and inherited generic results resolved to `Unit`. Return the converted value rather than only performing a side effect. A `Unit` input, `List<Unit>` result, or user-defined class named `Unit` remains valid.
+
+See the [converter contract](advanced/custom-type-conversion.md) for valid declarations.
+
+## Context parameter failures
+
+| Diagnostic fragment                                     | Cause                                                                                   | What to change                                                                                                                                                            |
+|---------------------------------------------------------|-----------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| `requires context ... no matching value is available`   | An otherwise compatible converter has an unavailable dependency                         | Declare a compatible context on the `@AutoMapper` method and supply it at the call site; a nullable value cannot satisfy a non-nullable requirement                       |
+| `requires context ... matching values are ambiguous`    | Several compatible implicit values exist at the same function scope                     | Provide one matching value; check both the declared contexts and extension receiver. Different parameter names or a more specific subtype do not resolve this ambiguity   |
+| `Cannot infer context type arguments`                   | A converter variable cannot be inferred from its input, result, or available contexts   | Declare context types that determine the missing argument                                                                                                                 |
+| `Ambiguous context type arguments`                      | Available contexts yield several valid generic converter instantiations                 | Narrow the declared context types to determine one instantiation                                                                                                          |
+| `conflicts with a runtime default parameter`            | A named context and a generated fallback parameter have the same name                   | Rename the context parameter or use `_`                                                                                                                                   |
+
+Context requirements are resolved by type. Renaming a parameter does not select a different implicit value. An otherwise compatible registered converter with unavailable or ambiguous context causes a processing error when no other converter is usable; it does not silently fall back to a built-in conversion or direct assignment.
+
+For complete declarations and calls, see [context parameters](advanced/context-parameters.md). For overload conflicts, context types participate in signatures, while context parameter names and declaration order do not.
 
 ## Generic type failures
 

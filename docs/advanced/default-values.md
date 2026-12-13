@@ -85,7 +85,9 @@ Call it with the value available to your application:
 val result = Document(title = "Notes").asStoredDocument(tenantId = "tenant-7")
 ```
 
-The runtime parameter type is the resolved target constructor type, including generic arguments. The mapper declaration itself still has exactly one source parameter.
+The runtime parameter type is the resolved target constructor type, including generic arguments. The mapper declaration itself still has exactly one ordinary source parameter.
+
+For a service or settings dependency used by converters, declare [context parameters](context-parameters.md) instead. Context values do not automatically supply a missing target value or runtime fallback argument.
 
 ## Optional runtime fallbacks
 
