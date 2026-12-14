@@ -46,29 +46,59 @@ Use `PropertyMapping(from = ..., to = ...)` inside `@AutoMapper.propertyMappings
     )
     ```
 
-Renaming chooses which source property to read; type conversion and nullability rules still apply to its value. For a default rule, use the **target** property name in `DefaultValue.property`.
+=== "Usage"
+
+    ```kotlin
+    val source = User(id = 7L, fullName = "Ada")
+
+    val target = source.asUserEntity()
+    val restored = target.asUser()
+
+    check(value = target == UserEntity(userId = 7L, name = "Ada"))
+    check(value = restored == source)
+    ```
+
+Renaming chooses which source property to read; type conversion and nullability rules still apply to its value. For a default rule, use the **target** property name in `DefaultValue.property`. See [renaming with a fallback](default-values.md#combine-renaming-with-a-fallback) for a complete example.
 
 ## Rename enum entries
 
-```kotlin
-enum class Status { OPEN, IN_PROGRESS, CLOSED }
-enum class UiStatus { Active, Pending, Done }
+=== "Declaration"
 
-@AutoMapperModule
-internal interface StatusMapperModule {
+    ```kotlin
+    import io.github.jacksever.automapper.annotation.AutoMapper
+    import io.github.jacksever.automapper.annotation.AutoMapperModule
+    import io.github.jacksever.automapper.annotation.PropertyMapping
 
-    @AutoMapper(
-        propertyMappings = [
-            PropertyMapping(from = "OPEN", to = "Active"),
-            PropertyMapping(from = "IN_PROGRESS", to = "Pending"),
-            PropertyMapping(from = "CLOSED", to = "Done"),
-        ],
-    )
-    fun statusMapper(source: Status): UiStatus
-}
-```
+    enum class Status { OPEN, IN_PROGRESS, CLOSED }
+    enum class UiStatus { Active, Pending, Done }
 
-These rules generate branches such as `Status.OPEN -> UiStatus.Active`. Missing enum entries follow the [warning and runtime exception behavior](../guides/enums-and-sealed.md#enum-entries).
+    @AutoMapperModule
+    internal interface StatusMapperModule {
+
+        @AutoMapper(
+            propertyMappings = [
+                PropertyMapping(from = "OPEN", to = "Active"),
+                PropertyMapping(from = "IN_PROGRESS", to = "Pending"),
+                PropertyMapping(from = "CLOSED", to = "Done"),
+            ],
+        )
+        fun map(source: Status): UiStatus
+    }
+    ```
+
+=== "Usage"
+
+    ```kotlin
+    val source = listOf(Status.OPEN, Status.IN_PROGRESS, Status.CLOSED)
+
+    val target = source.map { status -> status.asUiStatus() }
+    val restored = target.map { status -> status.asStatus() }
+
+    check(value = target == listOf(UiStatus.Active, UiStatus.Pending, UiStatus.Done))
+    check(value = restored == source)
+    ```
+
+These rules generate branches such as `Status.OPEN -> UiStatus.Active`. The reverse extension maps `UiStatus.Active` back to `Status.OPEN`. Missing enum entries follow the [warning and runtime exception behavior](../guides/enums-and-sealed.md#enum-entries).
 
 ## Rename sealed leaves
 

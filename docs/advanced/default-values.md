@@ -12,35 +12,66 @@ description: Provide missing target values and null fallbacks with DefaultValue.
 | Mode                       | Generated API                                        | Use it for                                              |
 |----------------------------|------------------------------------------------------|---------------------------------------------------------|
 | `INLINE` (default)         | The value is written into the constructor expression | Fixed labels, numeric values, enum entries              |
-| `PARAMETER`                | A required mapping-function parameter                | Tenant IDs or request context supplied at the call site |
+| `PARAMETER`                | A required mapping-function parameter                | Tenant IDs or other target values supplied by the caller |
 | `PARAMETER_WITH_DEFAULT`   | An optional parameter with a default expression      | A conventional fallback callers can override            |
 | Kotlin constructor default | The argument is omitted when no source/rule exists   | Defaults already owned by the target model              |
 
-Annotations are imported from `io.github.jacksever.automapper.annotation`. Runtime parameter modes currently require a **data-class target root**.
+Each declaration and usage pair is independent. Put its declarations in one package, build with KSP, and call the generated extensions from a function or test in that package. Import extensions when calling from another package. Generated-code tabs show essential bodies without file headers, KDoc, or generated JVM names. Runtime parameter modes currently require a **data-class target root**.
 
 ## Inline values
 
-```kotlin
-enum class Role { GUEST, ADMIN }
+Use fixed values for missing properties or null fallbacks. A present source value wins over the fallback:
 
-data class User(val id: Long, val address: String?)
-data class UserEntity(val id: Long, val address: String, val role: Role)
+=== "Declaration"
 
-@AutoMapperModule
-internal interface UserMapperModule {
+    ```kotlin
+    import io.github.jacksever.automapper.annotation.AutoMapper
+    import io.github.jacksever.automapper.annotation.AutoMapperModule
+    import io.github.jacksever.automapper.annotation.DefaultValue
 
-    @AutoMapper(
-        reversible = false,
-        defaultValues = [
-            DefaultValue(property = "role", value = "GUEST"),
-            DefaultValue(property = "address", value = "Unknown"),
-        ],
+    enum class Role { GUEST, ADMIN }
+
+    data class User(val id: Long, val address: String?)
+    data class UserEntity(val id: Long, val address: String, val role: Role)
+
+    @AutoMapperModule
+    internal interface UserMapperModule {
+
+        @AutoMapper(
+            reversible = false,
+            defaultValues = [
+                DefaultValue(property = "role", value = "GUEST"),
+                DefaultValue(property = "address", value = "Unknown"),
+            ],
+        )
+        fun map(source: User): UserEntity
+    }
+    ```
+
+=== "Generated extension"
+
+    ```kotlin
+    internal fun User.asUserEntity(): UserEntity = UserEntity(
+        id = id,
+        address = address ?: "Unknown",
+        role = Role.GUEST,
     )
-    fun userMapper(source: User): UserEntity
-}
-```
+    ```
 
-The generated constructor uses `address = address ?: "Unknown"` and `role = Role.GUEST`. A non-null source address wins over the fallback.
+=== "Usage"
+
+    ```kotlin
+    val present = User(id = 7L, address = "Oslo")
+    val absent = User(id = 8L, address = null)
+
+    val presentTarget = present.asUserEntity()
+    val absentTarget = absent.asUserEntity()
+
+    check(value = presentTarget == UserEntity(id = 7L, address = "Oslo", role = Role.GUEST))
+    check(value = absentTarget == UserEntity(id = 8L, address = "Unknown", role = Role.GUEST))
+    ```
+
+The source has no `role`, so the rule supplies `Role.GUEST`. Its `address` property exists but can be null, so the rule acts as a fallback for that required target value.
 
 ### How value strings become Kotlin code
 
@@ -56,71 +87,163 @@ Values are not an arbitrary expression language with automatic imports. Referenc
 
 ## Required runtime values
 
-```kotlin
-data class Document(val title: String)
-data class StoredDocument(val title: String, val tenantId: String)
+Use `PARAMETER` when the caller must supply a missing target value:
 
-@AutoMapperModule
-internal interface DocumentMapperModule {
+=== "Declaration"
 
-    @AutoMapper(
-        reversible = false,
-        defaultValues = [
-            DefaultValue(property = "tenantId", source = DefaultValueSource.PARAMETER),
-        ],
+    ```kotlin
+    import io.github.jacksever.automapper.annotation.AutoMapper
+    import io.github.jacksever.automapper.annotation.AutoMapperModule
+    import io.github.jacksever.automapper.annotation.DefaultValue
+    import io.github.jacksever.automapper.annotation.DefaultValueSource
+
+    data class Document(val title: String)
+    data class StoredDocument(val title: String, val tenantId: String)
+
+    @AutoMapperModule
+    internal interface DocumentMapperModule {
+
+        @AutoMapper(
+            reversible = false,
+            defaultValues = [
+                DefaultValue(property = "tenantId", source = DefaultValueSource.PARAMETER),
+            ],
+        )
+        fun map(source: Document): StoredDocument
+    }
+    ```
+
+=== "Generated extension"
+
+    ```kotlin
+    internal fun Document.asStoredDocument(tenantId: String): StoredDocument = StoredDocument(
+        title = title,
+        tenantId = tenantId,
     )
-    fun documentMapper(source: Document): StoredDocument
-}
-```
+    ```
 
-The generated extension has the signature:
+=== "Usage"
 
-```kotlin
-internal fun Document.asStoredDocument(tenantId: String): StoredDocument
-```
+    ```kotlin
+    val source = Document(title = "Notes")
 
-Call it with the value available to your application:
+    val first = source.asStoredDocument(tenantId = "tenant-7")
+    val second = source.asStoredDocument(tenantId = "tenant-8")
 
-```kotlin
-val result = Document(title = "Notes").asStoredDocument(tenantId = "tenant-7")
-```
+    check(value = first == StoredDocument(title = "Notes", tenantId = "tenant-7"))
+    check(value = second == StoredDocument(title = "Notes", tenantId = "tenant-8"))
+    ```
 
-The runtime parameter type is the resolved target constructor type, including generic arguments. The mapper declaration itself still has exactly one ordinary source parameter.
+The runtime parameter type is the resolved target constructor type, including generic arguments. The mapper declaration itself still has exactly one ordinary source parameter. If a matching nullable source property exists instead, a runtime parameter can supply its required null fallback; see [runtime null fallbacks](../guides/nullability.md#choose-a-fallback-at-the-call-site).
 
-For a service or settings dependency used by converters, declare [context parameters](context-parameters.md) instead. Context values do not automatically supply a missing target value or runtime fallback argument.
+For a service or settings dependency used by converters, declare [context parameters](context-parameters.md). Context values do not automatically supply a missing target value or runtime fallback argument.
 
 ## Optional runtime fallbacks
 
-```kotlin
-data class OptionalLabel(val label: String?)
-data class RequiredLabel(val label: String)
+Use `PARAMETER_WITH_DEFAULT` for a conventional fallback that callers can override:
 
-@AutoMapperModule
-internal interface LabelMapperModule {
+=== "Declaration"
 
-    @AutoMapper(
-        reversible = false,
-        defaultValues = [
-            DefaultValue(
-                value = "Untitled",
-                property = "label",
-                source = DefaultValueSource.PARAMETER_WITH_DEFAULT,
-            ),
-        ],
+    ```kotlin
+    import io.github.jacksever.automapper.annotation.AutoMapper
+    import io.github.jacksever.automapper.annotation.AutoMapperModule
+    import io.github.jacksever.automapper.annotation.DefaultValue
+    import io.github.jacksever.automapper.annotation.DefaultValueSource
+
+    data class OptionalLabel(val label: String?)
+    data class RequiredLabel(val label: String)
+
+    @AutoMapperModule
+    internal interface LabelMapperModule {
+
+        @AutoMapper(
+            reversible = false,
+            defaultValues = [
+                DefaultValue(
+                    property = "label",
+                    value = "Untitled",
+                    source = DefaultValueSource.PARAMETER_WITH_DEFAULT,
+                ),
+            ],
+        )
+        fun map(source: OptionalLabel): RequiredLabel
+    }
+    ```
+
+=== "Generated extension"
+
+    ```kotlin
+    internal fun OptionalLabel.asRequiredLabel(label: String = "Untitled"): RequiredLabel = RequiredLabel(
+        label = this.label ?: label,
     )
-    fun labelMapper(source: OptionalLabel): RequiredLabel
-}
-```
+    ```
 
-The generated function qualifies the source property to avoid shadowing:
+=== "Usage"
 
-```kotlin
-internal fun OptionalLabel.asRequiredLabel(label: String = "Untitled"): RequiredLabel = RequiredLabel(
-    label = this.label ?: label,
-)
-```
+    ```kotlin
+    val absent = OptionalLabel(label = null)
+    val present = OptionalLabel(label = "Saved")
 
-Call `source.asRequiredLabel()` for the default, or `source.asRequiredLabel(label = "No title")` to supply a different fallback. It remains a fallback, so an existing non-null source value is retained.
+    val conventional = absent.asRequiredLabel()
+    val overridden = absent.asRequiredLabel(label = "Draft")
+    val preserved = present.asRequiredLabel(label = "Draft")
+
+    check(value = conventional.label == "Untitled")
+    check(value = overridden.label == "Draft")
+    check(value = preserved.label == "Saved")
+    ```
+
+The generated assignment qualifies `this.label` to distinguish the source property from the runtime parameter. The argument remains a fallback, so an existing non-null source value is retained.
+
+## Combine renaming with a fallback
+
+`PropertyMapping.from` names the source property. `DefaultValue.property` names the **target** property after that rename:
+
+=== "Declaration"
+
+    ```kotlin
+    import io.github.jacksever.automapper.annotation.AutoMapper
+    import io.github.jacksever.automapper.annotation.AutoMapperModule
+    import io.github.jacksever.automapper.annotation.DefaultValue
+    import io.github.jacksever.automapper.annotation.PropertyMapping
+
+    data class IncomingProfile(val displayName: String?)
+    data class Profile(val name: String)
+
+    @AutoMapperModule
+    internal interface ProfileMapperModule {
+
+        @AutoMapper(
+            reversible = false,
+            propertyMappings = [PropertyMapping(from = "displayName", to = "name")],
+            defaultValues = [DefaultValue(property = "name", value = "Anonymous")],
+        )
+        fun map(source: IncomingProfile): Profile
+    }
+    ```
+
+=== "Generated extension"
+
+    ```kotlin
+    internal fun IncomingProfile.asProfile(): Profile = Profile(
+        name = displayName ?: "Anonymous",
+    )
+    ```
+
+=== "Usage"
+
+    ```kotlin
+    val present = IncomingProfile(displayName = "Ada")
+    val absent = IncomingProfile(displayName = null)
+
+    val presentTarget = present.asProfile()
+    val absentTarget = absent.asProfile()
+
+    check(value = presentTarget.name == "Ada")
+    check(value = absentTarget.name == "Anonymous")
+    ```
+
+Using `property = "displayName"` would not configure the target's `name` fallback. Constructor defaults, missing source properties, and nullable targets follow their own precedence rules; see the [missing-property and nullability examples](../guides/nullability.md#missing-properties-and-constructor-defaults).
 
 ## Rules that are easy to miss
 
