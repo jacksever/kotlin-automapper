@@ -1,78 +1,202 @@
 ---
 title: Enum and sealed hierarchy mapping
-description: Map Kotlin enum entries and sealed class variants by name. Rename members, understand missing-variant diagnostics, and handle generic sealed hierarchies.
+description: Complete Kotlin enum and sealed mapping examples, including renamed variants and leaf properties, generated when branches, reverse mappings, and missing-variant rules.
 ---
 
 # Enums and sealed hierarchies
 
-AutoMapper generates `when` expressions for enum-to-enum and sealed-to-sealed root mappings. Matching is based on **simple member names**, with optional `PropertyMapping` rules to rename members.
+AutoMapper generates `when` expressions for enum-to-enum and sealed-to-sealed root mappings. Matching uses **simple member names**, with optional `PropertyMapping` rules to rename members.
+
+## Choose an example
+
+Each declaration and usage pair is independent. Put its declarations in one package, build with KSP, and call the generated extensions from a function or test in that package. Import extensions when calling from another package. Generated-code tabs show essential bodies without file headers, KDoc, or generated JVM names.
+
+| Your task                                                 | Example                                                   |
+|-----------------------------------------------------------|-----------------------------------------------------------|
+| Map matching enum entries                                 | [Enum entries](#enum-entries)                             |
+| Map object and data-class leaves                          | [Sealed variants](#sealed-variants)                       |
+| Rename variants and their constructor properties together | [Combined renaming](#rename-a-variant-or-a-leaf-property) |
 
 ## Enum entries
 
-```kotlin
-enum class State { ACTIVE, ARCHIVED }
-enum class StateDto { ACTIVE, ARCHIVED }
+=== "Declaration"
 
-@AutoMapperModule
-internal interface StateMapperModule {
+    ```kotlin
+    import io.github.jacksever.automapper.annotation.AutoMapper
+    import io.github.jacksever.automapper.annotation.AutoMapperModule
 
-    @AutoMapper
-    fun stateMapper(source: State): StateDto
-}
-```
+    enum class State { ACTIVE, ARCHIVED }
+    enum class StateDto { ACTIVE, ARCHIVED }
 
-The forward extension is equivalent to:
+    @AutoMapperModule
+    internal interface StateMapperModule {
 
-```kotlin
-internal fun State.asStateDto(): StateDto = when (this) {
-    State.ACTIVE -> StateDto.ACTIVE
-    State.ARCHIVED -> StateDto.ARCHIVED
-}
-```
+        @AutoMapper
+        fun map(source: State): StateDto
+    }
+    ```
 
-Use `PropertyMapping(from = "ACTIVE", to = "Enabled")` when names differ. Rules are reversed when the reverse extension is generated.
+=== "Generated extension"
+
+    ```kotlin
+    internal fun State.asStateDto(): StateDto = when (this) {
+        State.ACTIVE -> StateDto.ACTIVE
+        State.ARCHIVED -> StateDto.ARCHIVED
+    }
+    ```
+
+=== "Usage"
+
+    ```kotlin
+    val active = State.ACTIVE
+    val archived = State.ARCHIVED
+
+    val activeDto = active.asStateDto()
+    val archivedDto = archived.asStateDto()
+    val restored = activeDto.asState()
+
+    check(value = activeDto == StateDto.ACTIVE)
+    check(value = archivedDto == StateDto.ARCHIVED)
+    check(value = restored == active)
+    ```
+
+Use `PropertyMapping(from = "ACTIVE", to = "Enabled")` when entry names differ. Rules are flipped for the generated reverse extension. See [enum entry renaming](../advanced/property-mapping.md#rename-enum-entries) for declarations with different names.
 
 !!! warning "Missing enum entries fail when used"
 
     If a source entry has no target counterpart, KSP emits a **warning** and generates a branch throwing `IllegalArgumentException`. The build can succeed; mapping that entry fails at runtime. Check both directions when the sets of entries differ.
 
-    To supply business-specific fallback behavior, use a hand-written enum mapping function or an `@AutoConverter` when the enum is a property. A `DefaultValue` property rule does not define a fallback branch for a root enum mapping.
+    For business-specific fallback behavior, use a hand-written enum mapping function or an `@AutoConverter` when the enum is a property. A `DefaultValue` property rule does not define a fallback branch for a root enum mapping.
 
 ## Sealed variants
 
-```kotlin
-sealed interface Outcome {
-    data class Success(val value: String) : Outcome
-    data object Pending : Outcome
-}
+=== "Declaration"
 
-sealed interface OutcomeDto {
-    data class Success(val value: String) : OutcomeDto
-    data object Pending : OutcomeDto
-}
+    ```kotlin
+    import io.github.jacksever.automapper.annotation.AutoMapper
+    import io.github.jacksever.automapper.annotation.AutoMapperModule
 
-@AutoMapperModule
-internal interface OutcomeMapperModule {
+    sealed interface Outcome {
+        data class Success(val value: String) : Outcome
+        data object Pending : Outcome
+    }
 
-    @AutoMapper
-    fun outcomeMapper(source: Outcome): OutcomeDto
-}
-```
+    sealed interface OutcomeDto {
+        data class Success(val value: String) : OutcomeDto
+        data object Pending : OutcomeDto
+    }
 
-The generated function maps object leaves directly and constructs class leaves:
+    @AutoMapperModule
+    internal interface OutcomeMapperModule {
 
-```kotlin
-internal fun Outcome.asOutcomeDto(): OutcomeDto = when (this) {
-    is Outcome.Success -> OutcomeDto.Success(value = value)
-    Outcome.Pending -> OutcomeDto.Pending
-}
-```
+        @AutoMapper
+        fun map(source: Outcome): OutcomeDto
+    }
+    ```
 
-The processor traverses sealed subclasses to their leaves. Constructor arguments on class leaves use the data-property mapping rules, including supported conversions and inline defaults.
+=== "Generated extension"
+
+    ```kotlin
+    internal fun Outcome.asOutcomeDto(): OutcomeDto = when (this) {
+        is Outcome.Success -> OutcomeDto.Success(value = value)
+        Outcome.Pending -> OutcomeDto.Pending
+    }
+    ```
+
+=== "Usage"
+
+    ```kotlin
+    val success: Outcome = Outcome.Success(value = "saved")
+    val pending: Outcome = Outcome.Pending
+
+    val successDto = success.asOutcomeDto()
+    val pendingDto = pending.asOutcomeDto()
+    val restored = successDto.asOutcome()
+
+    check(value = successDto == OutcomeDto.Success(value = "saved"))
+    check(value = pendingDto == OutcomeDto.Pending)
+    check(value = restored == success)
+    check(value = pendingDto.asOutcome() == pending)
+    ```
+
+Object leaves map directly; class leaves are constructed through their constructor arguments. The processor traverses nested sealed subclasses to their leaves. Leaf constructor arguments use data-property mapping rules, including supported conversions and inline defaults.
 
 ### Rename a variant or a leaf property
 
-`PropertyMapping(from = "Success", to = "Ready")` renames a leaf. A rule whose `from` is a source leaf name is treated as a variant rule; other rules are used for leaf constructor properties. Avoid ambiguous naming between leaf names and property names, and use distinct leaf simple names within each hierarchy.
+Put variant and property rules in the same array. Here `Loaded` becomes `Ready`, `Loading` becomes `Pending`, and the loaded leaf's `sourceLabel` becomes `label`. Its `itemId` also converts from `Int` to `Long`:
+
+=== "Declaration"
+
+    ```kotlin
+    import io.github.jacksever.automapper.annotation.AutoMapper
+    import io.github.jacksever.automapper.annotation.AutoMapperModule
+    import io.github.jacksever.automapper.annotation.PropertyMapping
+
+    sealed interface LoadState {
+        data class Loaded(val itemId: Int, val sourceLabel: String) : LoadState
+        data object Loading : LoadState
+    }
+
+    sealed interface UiState {
+        data class Ready(val itemId: Long, val label: String) : UiState
+        data object Pending : UiState
+    }
+
+    @AutoMapperModule
+    internal interface LoadStateMapperModule {
+
+        @AutoMapper(
+            propertyMappings = [
+                PropertyMapping(from = "Loaded", to = "Ready"),
+                PropertyMapping(from = "Loading", to = "Pending"),
+                PropertyMapping(from = "sourceLabel", to = "label"),
+            ],
+        )
+        fun map(source: LoadState): UiState
+    }
+    ```
+
+=== "Generated extensions"
+
+    ```kotlin
+    internal fun LoadState.asUiState(): UiState = when (this) {
+        is LoadState.Loaded -> UiState.Ready(
+            itemId = itemId.toLong(),
+            label = sourceLabel,
+        )
+        LoadState.Loading -> UiState.Pending
+    }
+
+    internal fun UiState.asLoadState(): LoadState = when (this) {
+        is UiState.Ready -> LoadState.Loaded(
+            itemId = itemId.toInt(),
+            sourceLabel = label,
+        )
+        UiState.Pending -> LoadState.Loading
+    }
+    ```
+
+=== "Usage"
+
+    ```kotlin
+    val loaded: LoadState = LoadState.Loaded(itemId = 7, sourceLabel = "Notebook")
+    val loading: LoadState = LoadState.Loading
+
+    val ready = loaded.asUiState()
+    val pending = loading.asUiState()
+    val restored = ready.asLoadState()
+
+    check(value = ready == UiState.Ready(itemId = 7L, label = "Notebook"))
+    check(value = pending == UiState.Pending)
+    check(value = restored == loaded)
+    check(value = pending.asLoadState() == loading)
+    ```
+
+The reverse extension flips both kinds of name rules and selects conversions for the reversed property types. That does not make every round trip lossless: the reverse `Long -> Int` conversion can narrow values outside the `Int` range.
+
+!!! note "Variant rules and property rules share one namespace"
+
+    A rule whose `from` is a source leaf's simple name is treated as a variant rule. Other rules apply to constructor properties across class leaves; they are not scoped to one named variant. Avoid collisions between leaf names and property names, and use distinct leaf simple names within each hierarchy. Qualified paths such as `Loaded.sourceLabel` are not per-variant property selectors.
 
 ### Missing variants
 
@@ -86,4 +210,4 @@ See [generic sealed hierarchies](../advanced/generic-mapping.md#generic-sealed-h
 
 ## Choose the right level of customization
 
-Variant renaming handles structural differences. Validation, merging multiple variants, context-dependent fallbacks, and arbitrary leaf transformations are better expressed in explicit conversion functions. Runtime default parameters are currently supported for **data-class roots**, not sealed roots.
+Variant renaming handles structural differences. Validation, merging multiple variants, context-dependent fallbacks, and arbitrary leaf transformations are better expressed in explicit conversion functions. Runtime default parameters are currently supported for **data-class roots**, not sealed roots. Declared context parameters are retained on sealed mapping extensions too; see [context parameters](../advanced/context-parameters.md).
