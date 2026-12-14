@@ -16,6 +16,8 @@ jobs:
     permissions:
       contents: write
       pull-requests: write
+    env:
+      RELEASE_VERSION: ${{ github.event.inputs.version }}
 
     steps:
       # Checks out the 'main' branch to get the latest changes
@@ -24,31 +26,50 @@ jobs:
         with:
           ref: 'main'
 
+      # Checks the version format before using it in file paths and Git references
+      - name: Validate release version
+        run: |
+          if [[ ! "$RELEASE_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+([-+][0-9A-Za-z][0-9A-Za-z.+-]*)?$ ]]; then
+            echo "::error::Release version must use MAJOR.MINOR.PATCH with an optional prerelease or build suffix"
+            exit 1
+          fi
+
       # Creates a new release branch from the 'main' branch
       - name: Create release branch from main
         run: |
-          git checkout -b "release/${{ github.event.inputs.version }}"
+          git checkout -b "release/$RELEASE_VERSION"
 
       # Updates version numbers in Gradle Build files and docs
       - name: Update version in build files and docs
         run: |
-          VERSION=${{ github.event.inputs.version }}
+          VERSION="$RELEASE_VERSION"
           sed -i "s/^VERSION_NAME=.*/VERSION_NAME=$VERSION/" gradle.properties
           sed -i "s/kotlin-automapper = \".*\"/kotlin-automapper = \"$VERSION\"/" README.md docs/setup.md
           sed -i -r "s/(io\.github\.jacksever\.automapper:[^:]*:)[0-9]+\.[0-9]+\.[0-9]+(.*)/\1$VERSION\2/g" README.md docs/setup.md
+
+      # Creates version-specific release notes without overwriting an existing description
+      - name: Prepare release notes
+        run: |
+          RELEASE_NOTES=".github/release-notes/$RELEASE_VERSION.md"
+
+          if [[ ! -e "$RELEASE_NOTES" ]]; then
+            cp .github/release-notes/template.md "$RELEASE_NOTES"
+          fi
 
       # Commits the version changes and pushes the new release branch
       - name: Commit and Push changes
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add .
-          git commit -m "Prepare release of Kotlin AutoMapper ${{ github.event.inputs.version }}"
-          git push -u origin "release/${{ github.event.inputs.version }}"
+          git add gradle.properties README.md docs/setup.md ".github/release-notes/$RELEASE_VERSION.md"
+          git commit -m "Prepare release of Kotlin AutoMapper $RELEASE_VERSION"
+          git push -u origin "release/$RELEASE_VERSION"
 
       # Creates a pull request from the release branch to the main branch
       - name: Create Pull Request to main
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          gh pr create --base "main" --head "release/${{ github.event.inputs.version }}" --title "Prepare release of Kotlin AutoMapper ${{ github.event.inputs.version }}" --body "This PR is preparing the release of a new version of the Kotlin AutoMapper library ${{ github.event.inputs.version }}" --reviewer "${{ github.actor }}"
+          PR_BODY="$RUNNER_TEMP/release-pr-body.md"
+          printf 'Prepares Kotlin AutoMapper %s.\n\nOptionally complete `.github/release-notes/%s.md`, remove unused sections and the template marker, and commit the finished description before merging. GitHub appends the automatic pull request changelog after the completed notes. Missing, empty or unfinished notes are skipped, leaving only the automatic changelog.\n' "$RELEASE_VERSION" "$RELEASE_VERSION" > "$PR_BODY"
+          gh pr create --base "main" --head "release/$RELEASE_VERSION" --title "Prepare release of Kotlin AutoMapper $RELEASE_VERSION" --body-file "$PR_BODY" --reviewer "$GITHUB_ACTOR"
