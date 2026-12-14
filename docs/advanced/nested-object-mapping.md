@@ -1,43 +1,85 @@
 ---
 title: Nested objects and delegated properties
-description: Map flat Kotlin models into nested constructors, use generated extensions for nested properties, and read inherited or delegated interface properties correctly.
+description: Complete Kotlin nested mapping examples for existing properties, flat-to-nested constructors, context forwarding, explicit runtime arguments, and interface delegation.
 ---
 
 # Nested objects and delegated properties
 
-Two different mechanisms can handle nested structures: converting a source property that already exists, and constructing a missing nested target from the current source's flat properties.
+Two mechanisms handle nested structures: converting a source property that already exists, and constructing a missing nested target from the current source's flat properties. Declare the intended boundary explicitly and choose where its conversion policy belongs.
+
+## Choose an example
+
+Each declaration and usage pair is independent. Put its declarations in one package, build with KSP, and call the generated extensions from a function or test in that package. Import extensions when calling from another package. Generated-code tabs show essential bodies without file headers, KDoc, or generated JVM names. Converter calls may be qualified for clarity; generated files can import or alias them.
+
+| Your task                                              | Example                                                                                  |
+|--------------------------------------------------------|------------------------------------------------------------------------------------------|
+| Map an existing nested object                          | [Nested property extensions](#convert-an-existing-nested-property)                       |
+| Build a nested target from flat fields                 | [Recursive constructor mapping](#construct-a-missing-nested-target-from-flat-properties) |
+| Supply a dependency used by a nested mapper            | [Context forwarding](#pass-context-to-a-nested-mapper)                                   |
+| Provide a nested mapper's runtime parameter explicitly | [Converter adapter](#supply-nested-runtime-arguments-explicitly)                         |
+| Expose nested properties with `by`                     | [Interface delegation](#mapping-with-interface-delegation-by)                            |
 
 ## Convert an existing nested property
 
-```kotlin
-data class Address(val city: String)
-data class AddressDto(val city: String)
+=== "Declaration"
 
-data class User(val address: Address)
-data class UserDto(val address: AddressDto)
+    ```kotlin
+    import io.github.jacksever.automapper.annotation.AutoMapper
+    import io.github.jacksever.automapper.annotation.AutoMapperModule
 
-@AutoMapperModule
-internal interface UserMapperModule {
+    data class Address(val city: String)
+    data class AddressDto(val city: String)
 
-    @AutoMapper
-    fun addressMapper(source: Address): AddressDto
+    data class User(val address: Address)
+    data class UserDto(val address: AddressDto)
 
-    @AutoMapper
-    fun userMapper(source: User): UserDto
-}
-```
+    @AutoMapperModule
+    internal interface UserMapperModule {
 
-The generated `User.asUserDto()` calls `address.asAddressDto()`. The nested mapper is declared explicitly; the processor does not recursively invent every required mapper declaration.
+        @AutoMapper
+        fun userMapper(source: User): UserDto
 
-Keep the needed extension accessible from the generated file. Declaring nested mappings in the same package is the simplest arrangement. Otherwise, use a registered converter that can call the desired mapping. The current object conversion path assumes the conventional `asTarget()` extension exists; a missing extension is detected by Kotlin compilation.
+        @AutoMapper
+        fun addressMapper(source: Address): AddressDto
+    }
+    ```
 
-Compatible nested property types are assigned directly and may share references. See [object identity](../guides/data-classes.md#object-identity-and-copying).
+=== "Generated extensions"
+
+    ```kotlin
+    internal fun User.asUserDto(): UserDto = UserDto(
+        address = address.asAddressDto(),
+    )
+
+    internal fun UserDto.asUser(): User = User(
+        address = address.asAddress(),
+    )
+    ```
+
+=== "Usage"
+
+    ```kotlin
+    val source = User(address = Address(city = "Oslo"))
+
+    val target = source.asUserDto()
+    val restored = target.asUser()
+
+    check(value = target.address == AddressDto(city = "Oslo"))
+    check(value = restored == source)
+    ```
+
+The nested mapper is declared explicitly; the processor does not invent every required mapper declaration. Keep the extension accessible from the generated file. Declaring both mappings in the same package is the simplest arrangement. Otherwise, use a registered converter that can call the desired mapping. The object conversion path assumes the conventional `asTarget()` extension exists; Kotlin compilation detects missing calls.
+
+Compatible nested property types are assigned directly and may share references. See [object identity](../guides/data-classes.md#object-identity-and-copying). A nullable nested source uses a safe call for a nullable target; see the [nullable nested-object example](../guides/nullability.md#map-a-nullable-nested-object).
 
 ## Construct a missing nested target from flat properties
 
 === "Declaration"
 
     ```kotlin
+    import io.github.jacksever.automapper.annotation.AutoMapper
+    import io.github.jacksever.automapper.annotation.AutoMapperModule
+
     data class FlatRecord(val id: Int, val description: String)
     data class Details(val id: Int, val description: String)
     data class NestedRecord(val details: Details)
@@ -46,7 +88,7 @@ Compatible nested property types are assigned directly and may share references.
     internal interface RecordMapperModule {
 
         @AutoMapper(reversible = false)
-        fun recordMapper(source: FlatRecord): NestedRecord
+        fun map(source: FlatRecord): NestedRecord
     }
     ```
 
@@ -61,56 +103,225 @@ Compatible nested property types are assigned directly and may share references.
     )
     ```
 
-This happens when the target's required `details` parameter has no matching source property and no earlier fallback applies. Its eligible custom class constructor is populated from **the same flat source**. A constructor default or nullable target parameter is resolved before this recursive construction.
+=== "Usage"
+
+    ```kotlin
+    val source = FlatRecord(id = 7, description = "Notebook")
+    val target = source.asNestedRecord()
+
+    check(value = target.details == Details(id = 7, description = "Notebook"))
+    ```
+
+This happens when the target's required `details` parameter has no matching source property and no earlier fallback applies. Its eligible custom class constructor is populated from **the same flat source**. A constructor default or nullable target parameter is resolved before recursive construction.
 
 !!! warning "Automatic construction is not arbitrary flattening"
 
     The reverse direction cannot automatically read `details.id` as a top-level `id`. Use `reversible = false`, expose readable delegated properties, or define a converter for the reverse transformation. String paths such as `"details.id"` are not supported property rules.
 
-Outer `propertyMappings` and `defaultValues` are not automatically forwarded to this nested constructor step. Use constructor defaults or explicit nested conversion when a nested object needs its own policy. Recursive or otherwise unconstructible graphs should use explicit converters.
+Outer `propertyMappings` and `defaultValues` are not automatically forwarded to this nested constructor step. Use constructor defaults or explicit nested conversion when a nested object needs its own policy. Registered converters and declared context dependencies remain available during construction. Recursive or otherwise unconstructible graphs should use explicit converters.
+
+## Pass context to a nested mapper
+
+Declare the dependency on **both** mapper methods. The outer extension's context stays in scope when it calls the nested extension; the caller supplies the dependency once for the outer call:
+
+=== "Declaration"
+
+    ```kotlin
+    import io.github.jacksever.automapper.annotation.AutoConverter
+    import io.github.jacksever.automapper.annotation.AutoMapper
+    import io.github.jacksever.automapper.annotation.AutoMapperModule
+
+    data class Address(val zone: Int)
+    data class AddressDto(val zone: String)
+
+    data class Profile(val address: Address?)
+    data class ProfileDto(val address: AddressDto?)
+
+    data class ZoneFormat(val prefix: String)
+
+    object ZoneConverter {
+
+        @AutoConverter
+        context(format: ZoneFormat)
+        fun encode(value: Int): String = "${format.prefix}$value"
+
+        @AutoConverter
+        context(format: ZoneFormat)
+        fun decode(value: String): Int = value.removePrefix(prefix = format.prefix).toInt()
+    }
+
+    @AutoMapperModule
+    internal interface ProfileMapperModule {
+
+        @AutoMapper(converters = [ZoneConverter::class])
+        context(format: ZoneFormat)
+        fun addressMapper(source: Address): AddressDto
+
+        @AutoMapper
+        context(format: ZoneFormat)
+        fun profileMapper(source: Profile): ProfileDto
+    }
+    ```
+
+=== "Generated extensions"
+
+    ```kotlin
+    context(format: ZoneFormat)
+    internal fun Profile.asProfileDto(): ProfileDto = ProfileDto(
+        address = address?.asAddressDto(),
+    )
+
+    context(format: ZoneFormat)
+    internal fun Address.asAddressDto(): AddressDto = AddressDto(
+        zone = ZoneConverter.encode(value = zone),
+    )
+    ```
+
+=== "Usage"
+
+    ```kotlin
+    val source = Profile(address = Address(zone = 7))
+    val absent = Profile(address = null)
+
+    val format = ZoneFormat(prefix = "zone:")
+    val alternate = ZoneFormat(prefix = "region:")
+
+    val target = with(receiver = format) { source.asProfileDto() }
+    val restored = with(receiver = format) { target.asProfile() }
+    val absentTarget = with(receiver = format) { absent.asProfileDto() }
+    val alternateTarget = with(receiver = alternate) { source.asProfileDto() }
+
+    check(value = target.address == AddressDto(zone = "zone:7"))
+    check(value = restored == source)
+    check(value = absentTarget.address == null)
+    check(value = alternateTarget.address == AddressDto(zone = "region:7"))
+    ```
+
+Only the nested declaration registers `ZoneConverter`, because it owns the `Int -> String` conversion. The outer declaration maps `Address? -> AddressDto?` through the nested extension. It still needs to declare `ZoneFormat` so Kotlin can satisfy that extension's context requirement.
+
+The generated reverse extensions retain the same declared context and use the registered reverse converter. A null nested object skips the nested call, but the outer signature still requires its context. Context arguments are resolved by type; parameter names do not route dependencies. AutoMapper does not add an undeclared outer context by inspecting nested calls. Kotlin checks those calls when compiling generated code. See [context parameters](context-parameters.md) for missing or ambiguous dependencies and generic contexts.
+
+### Supply nested runtime arguments explicitly
+
+Context dependencies are implicit Kotlin arguments. Generated runtime default parameters are ordinary arguments, and the outer object-mapping call does not automatically forward them. A converter adapter can supply a required nested argument explicitly:
+
+=== "Declaration"
+
+    ```kotlin
+    import io.github.jacksever.automapper.annotation.AutoConverter
+    import io.github.jacksever.automapper.annotation.AutoMapper
+    import io.github.jacksever.automapper.annotation.AutoMapperModule
+    import io.github.jacksever.automapper.annotation.DefaultValue
+    import io.github.jacksever.automapper.annotation.DefaultValueSource
+
+    data class Address(val city: String)
+    data class AddressDto(val city: String, val country: String)
+
+    data class Profile(val address: Address)
+    data class ProfileDto(val address: AddressDto)
+
+    data class AddressPolicy(val country: String)
+
+    object AddressConverter {
+
+        @AutoConverter
+        context(policy: AddressPolicy)
+        fun encode(value: Address): AddressDto = value.asAddressDto(country = policy.country)
+    }
+
+    @AutoMapperModule
+    internal interface ProfileMapperModule {
+
+        @AutoMapper(
+            reversible = false,
+            defaultValues = [
+                DefaultValue(property = "country", source = DefaultValueSource.PARAMETER),
+            ],
+        )
+        fun addressMapper(source: Address): AddressDto
+
+        @AutoMapper(reversible = false, converters = [AddressConverter::class])
+        context(policy: AddressPolicy)
+        fun profileMapper(source: Profile): ProfileDto
+    }
+    ```
+
+=== "Usage"
+
+    ```kotlin
+    val source = Profile(address = Address(city = "Oslo"))
+    val policy = AddressPolicy(country = "NO")
+
+    val target = with(receiver = policy) { source.asProfileDto() }
+    val direct = source.address.asAddressDto(country = "SE")
+
+    check(value = target.address == AddressDto(city = "Oslo", country = "NO"))
+    check(value = direct == AddressDto(city = "Oslo", country = "SE"))
+    ```
+
+The nested extension requires `country: String`. The adapter reads the caller-owned policy and passes `country` by name; the context itself does not populate the target property. A nested parameter with a Kotlin default can use that default when omitted, but an outer runtime value does not automatically override it. Use a converter adapter when the argument must come from the caller's dependency or another explicit rule.
 
 ## Mapping with interface delegation (`by`)
 
 Delegation can expose a nested object's properties as readable properties on its wrapper:
 
-```kotlin
-interface Product {
-    val id: String
-    val name: String
-}
+=== "Declaration"
 
-data class CoreProduct(
-    override val id: String,
-    override val name: String,
-) : Product
+    ```kotlin
+    import io.github.jacksever.automapper.annotation.AutoMapper
+    import io.github.jacksever.automapper.annotation.AutoMapperModule
 
-data class OnlineProduct(
-    private val product: CoreProduct,
-    val url: String,
-) : Product by product
+    interface Product {
+        val id: String
+        val name: String
+    }
 
-data class ProductEntity(val id: String, val name: String, val url: String)
+    data class CoreProduct(
+        override val id: String,
+        override val name: String,
+    ) : Product
 
-@AutoMapperModule
-internal interface ProductMapperModule {
+    data class OnlineProduct(
+        private val product: CoreProduct,
+        val url: String,
+    ) : Product by product
 
-    @AutoMapper
-    fun productMapper(source: ProductEntity): OnlineProduct
-}
-```
+    data class ProductEntity(val id: String, val name: String, val url: String)
 
-The forward mapping constructs `CoreProduct` from `id` and `name`. The reverse mapping reads the delegated `id` and `name` properties directly:
+    @AutoMapperModule
+    internal interface ProductMapperModule {
 
-```kotlin
-internal fun OnlineProduct.asProductEntity(): ProductEntity = ProductEntity(
-    id = id,
-    name = name,
-    url = url,
-)
-```
+        @AutoMapper
+        fun map(source: ProductEntity): OnlineProduct
+    }
+    ```
 
-This works because `id` and `name` are publicly exposed by the delegated interface. It does not require reading the private backing `product` property.
+=== "Generated extension"
+
+    ```kotlin
+    internal fun OnlineProduct.asProductEntity(): ProductEntity = ProductEntity(
+        id = id,
+        name = name,
+        url = url,
+    )
+    ```
+
+=== "Usage"
+
+    ```kotlin
+    val source = ProductEntity(id = "product-7", name = "Notebook", url = "/products/7")
+
+    val target = source.asOnlineProduct()
+    val restored = target.asProductEntity()
+
+    check(value = target.id == "product-7")
+    check(value = target.name == "Notebook")
+    check(value = target.url == "/products/7")
+    check(value = restored == source)
+    ```
+
+The forward mapping constructs `CoreProduct` from the flat `id` and `name`. The reverse mapping reads these properties through the delegated interface, along with `url`. It does not need to read the private backing `product` property.
 
 ## Choose the simplest model boundary
 
-Use direct constructor mapping for structural differences, a separate nested mapper for an existing object, and a converter for a transformation involving multiple rules or domain decisions. Keep validation and graph traversal explicit rather than relying on recursive constructor matching for complex object graphs.
+Use direct constructor mapping for structural differences, a separate nested mapper for an existing object, and a converter for transformations involving multiple rules or domain decisions. Context dependencies can flow through nested calls when declared on the relevant functions; ordinary runtime values need explicit wiring. Keep validation and graph traversal explicit for complex object graphs.
