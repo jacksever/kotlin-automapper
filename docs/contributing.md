@@ -37,10 +37,10 @@ Use the checked-in Gradle wrapper and a build JDK compatible with Gradle, Kotlin
 The CI workflow runs broader checks and public API compatibility validation:
 
 ```shell
-./gradlew check checkLegacyAbi
+./gradlew check checkKotlinAbi
 ```
 
-Platform checks depend on host capabilities and installed tooling. Do not interpret a target skipped on your host as having passed. Run `./gradlew updateLegacyAbi` only for an intentional public API change, and include the resulting ABI files for review.
+Platform checks depend on host capabilities and installed tooling. Do not interpret a target skipped on your host as having passed. Run `./gradlew updateKotlinAbi` only for an intentional public API change, and include the resulting ABI files for review.
 
 ### Testing strategy
 

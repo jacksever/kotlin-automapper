@@ -40,8 +40,8 @@ jobs:
       # Checks the binary compatibility of the library's files
       - name: Check Binary Compatibility
         run: |
-          if ! ./gradlew checkLegacyAbi; then
-            echo "::error::This PR changes Kotlin AutoMapper's public API. Run './gradlew updateLegacyAbi' and commit the new ABI files"
+          if ! ./gradlew checkKotlinAbi; then
+            echo "::error::This PR changes Kotlin AutoMapper's public API. Run './gradlew updateKotlinAbi' and commit the new ABI files"
             exit 1
           fi
 
