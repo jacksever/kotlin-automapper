@@ -76,7 +76,7 @@ Add these entries to `gradle/libs.versions.toml`:
 ```toml
 [versions]
 kotlin = "2.4.21"
-ksp = "2.3.14"
+ksp = "2.3.16"
 kotlin-automapper = "0.12.0"
 
 [libraries]
