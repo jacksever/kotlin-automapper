@@ -14,7 +14,7 @@ Use the checked-in Gradle wrapper and a build JDK compatible with Gradle, Kotlin
 
 Keep generated mapper behavior tests in `sample/src/jvmTest`, grouped by feature with their model fixtures and mapper declarations. Follow the [test organization and style guide](sample/src/jvmTest/README.md), including `Given / When / Then` and named arguments. Use isolated sources in the processor diagnostic tests for expected processing failures. Add a regression test for changed behavior.
 
-CI also runs `./gradlew check` and `./gradlew checkLegacyAbi`. Update ABI files only for intentional public API changes. Available platform checks depend on your host and tooling.
+CI also runs `./gradlew check` and `./gradlew checkKotlinAbi`. Update ABI files only for intentional public API changes. Available platform checks depend on your host and tooling.
 
 ## Preview documentation
 

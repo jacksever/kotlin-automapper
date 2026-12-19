@@ -104,7 +104,7 @@ From the repository root:
 For broader project checks and API compatibility:
 
 ```shell
-./gradlew check checkLegacyAbi
+./gradlew check checkKotlinAbi
 ```
 
 Use a focused test filter during development, for example:
