@@ -20,6 +20,7 @@ jobs:
 
     outputs:
       version: ${{ steps.get_version.outputs.version }}
+      release_notes_file: ${{ steps.release_notes.outputs.file }}
 
     steps:
       # Checks out the repository with full history to allow branch switching
@@ -37,12 +38,42 @@ jobs:
           COMMIT_SUBJECT="${COMMIT_MESSAGE%%$'\n'*}"
           VERSION=$(sed -n 's/^VERSION_NAME=//p' gradle.properties)
 
-          if [[ -z "$VERSION" || "$COMMIT_SUBJECT" != "Prepare release of Kotlin AutoMapper $VERSION" ]]; then
+          if [[ ! "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+([-+][0-9A-Za-z][0-9A-Za-z.+-]*)?$ || "$COMMIT_SUBJECT" != "Prepare release of Kotlin AutoMapper $VERSION" ]]; then
             echo "::error::Release commit title must be 'Prepare release of Kotlin AutoMapper <VERSION_NAME from gradle.properties>'"
             exit 1
           fi
 
           printf 'version=%s\n' "$VERSION" >> "$GITHUB_OUTPUT"
+
+      # Selects completed curated notes or falls back to the automatic changelog
+      - name: Check release notes
+        id: release_notes
+        env:
+          RELEASE_VERSION: ${{ steps.get_version.outputs.version }}
+        run: |
+          python3 - <<'PYTHON'
+          import os
+          from pathlib import Path
+
+          notes_file = Path(".github/release-notes") / f"{os.environ['RELEASE_VERSION']}.md"
+
+          try:
+              notes = notes_file.read_text(encoding="utf-8")
+          except FileNotFoundError:
+              notes = ""
+          except (OSError, UnicodeError) as error:
+              raise SystemExit(f"::error file={notes_file}::Cannot read release notes: {error}")
+
+          if not notes.strip() or "<!-- RELEASE_NOTES_TODO -->" in notes:
+              selected_file = ""
+              print(f"::notice::No completed release notes in {notes_file}; using GitHub's automatic changelog only")
+          else:
+              selected_file = str(notes_file)
+              print(f"Using curated release notes: {notes_file}")
+
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
+              output.write(f"file={selected_file}\n")
+          PYTHON
 
       # Creates and pushes a new Git tag based on the extracted version
       - name: Create and push Git Tag
@@ -85,12 +116,13 @@ jobs:
           ORG_GRADLE_PROJECT_signingInMemoryKeyId: ${{ secrets.SIGNING_KEY_ID }}
           ORG_GRADLE_PROJECT_signingInMemoryKeyPassword: ${{ secrets.SIGNING_PASSWORD }}
 
-      # Creates a GitHub Release associated with the new tag
+      # Creates a release with curated notes followed by GitHub-generated pull request notes
       - name: Create GitHub Release
         uses: ncipollo/release-action@v1
         with:
           tag: '${{ needs.tag-release.outputs.version }}'
           name: '${{ needs.tag-release.outputs.version }}'
+          bodyFile: '${{ needs.tag-release.outputs.release_notes_file }}'
           generateReleaseNotes: true
 
   deploy-docs:
