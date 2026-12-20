@@ -56,10 +56,15 @@ jobs:
           languages: ${{ matrix.language }}
           build-mode: ${{ matrix.build-mode }}
 
-      # Runs the main build and check tasks to compile, test, and verify the project
-      - name: Run Tests & Quality Checks
+      # Compiles the JVM production and test sources for CodeQL; platform tests run in Build and Test
+      - name: Compile JVM sources
         if: matrix.language == 'kotlin'
-        run: ./gradlew build check --no-build-cache
+        run: >-
+          ./gradlew
+          :automapper:processor:classes
+          :automapper:processor:testClasses
+          :sample:jvmTestClasses
+          --no-build-cache
 
       # Performs CodeQL analysis and uploads the results
       - name: Perform CodeQL Analysis

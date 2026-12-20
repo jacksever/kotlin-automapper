@@ -11,9 +11,11 @@ on:
 jobs:
   build:
     name: Build
-    runs-on: ubuntu-latest
+    runs-on: macos-latest
     permissions:
       contents: read
+    env:
+      DEVELOPER_DIR: /Applications/Xcode.app/Contents/Developer
 
     steps:
       # Checks out the repository code so the workflow can access it
@@ -33,9 +35,18 @@ jobs:
         with:
           cache-encryption-key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
 
-      # Runs the main check task to compile, test, and verify the project
+      # Verifies the Apple Silicon runner, full Xcode installation, and available iOS runtimes
+      - name: Check Xcode
+        run: |
+          RUNNER_ARCHITECTURE="$(uname -m)"
+          echo "Runner architecture: $RUNNER_ARCHITECTURE"
+          test "$RUNNER_ARCHITECTURE" = "arm64"
+          xcrun xcodebuild -version
+          xcrun simctl list runtimes
+
+      # Builds the project and runs all JVM, JS/Node.js, iOS, and macOS checks
       - name: Run Tests & Quality Checks
-        run: ./gradlew check
+        run: ./gradlew build check
 
       # Checks the binary compatibility of the library's files
       - name: Check Binary Compatibility
