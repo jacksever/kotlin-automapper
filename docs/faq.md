@@ -23,7 +23,7 @@ Yes; `reversible` defaults to `true`. Reverse rules flip property names and reus
 
 ## Can generated functions be called from commonMain?
 
-Not merely because KSP is enabled on every target. Target-generated output belongs to that target compilation. Shared declarations and shared generated output are separate concerns; see [KMP setup](platforms/kotlin-multiplatform.md#shared-declarations-are-different-from-shared-generated-output).
+Yes, with the [shared-generation setup](platforms/kotlin-multiplatform.md#generate-shared-mappers-for-commonmain): generate through `kspCommonMainMetadata` and connect its output to `commonMain` with the producer task dependency. The sample demonstrates this for shared models and converters. Enabling KSP on every target alone does not provide common declarations; target-generated output belongs to its target compilation.
 
 ## Why does generated code contain `!!`?
 

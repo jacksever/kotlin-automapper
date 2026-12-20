@@ -12,9 +12,9 @@ Use the checked-in Gradle wrapper and a build JDK compatible with Gradle, Kotlin
 ./gradlew :sample:jvmTest :automapper:processor:test
 ```
 
-Keep generated mapper behavior tests in `sample/src/jvmTest`, grouped by feature with their model fixtures and mapper declarations. Follow the [test organization and style guide](sample/src/jvmTest/README.md), including `Given / When / Then` and named arguments. Use isolated sources in the processor diagnostic tests for expected processing failures. Add a regression test for changed behavior.
+Keep portable mapper behavior checks in `sample/src/integrationTest`, grouped by feature. Put their model, mapper, and converter declarations in matching packages under `sample/src/testFixtures`; the sample processes those shared main fixtures once, and all test runtimes use the generated output. Follow the [test organization and style guide](sample/README.md#write-a-behavior-test), including `Given / When / Then` and named arguments. Use isolated sources in the processor diagnostic tests for expected processing failures. Add a regression test for changed behavior.
 
-CI also runs `./gradlew check` and `./gradlew checkKotlinAbi`. Update ABI files only for intentional public API changes. Available platform checks depend on your host and tooling.
+The main CI job runs `./gradlew build check` and `./gradlew checkKotlinAbi` on Apple Silicon macOS, including JVM, JS/Node.js, iOS Simulator, and macOS tests. Use `./gradlew clean build checkKotlinAbi` for the same full local verification. See the [sample guide](sample/README.md#run-the-automated-checks) for source sets, focused commands, and Xcode setup. Update ABI files only for intentional public API changes. Available platform checks depend on your host and tooling.
 
 ## Preview documentation
 

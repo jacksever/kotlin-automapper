@@ -53,9 +53,9 @@ Converter owners must be callable from generated code. [Context parameters](../a
 
 ## Integration boundaries
 
-- Per-target KSP generation does not automatically expose extensions to `commonMain`.
+- Per-target KSP generation does not automatically expose extensions to `commonMain`. For common models and converters, use the [shared-generation setup](../platforms/kotlin-multiplatform.md#generate-shared-mappers-for-commonmain).
 - A generated nested `asTarget()` call requires an accessible corresponding extension; some errors surface during Kotlin compilation rather than as an earlier KSP diagnostic.
 - Source-derived generated file names can collide across modules in the same package.
-- The sample's JVM behavior tests are not a promise of every Gradle/plugin/target combination being tested.
+- The sample verifies shared mapper behavior on JVM, JS/Node.js, iOS Simulator, and macOS. This does not cover every Gradle/plugin/target combination.
 
 For a concrete failure, start with [troubleshooting](../troubleshooting.md). For unsupported behavior you need, [open an issue](../contributing.md#propose-a-feature) with the desired source, target, and generated API.

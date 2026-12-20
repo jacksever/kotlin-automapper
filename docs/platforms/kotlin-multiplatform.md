@@ -1,6 +1,6 @@
 ---
-title: Kotlin Multiplatform and per-target KSP setup
-description: Configure Kotlin AutoMapper for JVM, JavaScript, and iOS targets. Understand commonMain declarations, target-generated extensions, and KSP test configurations.
+title: Kotlin Multiplatform commonMain and per-target KSP setup
+description: Generate shared mappers callable from commonMain or configure per-target KSP processing for JVM, JavaScript, and iOS. Understand generated source wiring and test configurations.
 ---
 
 # Kotlin Multiplatform setup
@@ -63,9 +63,98 @@ Models and mapper modules may be declared in `commonMain` and processed by targe
 
 !!! important "Calling generated mappers from commonMain"
 
-    Adding processors to every target does **not** automatically make their generated functions part of `commonMain`. This guide documents per-target generation. A common metadata generation and source-wiring setup is a separate integration concern; do not assume that adding `kspCommonMainMetadata` alone completes it.
+    Adding processors to every target does **not** automatically make their generated functions part of `commonMain`. Use the shared-generation setup below when mapper calls belong in common code.
 
     If a call in shared code is unresolved, first check which compilation owns the generated file. Avoid attaching every target's generated directory to `commonMain`, which can introduce duplicate declarations and platform-specific dependencies.
+
+## Generate shared mappers for commonMain
+
+For models, converters, mapper declarations, and calls that all belong to common code, generate the implementations once with `kspCommonMainMetadata`. This is an alternative to the per-target processor dependencies above.
+
+Keep your Kotlin targets and KSP plugin setup, then configure the common generated source root and its producer:
+
+```kotlin title="build.gradle.kts (shared-generation setup)"
+import org.jetbrains.kotlin.gradle.ExperimentalKotlinGradlePluginApi
+
+kotlin {
+    sourceSets {
+        commonMain {
+            @OptIn(ExperimentalKotlinGradlePluginApi::class)
+            generatedKotlin.srcDir(
+                files(layout.buildDirectory.dir("generated/ksp/metadata/commonMain/kotlin"))
+                    .builtBy("kspCommonMainKotlinMetadata")
+            )
+
+            dependencies {
+                implementation(libs.kotlin.automapper.annotation)
+            }
+        }
+    }
+}
+
+dependencies {
+    add("kspCommonMainMetadata", libs.kotlin.automapper.processor)
+}
+```
+
+`generatedKotlin` is an experimental Kotlin Gradle Plugin API in the repository's current toolchain. It keeps generated sources separate from the authored sources that KSP processes. The `builtBy` dependency makes the producer run before compilations consume its output, including from a clean checkout. Adding the dependency alone can create files without making them visible to common calls in every target compilation.
+
+All referenced model and converter types must be available to common code. Use only the common processor dependency for these shared declarations; repeating generation for the same declarations in platform main compilations can introduce duplicates. This setup does not process additional mapper declarations that exist only in platform-specific source sets. Test declarations still need their own configuration, as described below.
+
+### Run the repository sample
+
+The repository's `sample` uses shared generation for a store-order scenario. Its API/domain models, mapper declarations, converters, and `OrderReader` calls live in `commonMain`. Platform source sets import the same generated extensions and call them directly, alongside calls through `OrderReader`.
+
+| Shared scenario             | Behavior demonstrated                                                                        |
+|-----------------------------|----------------------------------------------------------------------------------------------|
+| API order → domain order    | Renamed properties, nullable defaults, typed identifiers, timestamps, and nested items       |
+| Currency context            | Caller-provided currency reaches totals and nested item prices                               |
+| Delivery status and payment | Renamed enum entries and sealed variants/properties, including reverse mapping               |
+| Generic response page       | `ApiPage<OrderDto> → Page<Order>` with nested contextual mapping                             |
+| Warehouse stock             | `Map<String, List<Int?>> → MutableMap<Long, MutableList<Long?>>` with independent containers |
+
+Verify common metadata and platform compilations:
+
+```shell
+./gradlew :sample:compileCommonMainKotlinMetadata :sample:compileKotlinJvm :sample:compileKotlinJs
+./gradlew :sample:compileKotlinIosArm64 :sample:compileKotlinIosSimulatorArm64
+```
+
+Run the console examples on JVM, Node.js, and macOS:
+
+```shell
+./gradlew :sample:jvmRun
+./gradlew :sample:jsNodeDevelopmentRun
+./gradlew :sample:runDebugExecutableMacosArm64
+```
+
+The full portable behavior suite in `integrationTest` runs on JVM, JS/Node.js, iOS, and macOS through explicit source-set dependencies. Its annotated fixtures are included in the non-published sample's `commonMain` compilation, so `kspCommonMainMetadata` generates the extensions once. Each target also verifies calls from common and platform code; the Apple checks include `nativeMain`.
+
+The main CI job runs the complete selected test set on Apple Silicon `macos-latest`. Use the same full-check command locally:
+
+```shell
+./gradlew clean build checkKotlinAbi
+```
+
+For individual target checks:
+
+```shell
+./gradlew :sample:jvmTest :sample:jsNodeTest :sample:iosSimulatorArm64Test :sample:macosArm64Test
+```
+
+The JavaScript console demo can be run separately with `:sample:jsNodeDevelopmentRun`.
+
+Platform `*Main` examples remain available for manual verification. The iOS entry point, `mapOrderInIos(...)`, can be called from an iOS application alongside shared `OrderReader` calls; the repository does not include an iOS application host. The `nativeMain` example also provides a direct call from the intermediate shared native source set.
+
+!!! info "Apple builds require Xcode"
+
+    Apple linking requires the full Xcode installation and an accepted license. Command Line Tools alone do not provide `xcodebuild`. Select Xcode with `sudo xcode-select --switch /Applications/Xcode.app/Contents/Developer`, or set `DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer` for the terminal session running Gradle.
+
+    The iOS integration test needs an installed iOS simulator runtime. Shared checks in `integrationTest` are attached only to JVM, JS, iOS, and macOS test source sets. watchOS and tvOS targets remain configured without runnable tests, so their simulator runtimes are not required. JavaScript tests execute on Node.js; the sample disables the browser test task, so no browser installation is needed.
+
+    `compileKotlinIosArm64` and `compileKotlinIosSimulatorArm64` verify compilation only. Run `:sample:iosSimulatorArm64Test` and `:sample:macosArm64Test` to execute the Apple integration checks.
+
+Shared metadata compilation is included in `:sample:check`. For the source layout, manual entry points, focused JVM test commands, and report locations, see the [sample README](https://github.com/jacksever/kotlin-automapper/blob/main/sample/README.md).
 
 ## Test-only mapper declarations
 
@@ -83,7 +172,7 @@ Then run the relevant task, for example:
 ./gradlew jvmTest
 ```
 
-The repository's sample behavior tests live in `sample/src/jvmTest` and use `kspJvmTest`. This tests generated mapper behavior on the JVM; it is not proof that every target and source-set arrangement has been tested.
+The sample uses a different, shared-generation layout: mapper declarations and models live in `sample/src/testFixtures`, included in the sample's main compilation. Tests in `sample/src/integrationTest` call those shared main extensions on JVM, JS, iOS, and macOS. The sample therefore needs only `kspCommonMainMetadata`. The test processor configuration above is for projects that declare additional mapper modules directly in a platform test source set.
 
 ## Build tools versus target runtime
 

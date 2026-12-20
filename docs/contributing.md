@@ -34,24 +34,24 @@ Use the checked-in Gradle wrapper and a build JDK compatible with Gradle, Kotlin
 ./gradlew :sample:jvmTest :automapper:processor:test
 ```
 
-The CI workflow runs broader checks and public API compatibility validation:
+The main CI job runs the full JVM, JS/Node.js, iOS Simulator, and macOS checks plus public API compatibility validation on an Apple Silicon macOS runner:
 
 ```shell
-./gradlew check checkKotlinAbi
+./gradlew build checkKotlinAbi
 ```
 
-Platform checks depend on host capabilities and installed tooling. Do not interpret a target skipped on your host as having passed. Run `./gradlew updateKotlinAbi` only for an intentional public API change, and include the resulting ABI files for review.
+Use the [sample guide](https://github.com/jacksever/kotlin-automapper/blob/main/sample/README.md#run-the-automated-checks) to run the same full checks locally and configure Xcode. CodeQL and documentation jobs remain on Linux. Platform checks depend on host capabilities and installed tooling. Do not interpret a target skipped on your host as having passed. Run `./gradlew updateKotlinAbi` only for an intentional public API change, and include the resulting ABI files for review.
 
 ### Testing strategy
 
-| Change                        | Where to test it                                                                                                      |
-|-------------------------------|-----------------------------------------------------------------------------------------------------------------------|
-| Valid mapping behavior        | `sample/src/jvmTest`: model fixtures, module declarations, and value assertions                                       |
-| Expected invalid declarations | Processor mapper, converter, generic, context, and map diagnostic tests: isolated KSP input and diagnostic assertions |
-| Documentation                 | Strict Zensical build, working links/anchors, and a local browser preview                                             |
-| Platform integration          | A reproducer for the affected target/source sets; JVM behavior tests alone do not cover it                            |
+| Change                          | Where to test it                                                                                                        |
+|---------------------------------|-------------------------------------------------------------------------------------------------------------------------|
+| Valid mapping behavior          | `sample/src/integrationTest`: shared assertions; `sample/src/testFixtures`: annotated declarations                      |
+| Expected invalid declarations   | Processor mapper, converter, generic, context, and map diagnostic tests: isolated KSP input and diagnostic assertions   |
+| Documentation                   | Strict Zensical build, working links/anchors, and a local browser preview                                               |
+| Platform integration            | `sample/src/integrationTest` for portable checks; target test source sets for calls from platform code                  |
 
-The [test organization and style guide](https://github.com/jacksever/kotlin-automapper/blob/main/sample/src/jvmTest/README.md) lists the feature packages, coverage areas, and conventions for both suites. Use one `Given / When / Then` sequence, named arguments, explicit expected values, and deterministic inputs. Keep KDoc on model declarations and test classes.
+The [test organization and style guide](https://github.com/jacksever/kotlin-automapper/blob/main/sample/README.md#write-a-behavior-test) lists the feature packages, coverage areas, and conventions for both suites. Use one `Given / When / Then` sequence, named arguments, explicit expected values, and deterministic inputs. Keep KDoc on model declarations and test classes.
 
 For behavior changes, add a regression test showing the old failure and the intended result. Cover both directions only when both are meaningful. Assert null handling, converter selection, generics, or reference semantics when they are part of the change; avoid asserting every formatting detail of generated source.
 
