@@ -91,6 +91,8 @@ For each registered converter with a compatible input and result, the processor 
 
 Missing context does not silently replace an intended converter with a built-in representation change. Normal [nullability and specificity rules](custom-type-conversion.md#how-converters-are-selected) still apply to the available candidates.
 
+Context dependency checks select among registered converters; they do not restrict the Kotlin compiler to annotated methods. Other overloads on the selected owner can still conflict with the generated call. AutoMapper fixes the call types or reports a [converter overload diagnostic](custom-type-conversion.md#preserve-the-selected-overload) when the selected declaration cannot be guaranteed.
+
 ## Multiple, anonymous, and nullable contexts
 
 These declaration fragments illustrate the supported forms; use your own model and dependency types:
@@ -165,7 +167,7 @@ If context alone leaves a variable unresolved, or yields multiple valid converte
 - Context remains in scope during recursive target construction and calls to nested mapping extensions. A nested extension must be accessible and its context requirements must be satisfiable; Kotlin checks those calls when compiling generated code.
 - Enum and sealed mappings retain the declared contexts too. Data-class leaves can use them for property conversion.
 - Both generated directions retain the **same declared context parameters**, even if one direction does not use all of them. Use separate one-way declarations when the two directions need different dependencies.
-- Context types distinguish generated overloads; names and declaration order do not. Overloads receive distinct JVM names where necessary. Keep call sites unambiguous when several contexts are available.
+- Context types remain in generated signatures, and overloads receive distinct JVM names where necessary. This does not give a contextual declaration higher priority during Kotlin overload resolution. Calls can still be ambiguous when several overloads are applicable, especially when otherwise matching contextual and context-free declarations coexist. See [overloads and name conflicts](../reference/generated-code.md#overloads-and-name-conflicts).
 - Required opt-ins are propagated from mapper declarations and context types, including generic arguments and bounds, to generated functions.
 
 ## Ownership and boundaries

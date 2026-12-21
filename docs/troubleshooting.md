@@ -35,7 +35,7 @@ For mappers declared in tests, enable `kspTest` on JVM-only projects or the appr
 | `Enum constant ... has no matching constant`         | Enum entries differ in a generated direction                                    | Rename entries or provide explicit enum conversion logic                                                                                                    |
 | `No @AutoConverter functions found`                  | The registered owner has no visible marker annotations                          | Annotate a function, rebuild the dependency, or [register a local wrapper](advanced/custom-type-conversion.md#reuse-a-converter-from-a-compiled-dependency) |
 | `Ambiguous converters`                               | Several candidates remain equally applicable                                    | Narrow registration/signatures; avoid relying on first-found order                                                                                          |
-| `Cannot safely invoke selected converter`            | Another overload could replace the selected converter during Kotlin compilation | Give the overlapping converter functions distinct names; see [converter selection](advanced/custom-type-conversion.md#module-scope-and-mapping-scope)       |
+| `Cannot safely invoke selected converter`            | Another overload could replace the selected converter during Kotlin compilation | Give the overlapping converter functions distinct names; see [converter overloads](advanced/custom-type-conversion.md#preserve-the-selected-overload)       |
 | `Conflicting generated mapping signature`            | Methods generate the same Kotlin overload                                       | Remove duplicate directions or use distinguishable source/parameter signatures                                                                              |
 | Cannot create a generated file twice                 | Mapping groups produce the same source-derived name/package                     | Reorganize ownership or packages; inspect [file naming](reference/generated-code.md#where-files-are-generated)                                              |
 | Unresolved `asNestedTarget()` in generated code      | A nested object conversion assumes an extension that is absent/inaccessible     | Declare the nested mapper in scope or register a converter                                                                                                  |
@@ -58,7 +58,7 @@ See the [converter contract](advanced/custom-type-conversion.md) for valid decla
 
 Context requirements are resolved by type. Renaming a parameter does not select a different implicit value. An otherwise compatible registered converter with unavailable or ambiguous context causes a processing error when no other converter is usable; it does not silently fall back to a built-in conversion or direct assignment.
 
-For complete declarations and calls, see [context parameters](advanced/context-parameters.md). For overload conflicts, context types participate in signatures, while context parameter names and declaration order do not.
+For complete declarations and calls, see [context parameters](advanced/context-parameters.md). Resolving a context dependency is separate from choosing a Kotlin overload: context requirements do not make a declaration more specific. Distinct JVM names and renamed context parameters do not fix an ambiguous Kotlin call. See [generated overload boundaries](reference/generated-code.md#overloads-and-name-conflicts).
 
 ## Generic type failures
 

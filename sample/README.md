@@ -208,6 +208,8 @@ Diagnostic tests execute on the JVM, where KSP itself runs. Sources that must fa
 
 - `MapperDiagnosticTest`: mapper parameters, nullable roots, missing properties/leaves, unsupported conversions, and invalid fallback declarations.
 - `ConverterDiagnosticTest`: invalid or unresolved converter signatures.
+- `ConverterOverloadDiagnosticTest`: overlapping generic/contextual methods that cannot preserve the selected call, including an unavailable context.
+- `ConverterRegistrationDiagnosticTest`: empty registrations, compiled converter discovery, binary overloads, and local wrappers for dependencies without a retained marker.
 - `GenericDiagnosticTest`: inference failures, conflicting signatures, projections, and reified converter restrictions.
 - `ContextParameterDiagnosticTest`: missing or ambiguous dependencies, context-only generic inference, signature conflicts, and runtime parameter name collisions.
 - `MapDiagnosticTest`: unsupported key/value or container conversions and unavailable contextual entry converters.

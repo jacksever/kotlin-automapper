@@ -239,11 +239,27 @@ The processor reports this intentional override with `Found multiple converters 
 
 Avoid relying on discovery order for ambiguous conversions. Narrow the registered scope or signatures until the intended rule is unambiguous. Missing or ambiguous context dependencies have their own [diagnostics](context-parameters.md#dependency-resolution).
 
+A matching converter is considered **before built-in conversion or compatible direct assignment**. Converter selection is not a pipeline: registering `A -> B` and `B -> C` does not automatically compose an `A -> C` conversion. Write an `A -> C` converter that calls the helpers explicitly if that is the required transformation.
+
+### Preserve the selected overload
+
 The processor selects only functions marked with `@AutoConverter`, but Kotlin resolves the generated call among all accessible overloads of that method, including unannotated and inherited methods. AutoMapper preserves the selected call by fixing its input type and, for generic functions, its inferred type arguments when overloads are present. For example, an annotated `scale(Number)` remains the selected conversion for an `Int` property even when the owner also declares an unannotated `scale(Int)`.
 
-If overlapping generic or contextual signatures prevent AutoMapper from guaranteeing that call, processing fails with `Cannot safely invoke selected converter`. Give those converter functions distinct names. Registering an owner does not hide its unannotated overloads from the Kotlin compiler. Context parameters do not make an overload more specific; methods that differ only by context requirements are not a supported way to distinguish converter calls.
+For example, the owner can contain both methods:
 
-A matching converter is considered **before built-in conversion or compatible direct assignment**. Converter selection is not a pipeline: registering `A -> B` and `B -> C` does not automatically compose an `A -> C` conversion. Write an `A -> C` converter that calls the helpers explicitly if that is the required transformation.
+```kotlin
+object AmountConverters {
+
+    @AutoConverter
+    fun scale(amount: Number): Long = amount.toLong() * 100L
+
+    fun scale(amount: Int): Long = amount * 7L
+}
+```
+
+For an `Int` property with value `7`, an ordinary `scale(amount)` could call the unannotated method and produce `49`. The generated call `scale(amount as Number)` invokes the annotated conversion and produces `700`. Generic calls can similarly include inferred arguments, such as `scale<Int>(amount)`, when needed to preserve the selected declaration. This adaptation applies to properties, list/set elements, and map keys/values, including nullable inputs and inherited methods.
+
+If overlapping generic or contextual signatures prevent AutoMapper from guaranteeing that call, processing fails with `Cannot safely invoke selected converter`. Give those converter functions distinct names. Registering an owner does not hide its unannotated overloads from the Kotlin compiler. Context parameters do not make an overload more specific; methods that differ only by context requirements are not a supported way to distinguish converter calls.
 
 ## Nullability adaptation
 

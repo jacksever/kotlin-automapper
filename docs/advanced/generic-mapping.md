@@ -236,6 +236,8 @@ interface IdentifierMapperModule {
 
 For this registered object, the inherited method accepts `Int`. Required `@OptIn` markers are collected from the converters actually used, including inherited methods and converters used inside collections.
 
+When the owner also exposes overloads, generated calls can include inferred function type arguments and an explicit input type to preserve the selected converter. This includes inherited functions with substituted owner arguments. See [preserving the selected overload](custom-type-conversion.md#preserve-the-selected-overload) for examples and the diagnostic for unresolved overlaps.
+
 See [Custom Type Conversion](custom-type-conversion.md) for converter registration and nullability handling.
 
 ## Runtime Defaults
@@ -426,7 +428,7 @@ Kotlin callers use `asOverloadTarget()` for both mappings. To distinguish erased
 
 Return types alone cannot distinguish Kotlin overloads. Two methods mapping the same `Source<String>` to different target arguments can therefore conflict before JVM erasure is considered.
 
-Declared context types also participate in the generated Kotlin signature, including generic arguments. Renaming or reordering the same context parameters does not distinguish overloads. Context overloads can require separate JVM names too; see [context-aware signatures](../reference/generated-code.md#context-aware-signatures).
+Declared context types, including generic arguments, are retained in generated signatures and considered by the processor when checking duplicates. They do not make an overload more specific during Kotlin call resolution. Separate JVM names do not resolve an ambiguous Kotlin call, and renaming or reordering context parameters does not select a different function. See [overloads and name conflicts](../reference/generated-code.md#overloads-and-name-conflicts).
 
 | Declaration or situation                                                    | Required action                                                                                                      |
 |-----------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------|

@@ -57,7 +57,9 @@ Context parameters declared on a mapper method are retained on its generated for
 
 Generic receivers such as `Source<String>` and `Source<Int>` can require different JVM names after type erasure. Where needed, generated overloads receive `@JvmName` values derived from the extension and mapper method names. Kotlin callers continue using `asTarget()`.
 
-Context types participate in Kotlin overload signatures and can also require distinct JVM names. Context parameter names, context declaration order, and return types alone do not distinguish Kotlin overloads. The processor reports duplicate generated signatures within the file; renaming the declaration method alone does not change the Kotlin extension signature.
+The processor includes declared context types when checking generated signatures, and those parameters can require distinct JVM names. Context requirements do not, however, make a declaration more specific in Kotlin overload resolution. An otherwise matching contextual/context-free pair, or several applicable contextual overloads, can still produce an ambiguous call. `@JvmName` only distinguishes JVM methods; it does not select an overload for Kotlin callers. See [Kotlin's context overload changes](https://kotlinlang.org/docs/whatsnew2320.html#changes-to-overload-resolution-for-context-parameters).
+
+The processor reports duplicate generated signatures within the file. Return types, context parameter names, and context declaration order do not provide a way to resolve the same call. Renaming the mapper method alone does not rename its Kotlin extension. Keep receiver/ordinary parameter signatures distinguishable, or separate conflicting extensions into packages and import them with explicit aliases.
 
 Different mapper modules can also attempt to generate the same file name in the same package. Keep ownership of each source mapping group clear. Place conflicting groups in separate packages or adjust model/module organization; simply renaming the module interface does not change the source-derived file name.
 
