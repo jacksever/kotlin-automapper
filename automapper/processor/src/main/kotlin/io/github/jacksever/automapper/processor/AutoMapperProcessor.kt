@@ -38,6 +38,7 @@ import io.github.jacksever.automapper.processor.collector.ConverterCollectorImpl
 import io.github.jacksever.automapper.processor.collector.MapperDefinitionCollector
 import io.github.jacksever.automapper.processor.collector.MapperDefinitionCollectorImpl
 import io.github.jacksever.automapper.processor.exception.MappingException
+import io.github.jacksever.automapper.processor.extension.findAnnotation
 import io.github.jacksever.automapper.processor.extension.toJoinedSimpleName
 import io.github.jacksever.automapper.processor.model.MapperDefinition
 import io.github.jacksever.automapper.processor.resolver.MappingTypeResolver
@@ -79,21 +80,13 @@ internal class AutoMapperProcessor(
             .forEach { module ->
                 logger.info(message = "AutoMapperProcessor: Processing module '${module.simpleName.asString()}'")
 
-                val globalConverters = module.annotations
-                    .first { annotation ->
-                        annotation.shortName.asString() == AutoMapperModule::class.simpleName
-                    }
-                    .let { annotation ->
-                        collectConverters(annotation = annotation, types = types)
-                    }
+                val moduleAnnotation = module.findAnnotation<AutoMapperModule>() ?: return@forEach
+                val globalConverters = collectConverters(annotation = moduleAnnotation, types = types)
 
                 val mappers = module.declarations
                     .filterIsInstance<KSFunctionDeclaration>()
                     .mapNotNull { function ->
-                        function.annotations
-                            .firstOrNull { annotation ->
-                                annotation.shortName.asString() == AutoMapper::class.simpleName
-                            }
+                        function.findAnnotation<AutoMapper>()
                             ?.let { annotation ->
                                 val localConverters = collectConverters(annotation = annotation, types = types)
                                 val allConverters = (localConverters + globalConverters)

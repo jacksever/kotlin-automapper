@@ -24,6 +24,7 @@ import com.google.devtools.ksp.symbol.KSFunctionDeclaration
 import com.google.devtools.ksp.symbol.KSType
 import com.google.devtools.ksp.symbol.KSTypeAlias
 import io.github.jacksever.automapper.annotation.AutoConverter
+import io.github.jacksever.automapper.processor.extension.findAnnotation
 import io.github.jacksever.automapper.processor.extension.getArgument
 import io.github.jacksever.automapper.processor.model.ConverterDefinition
 import io.github.jacksever.automapper.processor.resolver.MappingTypeResolver
@@ -85,7 +86,7 @@ internal class ConverterCollectorImpl(
         converterClass
             .getAllFunctions()
             .mapNotNull { function ->
-                if (!function.hasAutoConverterAnnotation()) return@mapNotNull null
+                if (function.findAnnotation<AutoConverter>() == null) return@mapNotNull null
 
                 validateAndBuildConverter(
                     types = types,
@@ -160,12 +161,4 @@ internal class ConverterCollectorImpl(
             },
         )
     }
-
-    /**
-     * Checks if a function is annotated with [AutoConverter]
-     */
-    private fun KSFunctionDeclaration.hasAutoConverterAnnotation(): Boolean =
-        annotations.any { annotation ->
-            annotation.shortName.asString() == AutoConverter::class.simpleName
-        }
 }

@@ -7,6 +7,8 @@ description: Reference for AutoMapperModule, AutoMapper, AutoConverter, Property
 
 All public annotations and `DefaultValueSource` are in `io.github.jacksever.automapper.annotation`, supplied by the `annotation` artifact. Annotations have source retention and configure build-time generation.
 
+`AutoMapperModule`, `AutoMapper`, and `AutoConverter` can be used through import aliases or Kotlin `typealias` declarations.
+
 ## `AutoMapperModule`
 
 Marks the interface containing mapping declarations.

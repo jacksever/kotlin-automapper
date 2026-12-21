@@ -127,6 +127,7 @@ Under `kotlin/io/github/jacksever/automapper/sample/`, the `cases/` feature pack
 
 | Package                     | Scenarios                                                                                                              |
 |-----------------------------|------------------------------------------------------------------------------------------------------------------------|
+| `annotations`               | Import aliases, type aliases, and same-named foreign converter annotations                                             |
 | `dataclasses`               | Constructor arguments, property renaming, extra source fields, and target body initializers                            |
 | `dataclasses/defaults`      | Inline, required runtime, and optional runtime fallbacks; source value precedence                                      |
 | `dataclasses/nullability`   | Nullable assignment and required target values                                                                         |
