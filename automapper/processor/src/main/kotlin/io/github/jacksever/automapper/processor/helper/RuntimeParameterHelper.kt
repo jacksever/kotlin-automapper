@@ -20,12 +20,12 @@ import com.google.devtools.ksp.processing.KSPLogger
 import com.google.devtools.ksp.symbol.Modifier
 import com.squareup.kotlinpoet.FunSpec
 import com.squareup.kotlinpoet.ParameterSpec
+import com.squareup.kotlinpoet.ksp.TypeParameterResolver
 import com.squareup.kotlinpoet.ksp.toTypeName
 import io.github.jacksever.automapper.annotation.DefaultValueSource.INLINE
 import io.github.jacksever.automapper.annotation.DefaultValueSource.PARAMETER_WITH_DEFAULT
 import io.github.jacksever.automapper.processor.formatter.DefaultValueFormatter.format
 import io.github.jacksever.automapper.processor.model.MapperDefinition
-import io.github.jacksever.automapper.processor.model.MappingContext
 
 /**
  * A helper that adds runtime parameters to a mapper function specification
@@ -37,12 +37,12 @@ internal interface RuntimeParameterHelper {
      *
      * @param funSpecBuilder the builder for the mapper function
      * @param definition the definition of the mapper
-     * @param context generic scope used by the generated function
+     * @param typeParameters generic scope used by the generated function
      */
     fun addRuntimeParameters(
         funSpecBuilder: FunSpec.Builder,
         definition: MapperDefinition,
-        context: MappingContext,
+        typeParameters: TypeParameterResolver,
     )
 }
 
@@ -56,7 +56,7 @@ internal class RuntimeParameterHelperImpl(
     override fun addRuntimeParameters(
         funSpecBuilder: FunSpec.Builder,
         definition: MapperDefinition,
-        context: MappingContext,
+        typeParameters: TypeParameterResolver,
     ) {
         val runtimeDefaults =
             definition.defaultValues.filter { default -> default.source != INLINE }
@@ -94,9 +94,9 @@ internal class RuntimeParameterHelperImpl(
             }
 
             val resolvedType = definition.target.parameterType(parameter = targetParameter)
-            val paramType = resolvedType.toTypeName(typeParamResolver = context.typeParameters)
+            val parameterType = resolvedType.toTypeName(typeParamResolver = typeParameters)
 
-            val parameter = ParameterSpec.builder(name = propertyName, type = paramType)
+            val parameter = ParameterSpec.builder(name = propertyName, type = parameterType)
                 .apply {
                     if (defaultValue.source == PARAMETER_WITH_DEFAULT) {
                         defaultValue(

@@ -105,24 +105,19 @@ internal object ParameterHelper {
                         converters = converters,
                     )
 
-                    val isShadowed = sourceParameterName in context.contextNames ||
-                            (defaultValue != null && defaultValue.source != INLINE && targetParameterName == sourceParameterName)
-
-                    if (converter != null) {
-                        buildConverterAssignment(
+                    val sourceName = CodeBlock.of(
+                        if (sourceParameterName in context.parameterNames) "this.%N" else "%N",
+                        sourceParameterName,
+                    )
+                    val value = if (converter != null) {
+                        buildConverterCall(
                             converter = converter,
                             sourceType = sourceType,
                             targetType = targetType,
-                            isShadowed = isShadowed,
+                            sourceName = sourceName,
                             defaultValue = defaultValue,
-                            sourceParameterName = sourceParameterName,
-                            targetParameterName = targetParameterName,
                         )
                     } else {
-                        val sourceName = CodeBlock.of(
-                            if (isShadowed) "this.%N" else "%N",
-                            sourceParameterName,
-                        )
                         val conversion = getConversionExpression(
                             logger = logger,
                             context = context,
@@ -132,8 +127,10 @@ internal object ParameterHelper {
                             defaultValue = defaultValue,
                         )
 
-                        CodeBlock.of("%N = %L%L", targetParameterName, sourceName, conversion)
+                        CodeBlock.of("%L%L", sourceName, conversion)
                     }
+
+                    CodeBlock.of("%N = %L", targetParameterName, value)
                 }
 
                 defaultValue != null -> CodeBlock.of(
@@ -229,37 +226,6 @@ internal object ParameterHelper {
     private fun DefaultValue.toExpression(targetType: KSType): CodeBlock = when (source) {
         INLINE -> format(targetType = targetType, defaultValue = value)
         PARAMETER, PARAMETER_WITH_DEFAULT -> CodeBlock.of("%N", property)
-    }
-
-    /**
-     * Builds a [CodeBlock] for a custom converter assignment statement
-     *
-     * This function generates the necessary code to call a custom converter and assign it
-     * to the target property. It handles all combinations of nullability for the source property,
-     * target property, and the converter's input and output types
-     */
-    private fun buildConverterAssignment(
-        sourceType: KSType,
-        targetType: KSType,
-        isShadowed: Boolean,
-        sourceParameterName: String,
-        targetParameterName: String,
-        defaultValue: DefaultValue?,
-        converter: ResolvedConverter,
-    ): CodeBlock {
-        val sourceName = CodeBlock.of(
-            if (isShadowed) "this.%N" else "%N",
-            sourceParameterName
-        )
-        val call = buildConverterCall(
-            converter = converter,
-            sourceType = sourceType,
-            targetType = targetType,
-            sourceName = sourceName,
-            defaultValue = defaultValue,
-        )
-
-        return CodeBlock.of("%N = %L", targetParameterName, call)
     }
 
     /**

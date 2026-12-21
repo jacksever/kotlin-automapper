@@ -16,10 +16,12 @@
 
 package io.github.jacksever.automapper.sample.cases.dataclasses.defaults
 
+import io.github.jacksever.automapper.annotation.AutoConverter
 import io.github.jacksever.automapper.annotation.AutoMapper
 import io.github.jacksever.automapper.annotation.AutoMapperModule
 import io.github.jacksever.automapper.annotation.DefaultValue
 import io.github.jacksever.automapper.annotation.DefaultValueSource
+import io.github.jacksever.automapper.annotation.PropertyMapping
 
 @AutoMapperModule
 internal interface DefaultValueTestMapperModule {
@@ -51,4 +53,39 @@ internal interface DefaultValueTestMapperModule {
         ]
     )
     fun runtimeOptionalDefaultValueMapper(from: RuntimeOptionalDefaultValueSource): RuntimeOptionalDefaultValueTarget
+
+    @AutoMapper(
+        reversible = false,
+        converters = [RuntimeFallbackNameConverter::class],
+        propertyMappings = [
+            PropertyMapping(from = "nick", to = "name"),
+            PropertyMapping(from = "name", to = "first"),
+        ],
+        defaultValues = [
+            DefaultValue(property = "name", source = DefaultValueSource.PARAMETER),
+        ],
+    )
+    fun requiredRuntimeFallbackMapper(from: RuntimeFallbackSource): RequiredRuntimeFallbackTarget
+
+    @AutoMapper(
+        reversible = false,
+        propertyMappings = [
+            PropertyMapping(from = "nick", to = "name"),
+            PropertyMapping(from = "name", to = "first"),
+        ],
+        defaultValues = [
+            DefaultValue(
+                property = "name",
+                value = "DefaultName",
+                source = DefaultValueSource.PARAMETER_WITH_DEFAULT,
+            ),
+        ],
+    )
+    fun optionalRuntimeFallbackMapper(from: RuntimeFallbackSource): OptionalRuntimeFallbackTarget
+}
+
+internal object RuntimeFallbackNameConverter {
+
+    @AutoConverter
+    fun toFallbackName(value: String): RuntimeFallbackName = RuntimeFallbackName(value = value)
 }

@@ -117,4 +117,53 @@ class DefaultValueMappingTest {
             actual = target
         )
     }
+
+    @Test
+    fun `test required fallback preserves source property reads`() {
+        // Given
+        val source = RuntimeFallbackSource(name = "SourceName", nick = null)
+
+        // When
+        val target = source.asRequiredRuntimeFallbackTarget(name = "FallbackName")
+
+        // Then
+        assertEquals(
+            expected = RequiredRuntimeFallbackTarget(
+                name = "FallbackName",
+                first = "SourceName",
+                nested = RuntimeFallbackNestedTarget(name = RuntimeFallbackName(value = "SourceName")),
+            ),
+            actual = target,
+        )
+    }
+
+    @Test
+    fun `test omitted optional fallback preserves null source property`() {
+        // Given
+        val source = RuntimeFallbackSource(name = null, nick = null)
+
+        // When
+        val target = source.asOptionalRuntimeFallbackTarget()
+
+        // Then
+        assertEquals(
+            expected = OptionalRuntimeFallbackTarget(name = "DefaultName", first = null),
+            actual = target,
+        )
+    }
+
+    @Test
+    fun `test explicit optional fallback preserves source property reads`() {
+        // Given
+        val source = RuntimeFallbackSource(name = "SourceName", nick = "Nickname")
+
+        // When
+        val target = source.asOptionalRuntimeFallbackTarget(name = "FallbackName")
+
+        // Then
+        assertEquals(
+            expected = OptionalRuntimeFallbackTarget(name = "Nickname", first = "SourceName"),
+            actual = target,
+        )
+    }
 }
