@@ -61,6 +61,7 @@ class ConverterDiagnosticTest {
         val result = processSource(workingDirectory = workingDirectory, source = source)
 
         // Then
+        assertEquals(expected = emptyList(), actual = result.warnings)
         assertEquals(expected = KotlinSymbolProcessing.ExitCode.PROCESSING_ERROR, actual = result.exitCode)
         assertTrue(
             actual = result.errors.any { message -> expectedMessage in message },

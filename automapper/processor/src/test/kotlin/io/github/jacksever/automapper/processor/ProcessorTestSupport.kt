@@ -26,13 +26,20 @@ import java.nio.file.Path
 import kotlin.io.path.createDirectories
 import kotlin.io.path.writeText
 
-/** Result of processing one isolated Kotlin source file */
+/**
+ * Result of processing one isolated Kotlin source file
+ */
 internal data class ProcessingResult(
-    val exitCode: KotlinSymbolProcessing.ExitCode,
     val errors: List<String>,
+    val warnings: List<String>,
+    val exitCode: KotlinSymbolProcessing.ExitCode,
 )
 
-internal fun processSource(workingDirectory: Path, source: String): ProcessingResult {
+internal fun processSource(
+    source: String,
+    workingDirectory: Path,
+    additionalLibraries: List<File> = emptyList(),
+): ProcessingResult {
     val inputDirectory = workingDirectory.resolve("sources").createDirectories()
     inputDirectory.resolve("Input.kt").writeText(source.trimIndent())
     val outputDirectory = workingDirectory.resolve("output").toFile()
@@ -54,7 +61,7 @@ internal fun processSource(workingDirectory: Path, source: String): ProcessingRe
         resourceOutputDir = outputDirectory.resolve("resources")
         libraries = listOf(AutoMapper::class.java, Unit::class.java).map { type ->
             File(type.protectionDomain.codeSource.location.toURI())
-        }
+        } + additionalLibraries
     }.build()
 
     val logger = DiagnosticLogger()
@@ -64,11 +71,16 @@ internal fun processSource(workingDirectory: Path, source: String): ProcessingRe
         symbolProcessorProviders = listOf(AutoMapperProcessorProvider()),
     ).execute()
 
-    return ProcessingResult(exitCode = exitCode, errors = logger.errors.toList())
+    return ProcessingResult(
+        exitCode = exitCode,
+        errors = logger.errors.toList(),
+        warnings = logger.warnings.toList(),
+    )
 }
 
 private class DiagnosticLogger : KSPLogger {
     val errors = mutableListOf<String>()
+    val warnings = mutableListOf<String>()
 
     override fun error(message: String, symbol: KSNode?) {
         errors += message
@@ -80,5 +92,7 @@ private class DiagnosticLogger : KSPLogger {
 
     override fun logging(message: String, symbol: KSNode?) = Unit
     override fun info(message: String, symbol: KSNode?) = Unit
-    override fun warn(message: String, symbol: KSNode?) = Unit
+    override fun warn(message: String, symbol: KSNode?) {
+        warnings += message
+    }
 }
