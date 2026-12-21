@@ -16,8 +16,29 @@
 
 package io.github.jacksever.automapper.processor.extension
 
+import com.google.devtools.ksp.findActualType
+import com.google.devtools.ksp.symbol.KSAnnotated
 import com.google.devtools.ksp.symbol.KSAnnotation
 import com.google.devtools.ksp.symbol.KSClassDeclaration
+import com.google.devtools.ksp.symbol.KSTypeAlias
+
+/**
+ * Finds an annotation by its resolved type, including type aliases
+ */
+internal inline fun <reified A : Annotation> KSAnnotated.findAnnotation(): KSAnnotation? {
+    val qualifiedName = checkNotNull(A::class.qualifiedName)
+
+    return annotations.firstOrNull { annotation ->
+        val type = annotation.annotationType.resolve()
+
+        if (type.isError) return@firstOrNull false
+
+        val declaration = type.declaration
+        val annotationDeclaration = (declaration as? KSTypeAlias)?.findActualType() ?: declaration
+
+        annotationDeclaration.qualifiedName?.asString() == qualifiedName
+    }
+}
 
 /**
  * Safely retrieves the value of an annotation argument by its [name]
