@@ -28,7 +28,9 @@ import kotlin.test.Test
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
 
-/** Verifies discovery and diagnostics for registered converter owners */
+/**
+ * Verifies discovery and diagnostics for registered converter owners.
+ */
 class ConverterRegistrationDiagnosticTest {
 
     @TempDir
@@ -173,6 +175,45 @@ class ConverterRegistrationDiagnosticTest {
         assertContains(charSequence = generated, other = "amount = convertAmount(amount)")
     }
 
+    @Test
+    fun `test compiled converter keeps the annotated overload`() {
+        // Given
+        val dependency =
+            createConverterJar(converterType = BinaryOverloadedAmountConverter::class.java)
+        val source = """
+            package example
+
+            import io.github.jacksever.automapper.annotation.AutoMapper
+            import io.github.jacksever.automapper.annotation.AutoMapperModule
+            import io.github.jacksever.automapper.processor.BinaryOverloadedAmountConverter
+
+            data class Source(val amount: Int)
+            data class Target(val amount: Long)
+
+            @AutoMapperModule(converters = [BinaryOverloadedAmountConverter::class])
+            internal interface MapperModule {
+
+                @AutoMapper(reversible = false)
+                fun map(source: Source): Target
+            }
+            """
+
+        // When
+        val result = processSource(
+            source = source,
+            workingDirectory = workingDirectory,
+            additionalLibraries = listOf(dependency.toFile()),
+        )
+
+        // Then
+        assertEquals(expected = KotlinSymbolProcessing.ExitCode.OK, actual = result.exitCode)
+        assertEquals(expected = emptyList(), actual = result.warnings)
+
+        val generated = workingDirectory.resolve("output/kotlin/example/SourceMapper.kt").readText()
+
+        assertContains(charSequence = generated, other = "amount = toCents(amount as Number)")
+    }
+
     /**
      * Packages the already compiled fixture so KSP only reads its binary declaration
      */
@@ -194,15 +235,30 @@ class ConverterRegistrationDiagnosticTest {
     }
 }
 
-/** Represents a converter owner shipped by a separate JVM compilation */
+/**
+ * Represents a converter owner shipped by a separate JVM compilation.
+ */
 object BinaryAmountConverter {
 
     @AutoConverter
     fun toCents(amount: Int): Long = amount * 100L
 }
 
-/** Represents a binary converter owner without a retained marker */
+/**
+ * Represents a binary converter owner without a retained marker.
+ */
 object UnmarkedAmountConverter {
 
     fun toCents(amount: Int): Long = amount * 100L
+}
+
+/**
+ * Exposes an annotated binary converter beside a narrower unannotated overload.
+ */
+object BinaryOverloadedAmountConverter {
+
+    @AutoConverter
+    fun toCents(amount: Number): Long = amount.toLong() * 100L
+
+    fun toCents(amount: Int): Long = amount * 7L
 }

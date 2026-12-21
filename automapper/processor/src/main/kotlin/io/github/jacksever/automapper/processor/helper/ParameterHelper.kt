@@ -22,15 +22,14 @@ import com.google.devtools.ksp.symbol.KSClassDeclaration
 import com.google.devtools.ksp.symbol.KSType
 import com.google.devtools.ksp.symbol.KSValueParameter
 import com.squareup.kotlinpoet.CodeBlock
-import com.squareup.kotlinpoet.MemberName
 import com.squareup.kotlinpoet.buildCodeBlock
-import com.squareup.kotlinpoet.ksp.toClassName
 import com.squareup.kotlinpoet.ksp.toTypeName
 import io.github.jacksever.automapper.annotation.DefaultValue
 import io.github.jacksever.automapper.annotation.DefaultValueSource.INLINE
 import io.github.jacksever.automapper.annotation.DefaultValueSource.PARAMETER
 import io.github.jacksever.automapper.annotation.DefaultValueSource.PARAMETER_WITH_DEFAULT
 import io.github.jacksever.automapper.annotation.PropertyMapping
+import io.github.jacksever.automapper.processor.builder.ConverterCallBuilder
 import io.github.jacksever.automapper.processor.converter.CollectionConverter
 import io.github.jacksever.automapper.processor.converter.MapConverter
 import io.github.jacksever.automapper.processor.converter.ObjectConverter
@@ -111,6 +110,8 @@ internal object ParameterHelper {
                     )
                     val value = if (converter != null) {
                         buildConverterCall(
+                            logger = logger,
+                            context = context,
                             converter = converter,
                             sourceType = sourceType,
                             targetType = targetType,
@@ -232,25 +233,27 @@ internal object ParameterHelper {
      * Builds a converter call with null handling for a property or collection element
      */
     private fun buildConverterCall(
+        logger: KSPLogger,
         sourceType: KSType,
         targetType: KSType,
         sourceName: CodeBlock,
+        context: MappingContext,
         defaultValue: DefaultValue?,
         converter: ResolvedConverter,
     ): CodeBlock {
-        val member = MemberName(
-            enclosingClassName = converter.definition.owner.toClassName(),
-            simpleName = converter.definition.function.simpleName.asString(),
-        )
-
-        // Use ?.let if source is nullable but converter input is not
         val needsSafeCall = sourceType.isMarkedNullable && !converter.from.isMarkedNullable
-        val baseCall = buildCodeBlock {
-            if (needsSafeCall) {
-                add("%L?.let { value -> %M(value) }", sourceName, member)
-            } else {
-                add("%M(%L)", member, sourceName)
-            }
+        val argument = if (needsSafeCall) CodeBlock.of("value") else sourceName
+        val invocation = ConverterCallBuilder.build(
+            logger = logger,
+            context = context,
+            argument = argument,
+            converter = converter,
+            sourceType = sourceType,
+        )
+        val baseCall = if (needsSafeCall) {
+            CodeBlock.of("%L?.let { value -> %L }", sourceName, invocation)
+        } else {
+            invocation
         }
 
         // The result of the base call is nullable if the original converter output was nullable,
@@ -295,6 +298,8 @@ internal object ParameterHelper {
 
         if (converter != null) {
             return buildConverterCall(
+                logger = logger,
+                context = context,
                 defaultValue = null,
                 converter = converter,
                 sourceType = sourceType,
