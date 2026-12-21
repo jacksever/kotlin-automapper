@@ -28,6 +28,7 @@ import com.squareup.kotlinpoet.KModifier
 import com.squareup.kotlinpoet.ParameterSpec
 import com.squareup.kotlinpoet.TypeVariableName
 import com.squareup.kotlinpoet.buildCodeBlock
+import com.squareup.kotlinpoet.ksp.TypeParameterResolver
 import com.squareup.kotlinpoet.ksp.toClassName
 import com.squareup.kotlinpoet.ksp.toTypeName
 import com.squareup.kotlinpoet.ksp.toTypeParameterResolver
@@ -65,17 +66,27 @@ internal class MapperFunctionBuilder(private val logger: KSPLogger) :
         types: MappingTypeResolver,
     ): FunSpec {
         val definition = mapping.definition
+        val typeParameters = definition.typeParameters.toTypeParameterResolver()
+        val function = buildDeclaration(
+            mapping = mapping,
+            visibility = visibility,
+            typeParameters = typeParameters,
+        )
+
+        addRuntimeParameters(
+            definition = definition,
+            funSpecBuilder = function,
+            typeParameters = typeParameters,
+        )
+
         val context = MappingContext(
             types = types,
             function = definition.function,
+            typeParameters = typeParameters,
             receiverType = definition.source.type,
             contextParameters = definition.contextParameters,
-            typeParameters = definition.typeParameters.toTypeParameterResolver(),
+            runtimeParameterNames = function.parameters.map { parameter -> parameter.name },
         )
-        val function =
-            buildDeclaration(visibility = visibility, context = context, mapping = mapping)
-
-        addRuntimeParameters(funSpecBuilder = function, definition = definition, context = context)
         function.addKdoc(
             block = buildKdoc(definition = definition, parameters = function.parameters)
         )
@@ -114,15 +125,15 @@ internal class MapperFunctionBuilder(private val logger: KSPLogger) :
     @OptIn(ExperimentalKotlinPoetApi::class)
     private fun buildDeclaration(
         visibility: KModifier,
-        context: MappingContext,
         mapping: MappingFunction,
+        typeParameters: TypeParameterResolver,
     ): FunSpec.Builder {
         val definition = mapping.definition
         val typeVariables = definition.typeParameters.map { parameter ->
             TypeVariableName(
                 name = parameter.name.asString(),
                 bounds = parameter.bounds.map { reference ->
-                    reference.toTypeName(typeParamResolver = context.typeParameters)
+                    reference.toTypeName(typeParamResolver = typeParameters)
                 }.toList(),
             ).copy(reified = parameter.isReified)
         }
@@ -132,11 +143,11 @@ internal class MapperFunctionBuilder(private val logger: KSPLogger) :
             .contextParameters(parameters = definition.contextParameters.map { parameter ->
                 ContextParameter(
                     name = parameter.name,
-                    type = parameter.type.toTypeName(typeParamResolver = context.typeParameters),
+                    type = parameter.type.toTypeName(typeParamResolver = typeParameters),
                 )
             })
-            .receiver(receiverType = definition.source.type.toTypeName(typeParamResolver = context.typeParameters))
-            .returns(returnType = definition.target.type.toTypeName(typeParamResolver = context.typeParameters))
+            .receiver(receiverType = definition.source.type.toTypeName(typeParamResolver = typeParameters))
+            .returns(returnType = definition.target.type.toTypeName(typeParamResolver = typeParameters))
 
         if (definition.typeParameters.any { parameter -> parameter.isReified }) {
             function.addModifiers(KModifier.INLINE)

@@ -45,3 +45,38 @@ data class RuntimeOptionalDefaultValueSource(val id: Int, val description: Strin
  * Used for testing runtime optional default values
  */
 data class RuntimeOptionalDefaultValueTarget(val id: Int, val description: String)
+
+/**
+ * A source whose name is also the name of the generated fallback parameter
+ */
+data class RuntimeFallbackSource(
+    val name: String?,
+    val nick: String?,
+)
+
+/**
+ * Reads the source name both directly and when constructing a missing nested value
+ */
+data class RequiredRuntimeFallbackTarget(
+    val name: String,
+    val first: String?,
+    val nested: RuntimeFallbackNestedTarget,
+)
+
+/**
+ * A nested target constructed from the same source properties
+ */
+data class RuntimeFallbackNestedTarget(val name: RuntimeFallbackName?)
+
+/**
+ * A converted source name in the nested target
+ */
+data class RuntimeFallbackName(val value: String)
+
+/**
+ * A target whose runtime fallback can be supplied or omitted
+ */
+data class OptionalRuntimeFallbackTarget(
+    val name: String,
+    val first: String?,
+)

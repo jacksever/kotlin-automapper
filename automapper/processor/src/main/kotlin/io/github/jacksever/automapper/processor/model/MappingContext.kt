@@ -33,6 +33,7 @@ import io.github.jacksever.automapper.processor.resolver.MappingTypeResolver
  * @property types shared resolver for the current round
  * @property receiverType implicit extension receiver available during conversion
  * @property function original mapper declaration used for diagnostics and opt-in propagation
+ * @property runtimeParameterNames names of the runtime parameters in the generated declaration
  * @property typeParameters KotlinPoet scope for the generated function's type variables and bounds
  * @property contextParameters explicitly declared Kotlin context parameters
  */
@@ -40,6 +41,7 @@ internal class MappingContext(
     val types: MappingTypeResolver,
     val receiverType: KSType,
     val function: KSFunctionDeclaration,
+    val runtimeParameterNames: List<String>,
     val typeParameters: TypeParameterResolver,
     val contextParameters: List<ContextParameterDefinition>,
 ) {
@@ -59,9 +61,10 @@ internal class MappingContext(
     val converterResolver = ConverterResolver(types = types, contexts = contextParameterResolver)
 
     /**
-     * Context names which could otherwise shadow properties of the extension receiver
+     * Parameter names in scope that can shadow properties of the extension receiver
      */
-    val contextNames: Set<String> = contextParameters.map { parameter -> parameter.name }.toSet()
+    val parameterNames: Set<String> =
+        (runtimeParameterNames + contextParameters.map { parameter -> parameter.name }).toSet()
 
     /**
      * Declarations of converters actually used by this function
