@@ -23,7 +23,8 @@ package io.github.jacksever.automapper.annotation
  * It may also declare context parameters, resolved from the generated mapping's explicit contexts
  * and extension receiver. Generic context requirements participate in converter type inference.
  * These converters are collected by the AutoMapper processor and used to
- * automatically convert between types when generating mappers
+ * automatically convert between types when generating mappers. The marker is retained in
+ * compiled libraries so a consumer can register the converter owner in another compilation
  *
  * Example:
  * ```
@@ -38,5 +39,5 @@ package io.github.jacksever.automapper.annotation
  * ```
  */
 @Target(AnnotationTarget.FUNCTION)
-@Retention(AnnotationRetention.SOURCE)
+@Retention(AnnotationRetention.BINARY)
 annotation class AutoConverter

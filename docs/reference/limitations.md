@@ -51,6 +51,8 @@ Runtime default parameters currently require data-class target roots. Defaults d
 
 Converter owners must be callable from generated code. [Context parameters](../advanced/context-parameters.md) pass caller-owned dependencies to converters; they must be declared explicitly on mapper methods and are not inferred into the generated API or used as model fields. Registration does not instantiate services or inject dependencies. Ambiguous applicable converters currently produce a warning and use the first candidate, so avoid relying on that order.
 
+A registered converter owner in a binary dependency must retain the `@AutoConverter` markers. Dependencies compiled with `SOURCE` retention need a [rebuild or a local wrapper](../advanced/custom-type-conversion.md#migrate-a-dependency-compiled-with-source-retention).
+
 ## Integration boundaries
 
 - Per-target KSP generation does not automatically expose extensions to `commonMain`. For common models and converters, use the [shared-generation setup](../platforms/kotlin-multiplatform.md#generate-shared-mappers-for-commonmain).

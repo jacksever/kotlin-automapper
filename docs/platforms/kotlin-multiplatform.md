@@ -174,6 +174,12 @@ Then run the relevant task, for example:
 
 The sample uses a different, shared-generation layout: mapper declarations and models live in `sample/src/testFixtures`, included in the sample's main compilation. Tests in `sample/src/integrationTest` call those shared main extensions on JVM, JS, iOS, and macOS. The sample therefore needs only `kspCommonMainMetadata`. The test processor configuration above is for projects that declare additional mapper modules directly in a platform test source set.
 
+## Use converters from dependencies
+
+Add the dependency that contains a shared converter owner to the consumer's `commonMain.dependencies`. This makes its common API available to `kspCommonMainMetadata` and to compilations that use the generated code. For a converter used by a platform mapper, add its dependency to the source set that declares the mapper, such as `jvmMain` or `iosMain`.
+
+Keep the owner in `converters` on `@AutoMapperModule` or `@AutoMapper`. The library that contains the converter must have been compiled with `BINARY` retention for `@AutoConverter`. See [the two-module example and migration steps](../advanced/custom-type-conversion.md#reuse-a-converter-from-a-compiled-dependency).
+
 ## Build tools versus target runtime
 
 KSP and AutoMapper's processor run on the build JVM, including when your target is JavaScript or iOS. The generated functions use the Kotlin types and conversion operations available to their target. Keep converter implementations accessible to the compilation that will compile those functions.

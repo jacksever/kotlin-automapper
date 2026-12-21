@@ -5,7 +5,7 @@ description: Reference for AutoMapperModule, AutoMapper, AutoConverter, Property
 
 # Annotation API reference
 
-All public annotations and `DefaultValueSource` are in `io.github.jacksever.automapper.annotation`, supplied by the `annotation` artifact. Annotations have source retention and configure build-time generation.
+All public annotations and `DefaultValueSource` are in `io.github.jacksever.automapper.annotation`, supplied by the `annotation` artifact. `AutoConverter` has binary retention. The other annotations have source retention and configure build-time generation.
 
 `AutoMapperModule`, `AutoMapper`, and `AutoConverter` can be used through import aliases or Kotlin `typealias` declarations.
 
@@ -59,7 +59,7 @@ Use one ordinary input parameter and a result type other than `Unit` or `Unit?`.
 
 Context parameters are supported as implicit dependencies, including generic requirements; the generated mapping must provide one unambiguous value for each required type. The generated file must be able to call the function. Registration does not create converter instances; prefer callable functions on an `object`. Generic and inherited converter functions are supported within the resolver's constraints.
 
-[Registration and selection](../advanced/custom-type-conversion.md) · [Generic converters](../advanced/generic-mapping.md#generic-converters) · [Context parameters](../advanced/context-parameters.md)
+[Registration and selection](../advanced/custom-type-conversion.md) · [Compiled converter dependencies](../advanced/custom-type-conversion.md#reuse-a-converter-from-a-compiled-dependency) · [Generic converters](../advanced/generic-mapping.md#generic-converters) · [Context parameters](../advanced/context-parameters.md)
 
 ## `PropertyMapping`
 

@@ -11,19 +11,20 @@ Use `@AutoConverter` for representation changes and domain-specific transformati
 
 Each declaration and usage pair is independent. Put its declarations in one package, build with KSP, and call the generated extensions from a function or test in that package. Import the extensions when calling them from another package. Generated-code tabs show the essential bodies without file headers, KDoc, or generated JVM names.
 
-| Your task                                                | Example                                                                             |
-|----------------------------------------------------------|-------------------------------------------------------------------------------------|
-| Convert a domain value in both directions                | [Define and register a converter](#define-and-register-a-converter)                 |
-| Override a shared rule for one mapping                   | [Module and mapping scope](#module-scope-and-mapping-scope)                         |
-| Preserve null without calling the converter              | [Adapt a non-null converter](#preserve-null-with-a-non-null-converter)              |
-| Give null its own representation                         | [Receive null in the converter](#choose-between-nullable-and-non-null-inputs)       |
-| Replace a null conversion result                         | [Nullable results and runtime fallbacks](#provide-a-fallback-for-a-nullable-result) |
-| Convert individual elements or filter a whole collection | [Elements and whole collections](#collection-elements-and-whole-collections)        |
-| Reuse a rule across type arguments                       | [Generic converters](#convert-generic-properties)                                   |
-| Combine a generic rule with a concrete override          | [Concrete and generic signatures](#prefer-a-concrete-signature)                     |
-| Inherit a converter with a fixed type argument           | [Inherited converters](#register-an-inherited-converter)                            |
-| Supply caller-owned formatting settings                  | [Contextual converters](#contextual-converters)                                     |
-| Use an experimental conversion API                       | [Experimental API opt-ins](#experimental-api-opt-ins)                               |
+| Your task                                                | Example                                                                                   |
+|----------------------------------------------------------|-------------------------------------------------------------------------------------------|
+| Convert a domain value in both directions                | [Define and register a converter](#define-and-register-a-converter)                       |
+| Override a shared rule for one mapping                   | [Module and mapping scope](#module-scope-and-mapping-scope)                               |
+| Preserve null without calling the converter              | [Adapt a non-null converter](#preserve-null-with-a-non-null-converter)                    |
+| Give null its own representation                         | [Receive null in the converter](#choose-between-nullable-and-non-null-inputs)             |
+| Replace a null conversion result                         | [Nullable results and runtime fallbacks](#provide-a-fallback-for-a-nullable-result)       |
+| Convert individual elements or filter a whole collection | [Elements and whole collections](#collection-elements-and-whole-collections)              |
+| Reuse a rule across type arguments                       | [Generic converters](#convert-generic-properties)                                         |
+| Combine a generic rule with a concrete override          | [Concrete and generic signatures](#prefer-a-concrete-signature)                           |
+| Use an annotated converter from a compiled dependency    | [Register a converter from another module](#reuse-a-converter-from-a-compiled-dependency) |
+| Inherit a converter with a fixed type argument           | [Inherited converters](#register-an-inherited-converter)                                  |
+| Supply caller-owned formatting settings                  | [Contextual converters](#contextual-converters)                                           |
+| Use an experimental conversion API                       | [Experimental API opt-ins](#experimental-api-opt-ins)                                     |
 
 ## Define and register a converter
 
@@ -83,6 +84,92 @@ Provide a function for each direction you need. A forward converter is not autom
 Registering an owner makes its annotated methods available; an `object` is the straightforward choice for callable converter functions. AutoMapper does not instantiate an ordinary converter class or integrate with a DI container. The generated file may import converter functions and call them without the owner qualifier shown above.
 
 Use `reversible = false` when only one direction is meaningful or the reverse conversion is not available. Reverse mapping considers the registered functions again for the swapped types; it does not promise a lossless round trip.
+
+## Reuse a converter from a compiled dependency
+
+The `billing` module converts rubles to kopecks. The `checkout` module depends on `billing` and registers its converter owner. Compile `billing` with an annotation artifact that uses `BINARY` retention for `@AutoConverter`.
+
+=== "Dependency"
+
+    ```kotlin
+    package billing
+
+    import io.github.jacksever.automapper.annotation.AutoConverter
+
+    object BillingConverters {
+
+        @AutoConverter
+        fun toKopecks(rubles: Int): Long = rubles * 100L
+    }
+    ```
+
+=== "Mapper declaration"
+
+    ```kotlin
+    package checkout
+
+    import billing.BillingConverters
+    import io.github.jacksever.automapper.annotation.AutoMapper
+    import io.github.jacksever.automapper.annotation.AutoMapperModule
+    import io.github.jacksever.automapper.annotation.PropertyMapping
+
+    data class Receipt(val totalKopecks: Long)
+    data class CheckoutResponse(val totalRubles: Int)
+
+    @AutoMapperModule(converters = [BillingConverters::class])
+    internal interface CheckoutMapper {
+
+        @AutoMapper(
+            reversible = false,
+            propertyMappings = [PropertyMapping(from = "totalRubles", to = "totalKopecks")],
+        )
+        fun map(source: CheckoutResponse): Receipt
+    }
+    ```
+
+=== "Generated extension"
+
+    ```kotlin
+    package checkout
+
+    import billing.BillingConverters.toKopecks
+
+    internal fun CheckoutResponse.asReceipt(): Receipt = Receipt(
+        totalKopecks = toKopecks(totalRubles),
+    )
+    ```
+
+=== "Usage"
+
+    ```kotlin
+    val response = CheckoutResponse(totalRubles = 1_250)
+    val receipt = response.asReceipt()
+
+    check(value = receipt.totalKopecks == 125_000L)
+    ```
+
+Add the `billing` dependency to the `checkout` compilation that declares and calls the mapper. For example, use `implementation(project(":billing"))` in a JVM project. See [converter dependencies in KMP](../platforms/kotlin-multiplatform.md#use-converters-from-dependencies) for source-set wiring.
+
+### Migrate a dependency compiled with source retention
+
+Rebuild the dependency with the updated annotation artifact and regenerate the consumer's mappers. A newly discovered converter can take precedence over a direct assignment or built-in conversion. In this example, a dependency without the marker can leave the built-in `totalRubles.toLong()` conversion in place. That produces `1_250` instead of `125_000` kopecks.
+
+If you cannot rebuild the dependency, create an annotated wrapper in `checkout` and register `CheckoutAmountConverter::class` in place of `BillingConverters::class`.
+
+```kotlin
+package checkout
+
+import billing.BillingConverters
+import io.github.jacksever.automapper.annotation.AutoConverter
+
+internal object CheckoutAmountConverter {
+
+    @AutoConverter
+    fun toKopecks(rubles: Int): Long = BillingConverters.toKopecks(rubles = rubles)
+}
+```
+
+An owner with no discoverable `@AutoConverter` functions produces a warning. A built-in conversion or direct assignment can still apply.
 
 ## Module scope and mapping scope
 

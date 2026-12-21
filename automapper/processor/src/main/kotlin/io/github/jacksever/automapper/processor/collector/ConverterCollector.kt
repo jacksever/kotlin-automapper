@@ -71,29 +71,47 @@ internal class ConverterCollectorImpl(
             .map(transform = KSType::declaration)
             .filterIsInstance<KSClassDeclaration>()
             .flatMap { declaration ->
-                collectFromConverterClass(types = types, converterClass = declaration)
+                collectFromConverterClass(
+                    types = types,
+                    registration = annotation,
+                    converterClass = declaration,
+                )
             }
             .toList()
     }
 
     /**
-     * Scans a given [KSClassDeclaration] for functions annotated with `@AutoConverter`
+     * Finds annotated functions on a registered owner and warns when none are found
      */
     private fun collectFromConverterClass(
         types: MappingTypeResolver,
         converterClass: KSClassDeclaration,
-    ): Sequence<ConverterDefinition> =
-        converterClass
-            .getAllFunctions()
-            .mapNotNull { function ->
-                if (function.findAnnotation<AutoConverter>() == null) return@mapNotNull null
+        registration: KSAnnotation,
+    ): List<ConverterDefinition> {
+        val functions = converterClass.getAllFunctions()
+            .filter { function -> function.findAnnotation<AutoConverter>() != null }
+            .toList()
 
-                validateAndBuildConverter(
-                    types = types,
-                    function = function,
-                    owner = converterClass,
-                )
-            }
+        if (functions.isEmpty()) {
+            val ownerName =
+                converterClass.qualifiedName?.asString() ?: converterClass.simpleName.asString()
+
+            logger.warn(
+                message = "No @AutoConverter functions found in registered converter owner '$ownerName'. " +
+                        "Annotate a callable converter function. If the dependency was compiled with SOURCE retention, " +
+                        "rebuild it with BINARY retention or register a local annotated wrapper.",
+                symbol = registration,
+            )
+        }
+
+        return functions.mapNotNull { function ->
+            validateAndBuildConverter(
+                types = types,
+                function = function,
+                owner = converterClass,
+            )
+        }
+    }
 
     /**
      * Validates a function annotated with `@AutoConverter` and builds a [ConverterDefinition] if it's valid
