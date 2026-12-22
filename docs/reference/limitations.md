@@ -19,6 +19,10 @@ Use this checklist to decide whether a transformation is structural enough for a
 
 Generic arguments are supported within these strategies. See [generic mapping](../advanced/generic-mapping.md) for bounds, aliases, projections, inferred sealed leaves, and reified constraints.
 
+## Sealed leaf names
+
+Sealed mapping selects leaves by simple name or an explicit variant rename, after filtering by the requested generic root arguments. Each source leaf must resolve to one distinct compatible target declaration. Multiple matches are a processing error; qualified variant paths and automatic matching by parent hierarchy are not supported. The same declaration reached through diamond inheritance counts once. See [ambiguous leaf names](../guides/enums-and-sealed.md#ambiguous-leaf-names).
+
 ## Runtime behavior still matters
 
 Generated Kotlin can compile and still fail or lose information for particular data:
