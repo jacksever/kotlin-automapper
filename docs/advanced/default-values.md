@@ -7,14 +7,24 @@ description: Provide missing target values and null fallbacks with DefaultValue.
 
 `DefaultValue` supplies a value when a target constructor property has no matching source property, or supplies a null fallback when its mapped result must be non-null. It is configured inside `@AutoMapper.defaultValues`.
 
+## Validation of default rules
+
+`DefaultValue.property` must name a target primary-constructor parameter. This is checked for `INLINE`, `PARAMETER`, and `PARAMETER_WITH_DEFAULT`; a misspelled name is a processing error rather than an ignored fallback. Properties declared only in the target class body are not populated by constructor mapping.
+
+Each target property may have one `DefaultValue`. Repeating a property is an error even when both rules have the same value or use different modes. For example, declaring both an inline fallback and a runtime parameter for `name` reports `Duplicate DefaultValue rules for property 'name'`. Choose the mode that expresses the intended fallback; the processor does not select the last declaration.
+
+For sealed roots, inline defaults are checked against the constructor parameters of the mapped compatible leaves. A default may apply to only one leaf; object leaves and leaves without that property do not invalidate it. Runtime parameter modes still require a data-class target root.
+
+A valid fallback is allowed to remain unused when a source value is present. Validation checks the target name and uniqueness, while the existing nullability and value-precedence rules determine when the fallback is applied. Defaults belong to the forward target and are not copied into an automatically generated reverse mapping.
+
 ## Choose a value source
 
-| Mode                       | Generated API                                        | Use it for                                              |
-|----------------------------|------------------------------------------------------|---------------------------------------------------------|
-| `INLINE` (default)         | The value is written into the constructor expression | Fixed labels, numeric values, enum entries              |
+| Mode                       | Generated API                                        | Use it for                                               |
+|----------------------------|------------------------------------------------------|----------------------------------------------------------|
+| `INLINE` (default)         | The value is written into the constructor expression | Fixed labels, numeric values, enum entries               |
 | `PARAMETER`                | A required mapping-function parameter                | Tenant IDs or other target values supplied by the caller |
-| `PARAMETER_WITH_DEFAULT`   | An optional parameter with a default expression      | A conventional fallback callers can override            |
-| Kotlin constructor default | The argument is omitted when no source/rule exists   | Defaults already owned by the target model              |
+| `PARAMETER_WITH_DEFAULT`   | An optional parameter with a default expression      | A conventional fallback callers can override             |
+| Kotlin constructor default | The argument is omitted when no source/rule exists   | Defaults already owned by the target model               |
 
 Each declaration and usage pair is independent. Put its declarations in one package, build with KSP, and call the generated extensions from a function or test in that package. Import extensions when calling from another package. Generated-code tabs show essential bodies without file headers, KDoc, or generated JVM names. Runtime parameter modes currently require a **data-class target root**.
 

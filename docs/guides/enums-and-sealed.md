@@ -198,6 +198,8 @@ The reverse extension flips both kinds of name rules and selects conversions for
 
     A rule whose `from` is a source leaf's simple name is treated as a variant rule. Other rules apply to constructor properties across class leaves; they are not scoped to one named variant. Avoid collisions between leaf names and property names. Qualified paths such as `Loaded.sourceLabel` are not per-variant property selectors.
 
+Explicit variant and property rules are [validated before generation](../advanced/property-mapping.md#validation-of-explicit-rules). A shared property rule must match at least one mapped leaf pair, but does not need to apply to every leaf. Each source variant may have one rename; each target constructor property may have one explicit source assignment.
+
 ### Missing variants
 
 A source leaf without a matching target leaf causes a **processing error**, unlike a missing enum entry. Extra target leaves are only a problem for a direction that needs to map them. Disable reverse generation if only the forward subset mapping is meaningful.

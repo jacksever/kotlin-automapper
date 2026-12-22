@@ -108,6 +108,59 @@ A variant rename must identify exactly one compatible target leaf. If several ta
 
 ## Keep rules unambiguous
 
-Use one intended source per target property and check spelling against the model. Rules are names, not property-path expressions: `from = "address.city"` does not automatically traverse nested objects. Use [nested mapping](nested-object-mapping.md) or a converter for structural transformations.
+Use one intended source per target property. Explicit rules are validated instead of resolved by declaration order.
 
-When `reversible = true`, each rule is flipped for the reverse extension. Several source names mapped to one target name do not define an invertible transformation. Prefer separate one-way definitions when directions require different rules.
+### Validation of explicit rules
+
+Explicit rules are checked before functions are generated. A misspelled `from` or `to` is a processing error even when a nullable target or a Kotlin constructor default would otherwise let the mapper compile. Diagnostics identify the mapper method and the source → target direction; an invalid mapping group does not produce a generated file.
+
+| Strategy               | Names used by a rule                                                           | Duplicate assignment rejected          |
+|------------------------|--------------------------------------------------------------------------------|----------------------------------------|
+| Data classes           | Readable source property names and target primary-constructor parameter names  | Two rules with the same `to`           |
+| Enums                  | Source and target entry names                                                  | Two rules with the same `from`         |
+| Sealed variants        | Compatible leaf simple names, after generic filtering                          | Two variant rules with the same `from` |
+| Sealed leaf properties | Source properties and target constructor parameters in the selected leaf pairs | Two property rules with the same `to`  |
+
+Identical copies of a rule are duplicates too. The processor does not use first-rule or last-rule precedence to resolve these assignments. Inherited source properties are accepted; a property declared only in the target class body is not a constructor assignment.
+
+For sealed mappings, a shared property rule must apply to at least one actual source/target leaf pair. It need not apply to every leaf: a rename used by a data-class leaf can coexist with object leaves and unrelated class leaves. A source name in one pair and a target name found only in another pair do not make a valid rule. Variant and property rules retain the [shared namespace](../guides/enums-and-sealed.md#rename-a-variant-or-a-leaf-property) described in the sealed guide.
+
+Rules are names, not property-path expressions: `from = "address.city"` does not traverse nested objects. Use [nested mapping](nested-object-mapping.md) or a converter for structural transformations.
+
+### One source property can populate several targets
+
+Repeating `from` is valid for data-class properties when the assignments target different parameters:
+
+```kotlin
+import io.github.jacksever.automapper.annotation.AutoMapper
+import io.github.jacksever.automapper.annotation.AutoMapperModule
+import io.github.jacksever.automapper.annotation.PropertyMapping
+
+data class UserName(val name: String)
+
+data class DisplayName(
+    val login: String,
+    val displayName: String,
+)
+
+@AutoMapperModule
+internal interface NameMapperModule {
+
+    @AutoMapper(
+        reversible = false,
+        propertyMappings = [
+            PropertyMapping(from = "name", to = "login"),
+            PropertyMapping(from = "name", to = "displayName"),
+        ],
+    )
+    fun map(source: UserName): DisplayName
+}
+```
+
+`UserName(name = "Ada").asDisplayName()` produces `DisplayName(login = "Ada", displayName = "Ada")`.
+
+With automatic reverse generation, these rules would become two assignments to `UserName.name`, so validation rejects that reverse direction. Use `reversible = false` for an intended one-way mapping, or declare separate directions with their own rules. Enum and sealed variant rules can similarly map several distinct source variants to one target variant in a one-way mapping; assigning one source variant twice is a conflict.
+
+### Updating existing declarations
+
+Configurations that previously ignored misspelled names or selected one duplicate now fail processing. Correct the name or remove the redundant rule. A constructor default or a [DefaultValue](default-values.md#validation-of-default-rules) does not make an invalid explicit rename valid. Each generated direction is checked independently; successful validation does not guarantee a lossless round trip.
