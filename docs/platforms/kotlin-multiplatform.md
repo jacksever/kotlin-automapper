@@ -130,7 +130,9 @@ Run the console examples on JVM, Node.js, and macOS:
 
 The full portable behavior suite in `integrationTest` runs on JVM, JS/Node.js, iOS, and macOS through explicit source-set dependencies. Its annotated fixtures are included in the non-published sample's `commonMain` compilation, so `kspCommonMainMetadata` generates the extensions once. Each target also verifies calls from common and platform code; the Apple checks include `nativeMain`.
 
-The main CI job runs the complete selected test set on Apple Silicon `macos-latest`. Use the same full-check command locally:
+[Build and Test](https://github.com/jacksever/kotlin-automapper/blob/main/.github/workflows/build-and-test.yml) runs `build check`, ABI validation, and documentation checks on Ubuntu for every push/PR to `main`. The processor, JVM, and JS/Node.js suites execute in CI. Apple `.klib` compilation without cinterop dependencies can also run on Linux through cross-compilation; linking Apple executables and running iOS Simulator/macOS tests require a Mac and are checked locally. A successful Linux build does not mean Apple runtime tests ran.
+
+Use the full-check command locally on a Mac with Xcode configured:
 
 ```shell
 ./gradlew clean build checkKotlinAbi
