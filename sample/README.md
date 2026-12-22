@@ -83,7 +83,9 @@ Run all checks and public API validation locally:
 ./gradlew clean build checkKotlinAbi
 ```
 
-This executes processor/JVM, JS/Node.js, iOS Simulator, and macOS tests. The main [Build and Test workflow](../.github/workflows/build-and-test.yml) runs `build check` and ABI validation on an Apple Silicon `macos-latest` runner with Xcode selected explicitly. It runs the complete selected test set on every push/PR covered by that workflow.
+On a Mac with Xcode configured, this executes processor/JVM, JS/Node.js, iOS Simulator, and macOS tests. The [Build and Test workflow](../.github/workflows/build-and-test.yml) runs `build check` and ABI validation on `ubuntu-latest`; its documentation job also runs on Ubuntu. CI executes the processor, JVM, and JS/Node.js suites and compiles shared metadata on every push/PR to `main`.
+
+Apple `.klib` compilation without cinterop dependencies can also run on Linux through Kotlin/Native cross-compilation. Linking Apple executables and running iOS Simulator or macOS tests require a Mac and are checked locally. A successful Linux workflow does not confirm that Apple runtime tests passed.
 
 For a focused run during development:
 
@@ -103,7 +105,7 @@ Run the JavaScript console demo in a separate Gradle invocation after the build:
 
 HTML reports are under `sample/build/reports/tests/<task>/index.html`; XML results are under `sample/build/test-results/<task>/`. Test task names include `jvmTest`, `jsNodeTest`, `iosSimulatorArm64Test`, and `macosArm64Test`. See [test cases](#find-a-test-case) and [test conventions](#write-a-behavior-test) for coverage and contribution guidance.
 
-CodeQL remains on Linux and compiles the JVM sources for analysis. Documentation, Wrapper validation, release preparation, and the current library publication jobs also retain their Linux hosts; the full platform test run belongs to Build and Test.
+CodeQL remains on Linux and compiles the JVM sources for analysis. Documentation, Wrapper validation, release preparation, and the current library publication jobs also retain their Linux hosts. Apple runtime checks are run locally on a Mac.
 
 ## Understand shared generation
 

@@ -34,13 +34,15 @@ Use the checked-in Gradle wrapper and a build JDK compatible with Gradle, Kotlin
 ./gradlew :sample:jvmTest :automapper:processor:test
 ```
 
-The main CI job runs the full JVM, JS/Node.js, iOS Simulator, and macOS checks plus public API compatibility validation on an Apple Silicon macOS runner:
+The main CI workflow runs `build check` and public API compatibility validation on Ubuntu, with a separate Ubuntu job for documentation. Processor, JVM, and JS/Node.js tests run in CI. Apple `.klib` compilation without cinterop dependencies can also run through cross-compilation, but Apple executable linking and iOS Simulator/macOS tests are verified locally on a Mac.
+
+To run the full build locally on a Mac with Xcode configured:
 
 ```shell
 ./gradlew build checkKotlinAbi
 ```
 
-Use the [sample guide](https://github.com/jacksever/kotlin-automapper/blob/main/sample/README.md#run-the-automated-checks) to run the same full checks locally and configure Xcode. CodeQL and documentation jobs remain on Linux. Platform checks depend on host capabilities and installed tooling. Do not interpret a target skipped on your host as having passed. Run `./gradlew updateKotlinAbi` only for an intentional public API change, and include the resulting ABI files for review.
+Use the [sample guide](https://github.com/jacksever/kotlin-automapper/blob/main/sample/README.md#run-the-automated-checks) for focused checks and Xcode configuration. CodeQL and documentation jobs remain on Linux. Platform checks depend on host capabilities and installed tooling. Do not interpret a target skipped on your host as having passed. Run `./gradlew updateKotlinAbi` only for an intentional public API change, and include the resulting ABI files for review.
 
 ### Testing strategy
 
