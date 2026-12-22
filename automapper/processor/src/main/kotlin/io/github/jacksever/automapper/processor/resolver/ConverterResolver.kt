@@ -25,11 +25,11 @@ import io.github.jacksever.automapper.processor.model.ConverterDefinition
 import io.github.jacksever.automapper.processor.model.ResolvedConverter
 
 /**
- * Resolves a converter's function parameters before applicability and specificity checks
+ * Resolves a converter's function parameters before applicability and specificity checks.
  *
  * Inference first uses the source argument, then the expected result for parameters not yet bound.
  * Nullable inputs are also considered through a non-nullable view, preserving the existing safe-call
- * behavior for converters whose bounds prohibit null
+ * behavior for converters whose bounds prohibit null.
  *
  * @property types shared type resolver for the current KSP round
  * @property contexts context scopes available to the generated mapper
@@ -40,7 +40,7 @@ internal class ConverterResolver(
 ) {
 
     /**
-     * Instantiates a converter for a particular source and target pair
+     * Instantiates a converter for a particular source and target pair.
      *
      * @param converter declared converter, including its registered owner
      * @param from actual source type
@@ -114,20 +114,20 @@ internal class ConverterResolver(
     }
 
     /**
-     * Compares generic declarations before substitution erases their differences
+     * Compares generic declarations before substitution erases their differences.
      *
      * A pattern is more specific when the other converter accepts it, but the reverse match fails.
-     * This gives concrete converters priority over unconstrained templates and respects upper bounds
+     * This gives concrete converters priority over unconstrained templates and respects upper bounds.
      */
     fun isMoreSpecific(first: ConverterDefinition, second: ConverterDefinition): Boolean =
         resolve(converter = second, from = first.from, to = first.to) != null &&
                 resolve(converter = first, from = second.from, to = second.to) == null
 
     /**
-     * Applies inferred variables after checking upper bounds and reified arguments
+     * Applies inferred variables after checking upper bounds and reified arguments.
      *
      * Unresolved context-only variables are retained for a useful dependency diagnostic. Variables
-     * unrelated to context must have been inferred from the ordinary input or expected result
+     * unrelated to context must have been inferred from the ordinary input or expected result.
      */
     private fun instantiate(
         converter: ConverterDefinition,
@@ -158,6 +158,7 @@ internal class ConverterResolver(
                 type = types.substitute(type = converter.from, bindings = bindings)
             ),
             to = types.expand(type = types.substitute(type = converter.to, bindings = bindings)),
+            typeArguments = parameters.mapNotNull { parameter -> bindings[parameter]?.type?.resolve() },
             contextTypes = converter.contextTypes.map { type ->
                 types.expand(type = types.substitute(type = type, bindings = bindings))
             },
@@ -167,7 +168,7 @@ internal class ConverterResolver(
     }
 
     /**
-     * Finds variables whose inference depends on context rather than source or result
+     * Finds variables whose inference depends on context rather than source or result.
      */
     private fun KSType.references(parameter: KSTypeParameter): Boolean =
         declaration == parameter || arguments.any { argument ->
@@ -175,11 +176,11 @@ internal class ConverterResolver(
         }
 
     /**
-     * Checks whether Kotlin can provide the runtime type required by a reified call
+     * Checks whether Kotlin can provide the runtime type required by a reified call.
      *
      * A type parameter used directly must be reified. Ordinary class arguments are erased, so
      * `List<T>` is valid even when `T` is not reified. Arrays retain their runtime element type
-     * and therefore require the same check for that element. `Nothing` cannot be reified
+     * and therefore require the same check for that element. `Nothing` cannot be reified.
      */
     private fun isReifiable(type: KSType): Boolean {
         val parameter = type.declaration as? KSTypeParameter
@@ -197,7 +198,7 @@ internal class ConverterResolver(
     }
 
     /**
-     * Checks assignability using the same nullability policy as ordinary property converters
+     * Checks assignability using the same nullability policy as ordinary property converters.
      */
     private fun compatible(converter: ResolvedConverter, from: KSType, to: KSType): Boolean =
         converter.from.isAssignableConsideringNullability(from = from) &&

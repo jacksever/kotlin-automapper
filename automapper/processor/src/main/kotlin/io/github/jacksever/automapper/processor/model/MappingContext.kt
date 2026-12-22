@@ -20,15 +20,16 @@ import com.google.devtools.ksp.symbol.KSFunctionDeclaration
 import com.google.devtools.ksp.symbol.KSType
 import com.squareup.kotlinpoet.ksp.TypeParameterResolver
 import io.github.jacksever.automapper.processor.resolver.ContextParameterResolver
+import io.github.jacksever.automapper.processor.resolver.ConverterCallResolver
 import io.github.jacksever.automapper.processor.resolver.ConverterResolver
 import io.github.jacksever.automapper.processor.resolver.MappingTypeResolver
 
 /**
- * Holds resolution state for one generated mapping function
+ * Holds resolution state for one generated mapping function.
  *
  * Forward and reverse mappings receive separate contexts. Converter usage recorded while building
  * an expression is later consumed by the opt-in collector, including converters used in collections.
- * Contexts and their KSP symbols are never retained between processing rounds
+ * Contexts and their KSP symbols are never retained between processing rounds.
  *
  * @property types shared resolver for the current round
  * @property receiverType implicit extension receiver available during conversion
@@ -47,7 +48,7 @@ internal class MappingContext(
 ) {
 
     /**
-     * Resolves implicit arguments available to generated converter calls
+     * Resolves implicit arguments available to generated converter calls.
      */
     val contextParameterResolver = ContextParameterResolver(
         types = types,
@@ -56,18 +57,23 @@ internal class MappingContext(
     )
 
     /**
-     * Resolves converter signatures before checking their applicability
+     * Resolves converter signatures before checking their applicability.
      */
     val converterResolver = ConverterResolver(types = types, contexts = contextParameterResolver)
 
     /**
-     * Parameter names in scope that can shadow properties of the extension receiver
+     * Preserves selected overloads and reuses their candidate declarations within this function.
+     */
+    val converterCallResolver = ConverterCallResolver(context = this)
+
+    /**
+     * Parameter names in scope that can shadow properties of the extension receiver.
      */
     val parameterNames: Set<String> =
         (runtimeParameterNames + contextParameters.map { parameter -> parameter.name }).toSet()
 
     /**
-     * Declarations of converters actually used by this function
+     * Declarations of converters actually used by this function.
      */
     val usedConverters = linkedSetOf<ConverterDefinition>()
 }

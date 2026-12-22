@@ -51,6 +51,8 @@ Runtime default parameters currently require data-class target roots. Defaults d
 
 Converter owners must be callable from generated code. [Context parameters](../advanced/context-parameters.md) pass caller-owned dependencies to converters; they must be declared explicitly on mapper methods and are not inferred into the generated API or used as model fields. Registration does not instantiate services or inject dependencies. Ambiguous applicable converters currently produce a warning and use the first candidate, so avoid relying on that order.
 
+This warning concerns selection among registered converters. It is separate from [Kotlin overload dispatch](../advanced/custom-type-conversion.md#preserve-the-selected-overload) on the selected owner: unannotated and inherited methods can still be considered by the compiler. If AutoMapper cannot guarantee the selected call with explicit input and generic arguments, generation stops with a diagnostic instead of selecting another overload or using a built-in conversion.
+
 A registered converter owner in a binary dependency must retain the `@AutoConverter` markers. Dependencies compiled with `SOURCE` retention need a [rebuild or a local wrapper](../advanced/custom-type-conversion.md#migrate-a-dependency-compiled-with-source-retention).
 
 ## Integration boundaries
