@@ -104,6 +104,8 @@ These rules generate branches such as `Status.OPEN -> UiStatus.Active`. The reve
 
 Use the leaf's simple class name, for example `PropertyMapping(from = "Success", to = "Ready")`. Leaf constructor properties can be renamed in the same array. See [sealed variant rules](../guides/enums-and-sealed.md#rename-a-variant-or-a-leaf-property) for how the processor distinguishes them.
 
+A variant rename must identify exactly one compatible target leaf. If several target branches contain that simple name, processing stops with an [ambiguous leaf diagnostic](../guides/enums-and-sealed.md#ambiguous-leaf-names). Parent paths are not variant selectors.
+
 ## Keep rules unambiguous
 
 Use one intended source per target property and check spelling against the model. Rules are names, not property-path expressions: `from = "address.city"` does not automatically traverse nested objects. Use [nested mapping](nested-object-mapping.md) or a converter for structural transformations.

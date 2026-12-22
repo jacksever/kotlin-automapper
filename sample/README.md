@@ -143,7 +143,7 @@ Under `kotlin/io/github/jacksever/automapper/sample/`, the `cases/` feature pack
 | `collections/converters`  | Element versus whole-collection conversion, converter precedence, null inputs/results, and fallbacks                                |
 | `maps`                    | Key/value conversion, mutable copies, collisions, nullable entries, fallbacks, generics, nested maps, and converters                |
 | `enums`                   | Matching and renamed entries, both directions, defaults, and unmatched entries                                                      |
-| `sealedclasses`           | Object/data-class branches, nested hierarchies, renaming, defaults, and delegation                                                  |
+| `sealedclasses`           | Object/data branches, nesting, renaming, defaults, delegation, generic leaf filtering, one-way merging, and diamond inheritance     |
 | `generics`                | Concrete/open arguments, bounds, aliases, inherited members, converters, projections, defaults, and sealed leaves                   |
 | `objects`                 | Compatible object assignment, subtype widening, converters, and reference preservation                                              |
 | `identifiers`             | Keywords and names containing spaces in properties, parameters, enum entries, and defaults                                          |
@@ -209,6 +209,7 @@ fun `test required set without fallback throws for null`() {
 Diagnostic tests execute on the JVM, where KSP itself runs. Sources that must fail processing belong in [`automapper/processor/src/test`](../automapper/processor/src/test/kotlin/io/github/jacksever/automapper/processor/):
 
 - `MapperDiagnosticTest`: mapper parameters, nullable roots, missing properties/leaves, unsupported conversions, and invalid fallback declarations.
+- `SealedDiagnosticTest`: ambiguous target leaf names, variant renaming, reverse directions, and concrete/open generic hierarchies.
 - `ConverterDiagnosticTest`: invalid or unresolved converter signatures.
 - `ConverterOverloadDiagnosticTest`: overlapping generic/contextual methods that cannot preserve the selected call, including an unavailable context.
 - `ConverterRegistrationDiagnosticTest`: empty registrations, compiled converter discovery, binary overloads, and local wrappers for dependencies without a retained marker.

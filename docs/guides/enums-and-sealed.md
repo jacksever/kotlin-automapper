@@ -196,11 +196,41 @@ The reverse extension flips both kinds of name rules and selects conversions for
 
 !!! note "Variant rules and property rules share one namespace"
 
-    A rule whose `from` is a source leaf's simple name is treated as a variant rule. Other rules apply to constructor properties across class leaves; they are not scoped to one named variant. Avoid collisions between leaf names and property names, and use distinct leaf simple names within each hierarchy. Qualified paths such as `Loaded.sourceLabel` are not per-variant property selectors.
+    A rule whose `from` is a source leaf's simple name is treated as a variant rule. Other rules apply to constructor properties across class leaves; they are not scoped to one named variant. Avoid collisions between leaf names and property names. Qualified paths such as `Loaded.sourceLabel` are not per-variant property selectors.
 
 ### Missing variants
 
 A source leaf without a matching target leaf causes a **processing error**, unlike a missing enum entry. Extra target leaves are only a problem for a direction that needs to map them. Disable reverse generation if only the forward subset mapping is meaningful.
+
+### Ambiguous leaf names
+
+Leaf matching uses simple class names, not the path through the hierarchy. For each source leaf, exactly one compatible target leaf must match its name or its `PropertyMapping` rename. Two different target leaves named `Item` are ambiguous even when their parent branches have matching names:
+
+```kotlin
+sealed interface Source {
+    data class Item(val value: Int) : Source
+}
+
+sealed interface Target {
+    sealed interface Left : Target {
+        data class Item(val value: Int) : Left
+    }
+
+    sealed interface Right : Target {
+        data class Item(val value: Int) : Right
+    }
+}
+```
+
+A mapper from `Source` to `Target` now reports `Ambiguous sealed leaf mapping`, identifies `Source.Item`, and lists both target candidates by their fully qualified names. No mapper file is written for that mapping group. The processor does not choose the first declaration, compare parent paths, or try constructors to guess the intended variant. A rename to `Item` does not disambiguate these targets, and qualified variant paths such as `Left.Item` are not supported.
+
+Use distinct target leaf names and rename rules, or write an explicit mapping function when branch selection requires application logic.
+
+!!! info "Uniqueness is checked for the requested direction and types"
+
+    Incompatible generic leaves are excluded before checking names. The same declaration reached through several inheritance paths counts once. Duplicate names among unused target leaves do not invalidate a one-way mapping.
+
+    Multiple source leaves may map to one uniquely named target with `reversible = false`. This loses source-variant identity: generating the reverse direction would have several target candidates and is rejected. Disable reverse generation only when that one-way behavior is intended.
 
 ### Generic sealed models
 

@@ -24,20 +24,22 @@ import com.squareup.kotlinpoet.buildCodeBlock
 import com.squareup.kotlinpoet.ksp.toTypeName
 import io.github.jacksever.automapper.annotation.DefaultValue
 import io.github.jacksever.automapper.annotation.PropertyMapping
+import io.github.jacksever.automapper.processor.exception.MappingException
 import io.github.jacksever.automapper.processor.helper.ParameterHelper.buildConstructorParameters
 import io.github.jacksever.automapper.processor.model.ConverterDefinition
 import io.github.jacksever.automapper.processor.model.MappingContext
 import io.github.jacksever.automapper.processor.model.MappingType
 
 /**
- * Strategy for generating mapping code for Sealed classes and interfaces
+ * Generates mapping code for sealed classes and interfaces.
  *
  * This builder ensures that both the source and target sealed hierarchies have a matching structure.
  * It recursively finds all "leaf" subclasses and verifies that each source leaf has a
- * corresponding target leaf, using custom [PropertyMapping] rules if provided
+ * corresponding target leaf, using custom [PropertyMapping] rules if provided.
  *
  * If the hierarchies do not match, the build is failed with a clear error, preventing the generation
- * of a non-exhaustive `when` expression and ensuring compile-time safety
+ * of a non-exhaustive `when` expression and ensuring compile-time safety.
+ * Multiple target leaves matching the same name are rejected after generic filtering.
  */
 internal class SealedMapperBuilder(
     private val logger: KSPLogger,
@@ -48,10 +50,10 @@ internal class SealedMapperBuilder(
 ) : MapperBuilder {
 
     /**
-     * Validates the sealed hierarchies and generates an exhaustive `when` expression if they match
+     * Validates the sealed hierarchies and generates an exhaustive `when` expression if they match.
      *
      * A fallback branch covers nominal subclasses excluded by the receiver's generic arguments,
-     * because Kotlin can still require those unreachable cases for exhaustiveness
+     * because Kotlin can still require those unreachable cases for exhaustiveness.
      *
      * Example output:
      * ```
@@ -65,8 +67,11 @@ internal class SealedMapperBuilder(
      */
     override fun buildConversion(from: MappingType, to: MappingType): CodeBlock =
         buildCodeBlock {
-            val targetLeaves = context.types.leaves(root = to)
+            val targetLeavesByName = context.types.leaves(root = to)
+                .distinctBy { leaf -> leaf.declaration }
+                .groupBy { leaf -> leaf.declaration.simpleName.asString() }
             val sourceLeaves = context.types.leaves(root = from)
+                .distinctBy { leaf -> leaf.declaration }
 
             val sourceLeafNames = sourceLeaves
                 .map { leaf -> leaf.declaration.simpleName.asString() }.toSet()
@@ -75,13 +80,11 @@ internal class SealedMapperBuilder(
             val customClassMappings = classMappings
                 .associate { property -> property.from to property.to }
 
-            val targetLeafNames =
-                targetLeaves.map { entry -> entry.declaration.simpleName.asString() }.toSet()
             val missingInTarget = sourceLeaves.mapNotNull { sourceLeaf ->
                 val sourceName = sourceLeaf.declaration.simpleName.asString()
                 val targetName = customClassMappings[sourceName] ?: sourceName
 
-                if (targetName !in targetLeafNames) sourceName else null
+                if (targetName !in targetLeavesByName) sourceName else null
             }
 
             if (missingInTarget.isNotEmpty()) {
@@ -96,13 +99,23 @@ internal class SealedMapperBuilder(
                 error(message = "Sealed mapping failed due to mismatched hierarchies")
             }
 
-            beginControlFlow(controlFlow = "return when (this)")
-            sourceLeaves.forEach { source ->
+            val leafMappings = sourceLeaves.map { source ->
                 val sourceName = source.declaration.simpleName.asString()
                 val targetName = customClassMappings[sourceName] ?: sourceName
-                val targetSub = targetLeaves
-                    .first { target -> target.declaration.simpleName.asString() == targetName }
+                val candidates = targetLeavesByName.getValue(key = targetName)
+                val target = candidates.singleOrNull()
+                    ?: reportAmbiguousTarget(
+                        source = source,
+                        target = to,
+                        targetName = targetName,
+                        candidates = candidates,
+                    )
 
+                source to target
+            }
+
+            beginControlFlow(controlFlow = "return when (this)")
+            leafMappings.forEach { (source, targetSub) ->
                 if (source.declaration.classKind == ClassKind.OBJECT) {
                     addStatement(
                         "%T -> %T",
@@ -137,7 +150,7 @@ internal class SealedMapperBuilder(
                 }
             }
 
-            if (sourceLeaves.size < context.types.leafDeclarations(declaration = from.declaration).size) {
+            if (sourceLeaves.size < context.types.leafDeclarations(declaration = from.declaration).distinct().size) {
                 addStatement(
                     "else -> throw %T(%S)",
                     ClassName("kotlin", "IllegalStateException"),
@@ -146,4 +159,35 @@ internal class SealedMapperBuilder(
             }
             endControlFlow()
         }
+
+    /**
+     * Reports distinct compatible leaves that compete for the same target name.
+     *
+     * The diagnostic belongs to the mapper declaration, including when its reverse direction fails.
+     * Candidate names are sorted so their order does not depend on hierarchy traversal.
+     */
+    private fun reportAmbiguousTarget(
+        source: MappingType,
+        target: MappingType,
+        targetName: String,
+        candidates: List<MappingType>,
+    ): Nothing {
+        val names = candidates.map { candidate ->
+            candidate.declaration.qualifiedName?.asString()
+                ?: candidate.declaration.simpleName.asString()
+        }.sorted().joinToString()
+
+        val sourceType = source.type.toTypeName(typeParamResolver = context.typeParameters)
+        val targetType = target.type.toTypeName(typeParamResolver = context.typeParameters)
+
+        val message = buildString {
+            append("Ambiguous sealed leaf mapping from '$sourceType' to '$targetType': ")
+            append("multiple target leaves matching '$targetName': $names. ")
+            append("Use unique target leaf names or write an explicit mapping function")
+        }
+
+        logger.error(message = message, symbol = context.function)
+
+        throw MappingException(message = message)
+    }
 }
