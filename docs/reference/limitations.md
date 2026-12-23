@@ -25,7 +25,7 @@ Sealed mapping selects leaves by simple name or an explicit variant rename, afte
 
 ## Explicit mapping rules
 
-[PropertyMapping rules](../advanced/property-mapping.md#validation-of-explicit-rules) reject unknown names and duplicate assignments in each generated direction. [DefaultValue rules](../advanced/default-values.md#validation-of-default-rules) require one declaration per target constructor property, including inline defaults. Kotlin constructor defaults do not hide invalid explicit rules. Sealed property/default rules are checked across mapped compatible leaves, rather than required on every leaf. This validates declared rules, not lossless reversibility of the transformation.
+[PropertyMapping rules](../advanced/property-mapping.md#validation-of-explicit-rules) reject unknown names and duplicate assignments in each generated direction. [DefaultValue rules](../advanced/default-values.md#validation-of-default-rules) require one declaration per target constructor property, including inline defaults. Kotlin constructor defaults do not hide invalid explicit rules. Sealed property/default rules are checked across mapped compatible leaves, rather than required on every leaf. Automatic reverse generation also rejects [conflicts between explicit assignments and effective name matches](../advanced/unidirectional-mapping.md#ambiguous-automatic-reverse-mappings). These checks validate name assignments, not lossless reversibility of value transformations.
 
 ## Runtime behavior still matters
 

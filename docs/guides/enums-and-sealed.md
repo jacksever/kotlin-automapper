@@ -204,6 +204,8 @@ Explicit variant and property rules are [validated before generation](../advance
 
 A source leaf without a matching target leaf causes a **processing error**, unlike a missing enum entry. Extra target leaves are only a problem for a direction that needs to map them. Disable reverse generation if only the forward subset mapping is meaningful.
 
+If a variant rename and an implicit name match merge two source leaves into one target leaf, automatic reverse generation reports an [ambiguous reverse mapping](../advanced/unidirectional-mapping.md#ambiguous-automatic-reverse-mappings). This differs from several target leaves sharing the same simple name: it concerns the inverse of an otherwise valid forward merge. Declare separate one-way directions when a canonical reverse is intentional.
+
 ### Ambiguous leaf names
 
 Leaf matching uses simple class names, not the path through the hierarchy. For each source leaf, exactly one compatible target leaf must match its name or its `PropertyMapping` rename. Two different target leaves named `Item` are ambiguous even when their parent branches have matching names:

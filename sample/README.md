@@ -142,7 +142,7 @@ Under `kotlin/io/github/jacksever/automapper/sample/`, the `cases/` feature pack
 | `collections/nullable`    | Null/empty/present containers, mutable variants, nested nullability, and fallback precedence                                        |
 | `collections/converters`  | Element versus whole-collection conversion, converter precedence, null inputs/results, and fallbacks                                |
 | `maps`                    | Key/value conversion, mutable copies, collisions, nullable entries, fallbacks, generics, nested maps, and converters                |
-| `rules`                   | Valid property/default rules, one-way fan-out, inherited properties, aliases, generics, enum merging, and scoped sealed rules       |
+| `rules`                   | Rule validation, one-way copies/merges, explicit inverses, name swaps, inherited properties, aliases, generics, and sealed scopes   |
 | `enums`                   | Matching and renamed entries, both directions, defaults, and unmatched entries                                                      |
 | `sealedclasses`           | Object/data branches, nesting, renaming, defaults, delegation, generic leaf filtering, one-way merging, and diamond inheritance     |
 | `generics`                | Concrete/open arguments, bounds, aliases, inherited members, converters, projections, defaults, and sealed leaves                   |
@@ -211,6 +211,7 @@ Diagnostic tests execute on the JVM, where KSP itself runs. Sources that must fa
 
 - `MapperDiagnosticTest`: mapper parameters, nullable roots, missing properties/leaves, unsupported conversions, and invalid fallback declarations.
 - `MappingRuleDiagnosticTest`: misspelled names, duplicate renames/defaults, constructor-only targets, shared sealed scopes, and conflicting reverse assignments.
+- `AutomaticReverseDiagnosticTest`: explicit/implicit name collisions in automatic inverses for properties, enum/sealed variants, generic models, inherited properties, and fallbacks.
 - `SealedDiagnosticTest`: ambiguous target leaf names, variant renaming, reverse directions, and concrete/open generic hierarchies.
 - `ConverterDiagnosticTest`: invalid or unresolved converter signatures.
 - `ConverterOverloadDiagnosticTest`: overlapping generic/contextual methods that cannot preserve the selected call, including an unavailable context.
