@@ -97,6 +97,84 @@ Only `User.asUiUser()` is generated. The unused `internalNote` is omitted, and t
 
 A forward `A -> B` converter does not provide `B -> A`. Supply a separate reverse converter when needed.
 
+## Ambiguous automatic reverse mappings
+
+Automatic reverse validation considers effective name assignments, including unlisted members that match by name. An explicit rename can collide with such a match even when the annotation contains only one rule.
+
+For example, these enum models merge two source entries into one target entry. Place the models and your chosen mapper module in separate files in the same `example` package:
+
+```kotlin title="Models.kt"
+package example
+
+enum class Source {
+    OLD,
+    NEW,
+    ;
+}
+
+enum class Target {
+    NEW,
+    ;
+}
+```
+
+=== "Ambiguous automatic reverse"
+
+    ```kotlin title="MapperModule.kt"
+    package example
+
+    import io.github.jacksever.automapper.annotation.AutoMapper
+    import io.github.jacksever.automapper.annotation.AutoMapperModule
+    import io.github.jacksever.automapper.annotation.PropertyMapping
+
+    @AutoMapperModule
+    internal interface MapperModule {
+
+        @AutoMapper(propertyMappings = [PropertyMapping(from = "OLD", to = "NEW")])
+        fun map(source: Source): Target
+    }
+    ```
+
+    `Source.OLD` maps to `Target.NEW` through the rule, and `Source.NEW` maps to the same entry by name. This reports **`Ambiguous automatic reverse mapping`** instead of silently generating a reverse that selects `Source.OLD`. The diagnostic identifies the mapper method, both assignments, and whether each came from an explicit rule or a name match. The mapper file is not written.
+
+=== "Explicit one-way directions"
+
+    ```kotlin title="ExplicitMapperModule.kt"
+    package example
+
+    import io.github.jacksever.automapper.annotation.AutoMapper
+    import io.github.jacksever.automapper.annotation.AutoMapperModule
+    import io.github.jacksever.automapper.annotation.PropertyMapping
+
+    @AutoMapperModule
+    internal interface ExplicitMapperModule {
+
+        @AutoMapper(
+            reversible = false,
+            propertyMappings = [PropertyMapping(from = "OLD", to = "NEW")],
+        )
+        fun forward(source: Source): Target
+
+        @AutoMapper(
+            reversible = false,
+            propertyMappings = [PropertyMapping(from = "NEW", to = "OLD")],
+        )
+        fun reverse(source: Target): Source
+    }
+    ```
+
+    Both source entries still map to `Target.NEW`. The separate reverse declaration intentionally chooses `Source.OLD` as the canonical representation. If no reverse is needed, keep only the forward declaration with `reversible = false`.
+
+The same check applies to sealed variants and to constructor properties. For properties, one source property copied into several target constructor parameters can leave the automatic reverse with competing reads: for example, `name → displayName` together with an implicit `name → name` copy. Choose the reverse field explicitly in a separate one-way declaration when that copying is intentional.
+
+!!! info "The check follows actual assignments"
+
+    An explicit swap such as `first → last` and `last → first` overrides both name matches and remains valid. An identity rename represents one assignment. Target body properties are not forward constructor assignments. Sealed generic arguments are filtered before checking variants, and property assignments are checked independently for each compatible leaf pair.
+
+    This is a name-assignment check, not a proof of lossless conversion. Numeric narrowing, default substitution, dropped properties, and other value transformations still follow the behavior described below.
+
+Configurations that previously combined an explicit rename with a conflicting implicit assignment now fail processing when automatic reverse generation is requested. The same forward mapping remains available with `reversible = false`; an intentional reverse can be declared separately.
+
 ## Two functions do not guarantee a lossless round trip
 
 Narrowing numbers, removing set duplicates, overwriting [colliding map keys](../guides/maps.md#collisions-and-iteration-order), dropping source properties, and replacing nulls can lose information. Test round trips only where your domain actually requires them.

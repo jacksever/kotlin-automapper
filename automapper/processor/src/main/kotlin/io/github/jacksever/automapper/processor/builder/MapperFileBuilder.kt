@@ -25,6 +25,7 @@ import io.github.jacksever.automapper.processor.exception.MappingException
 import io.github.jacksever.automapper.processor.model.MapperDefinition
 import io.github.jacksever.automapper.processor.resolver.MappingSignatureResolver
 import io.github.jacksever.automapper.processor.resolver.MappingTypeResolver
+import io.github.jacksever.automapper.processor.validator.AutomaticReverseValidator
 import io.github.jacksever.automapper.processor.validator.MappingRuleValidator
 
 /**
@@ -38,8 +39,8 @@ internal interface MapperFileBuilder {
     /**
      * Builds a mapper file containing forward mappings and any requested reverse mappings.
      *
-     * Explicit rules and generated signatures are validated before functions are assembled. The module determines
-     * function visibility. The header identifies the generator, source module, and source file name.
+     * Explicit rules, automatic inverses, and generated signatures are validated before functions are assembled.
+     * The module determines function visibility. The header identifies the generator, source module, and source file name.
      * This method does not write the file.
      *
      * @param fileName generated file name without the extension
@@ -72,6 +73,8 @@ internal interface MapperFileBuilder {
 internal class MapperFileBuilderImpl(logger: KSPLogger) : MapperFileBuilder {
 
     private val ruleValidator = MappingRuleValidator(logger = logger)
+    private val reverseValidator = AutomaticReverseValidator(logger = logger)
+
     private val functionBuilder = MapperFunctionBuilder(logger = logger)
     private val signatureResolver = MappingSignatureResolver(logger = logger)
 
@@ -90,6 +93,10 @@ internal class MapperFileBuilderImpl(logger: KSPLogger) : MapperFileBuilder {
 
         definitions.forEach { definition ->
             ruleValidator.validate(definition = definition, types = types)
+        }
+
+        mappers.forEach { definition ->
+            reverseValidator.validate(definition = definition, types = types)
         }
 
         val mappings = signatureResolver.resolve(module = module, definitions = definitions)

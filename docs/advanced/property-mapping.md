@@ -161,6 +161,12 @@ internal interface NameMapperModule {
 
 With automatic reverse generation, these rules would become two assignments to `UserName.name`, so validation rejects that reverse direction. Use `reversible = false` for an intended one-way mapping, or declare separate directions with their own rules. Enum and sealed variant rules can similarly map several distinct source variants to one target variant in a one-way mapping; assigning one source variant twice is a conflict.
 
+### Explicit rules can collide with implicit name matches
+
+Duplicate checks also account for [ambiguous automatic inverses](unidirectional-mapping.md#ambiguous-automatic-reverse-mappings). With `reversible = true`, a rule such as `name → displayName` is ambiguous if the forward data-class mapper also copies the same source value into a target constructor parameter named `name`. For enum or sealed variants, an explicit `OLD → NEW` rename similarly conflicts with an implicit `NEW → NEW` match when both merge into one target variant.
+
+The diagnostic `Ambiguous automatic reverse mapping` lists the actual assignments and their origins. Explicit swaps remain valid because their rules replace the implicit matches. Use `reversible = false` for an intentional one-way transformation, or declare the reverse separately to choose a canonical variant or property.
+
 ### Updating existing declarations
 
 Configurations that previously ignored misspelled names or selected one duplicate now fail processing. Correct the name or remove the redundant rule. A constructor default or a [DefaultValue](default-values.md#validation-of-default-rules) does not make an invalid explicit rename valid. Each generated direction is checked independently; successful validation does not guarantee a lossless round trip.
