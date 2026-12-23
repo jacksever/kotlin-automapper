@@ -36,11 +36,11 @@ import io.github.jacksever.automapper.processor.generator.MapperFileGeneratorImp
  * assembly, and output writing belong to that generation pipeline.
  *
  * @property logger logger used to report processing rounds and unexpected failures
- * @param codeGenerator KSP output writer passed to the file generator
+ * @property codeGenerator KSP output writer passed to the file generator
  */
 internal class AutoMapperProcessor(
     private val logger: KSPLogger,
-    codeGenerator: CodeGenerator,
+    private val codeGenerator: CodeGenerator,
 ) : SymbolProcessor,
     MapperFileGenerator by MapperFileGeneratorImpl(logger = logger, codeGenerator = codeGenerator) {
 
