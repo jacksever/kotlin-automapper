@@ -85,15 +85,88 @@ The source has no `role`, so the rule supplies `Role.GUEST`. Its `address` prope
 
 ### How value strings become Kotlin code
 
-| Target type | Example `value`             | Interpretation                                                            |
-|-------------|-----------------------------|---------------------------------------------------------------------------|
-| `String`    | `"Unknown"`                 | A quoted Kotlin string literal is generated; do not add expression syntax |
-| `Char`      | `"X"`                       | A single character literal                                                |
-| Enum        | `"GUEST"` or `"Role.GUEST"` | Member of the target enum type                                            |
-| Sealed type | `"Empty"`                   | Member reference such as `Result.Empty`; suitable for an object leaf      |
-| Other types | `"0"`, `"42L"`, `"true"`    | Kotlin code emitted as an expression                                      |
+| Target type                   | Example `value`               | Interpretation                                                              |
+|-------------------------------|-------------------------------|-----------------------------------------------------------------------------|
+| `String`                      | `"Unknown"`                   | A quoted Kotlin string literal is generated; do not add expression syntax   |
+| [Char](#character-defaults)   | `"X"`, `"\n"`, `"\\"`         | An escaped Kotlin character literal                                         |
+| Enum                          | `"GUEST"` or `"Role.GUEST"`   | Member of the target enum type                                              |
+| Sealed type                   | `"Empty"`                     | Member reference such as `Result.Empty`; suitable for an object leaf        |
+| Other types                   | `"0"`, `"42L"`, `"true"`      | Kotlin code emitted as an expression                                        |
 
-Values are not an arbitrary expression language with automatic imports. Referenced symbols must resolve in the generated file. Prefer runtime parameters or converters for computed objects, complex expressions, or special character handling.
+Values are not an arbitrary expression language with automatic imports. Referenced symbols must resolve in the generated file. Prefer runtime parameters or converters for computed objects and complex expressions.
+
+## Character defaults
+
+`Char` values are read from the annotation's Kotlin string and emitted as escaped character literals. Both `INLINE` and `PARAMETER_WITH_DEFAULT` use this formatting. You can provide one raw character or surround that character with one pair of single quotes:
+
+| Annotation `value`   | Generated literal   | Character                                       |
+|----------------------|---------------------|-------------------------------------------------|
+| `"X"`                | `'X'`               | Ordinary character                              |
+| `"'X'"`              | `'X'`               | The same character with optional outer quotes   |
+| `"'"`                | `'\''`              | Apostrophe                                      |
+| `"\\"`               | `'\\'`              | Backslash                                       |
+| `"\n"`               | `'\n'`              | Line feed                                       |
+| `"\r"`               | `'\r'`              | Carriage return                                 |
+| `"\t"`               | `'\t'`              | Tab                                             |
+| `"\u0000"`           | `'\u0000'`          | NUL                                             |
+| `"\u0416"`           | `'Ж'`               | Unicode BMP character                           |
+
+Kotlin decodes escapes in the annotation string before processing. `value = "\n"` contains one LF character; `value = "\\n"` contains a backslash and the letter `n`, so it is not one `Char`. The processor does not interpret textual escape sequences a second time. Only one surrounding pair of quotes is removed, and the result must contain one character. A bare apostrophe is itself a valid character; an empty quoted value or extra quote wrappers around another character are rejected.
+
+A Kotlin `Char` is one UTF-16 code unit. Empty values, values containing several units, and supplementary characters represented by a surrogate pair cannot be formatted as one character literal. When a character literal is needed, invalid values report **`Invalid Char default value`**, including the property and mapper method, before the mapper file is written. Use `String` when the value needs more than one code unit.
+
+### Override a character fallback
+
+This example declares a backslash as the optional fallback and allows a caller to supply another character:
+
+=== "Declaration"
+
+    ```kotlin
+    import io.github.jacksever.automapper.annotation.AutoMapper
+    import io.github.jacksever.automapper.annotation.AutoMapperModule
+    import io.github.jacksever.automapper.annotation.DefaultValue
+    import io.github.jacksever.automapper.annotation.DefaultValueSource
+
+    data class CharacterInput(val marker: Char?)
+    data class CharacterOutput(val marker: Char)
+
+    @AutoMapperModule
+    internal interface CharacterMapperModule {
+
+        @AutoMapper(
+            reversible = false,
+            defaultValues = [
+                DefaultValue(
+                    property = "marker",
+                    value = "\\",
+                    source = DefaultValueSource.PARAMETER_WITH_DEFAULT,
+                ),
+            ],
+        )
+        fun map(source: CharacterInput): CharacterOutput
+    }
+    ```
+
+=== "Generated extension"
+
+    ```kotlin
+    internal fun CharacterInput.asCharacterOutput(marker: Char = '\\'): CharacterOutput = CharacterOutput(
+        marker = this.marker ?: marker,
+    )
+    ```
+
+=== "Usage"
+
+    ```kotlin
+    val missing = CharacterInput(marker = null)
+    val present = CharacterInput(marker = 'P')
+
+    check(value = missing.asCharacterOutput().marker == '\\')
+    check(value = missing.asCharacterOutput(marker = '\t').marker == '\t')
+    check(value = present.asCharacterOutput(marker = 'X').marker == 'P')
+    ```
+
+The caller's character is a fallback: a present source value still wins. With `PARAMETER`, the caller supplies the `Char` directly and the annotation's `value` string is not formatted.
 
 ## Required runtime values
 

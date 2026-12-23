@@ -20,7 +20,7 @@ This is the current supported table, not every conversion available in Kotlin:
 | `Double`  | `Float`, `String`                           | `toFloat()`, `toString()`                                       |
 | `Boolean` | `String`                                    | `toString()`                                                    |
 
-No automatic conversion is defined here for `Byte`, `Short`, unsigned numeric types, or `Char`. Compatible values can still be assigned directly. Supply a converter for other transformations.
+No automatic conversion is defined here for `Byte`, `Short`, unsigned numeric types, or `Char`. Compatible values can still be assigned directly. Supply a converter for other transformations. [Character defaults](../advanced/default-values.md#character-defaults) are formatted separately as escaped literals; they do not add a new conversion strategy.
 
 !!! warning "Kotlin's conversion semantics still apply"
 

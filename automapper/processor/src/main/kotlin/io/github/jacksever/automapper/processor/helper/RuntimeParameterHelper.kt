@@ -102,7 +102,7 @@ internal class RuntimeParameterHelperImpl(
                         defaultValue(
                             codeBlock = format(
                                 targetType = resolvedType,
-                                defaultValue = defaultValue.value,
+                                defaultValue = defaultValue,
                             )
                         )
                     }

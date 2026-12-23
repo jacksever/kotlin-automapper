@@ -34,6 +34,8 @@ import com.squareup.kotlinpoet.ksp.toTypeName
 import com.squareup.kotlinpoet.ksp.toTypeParameterResolver
 import io.github.jacksever.automapper.processor.collector.OptInAnnotationCollector
 import io.github.jacksever.automapper.processor.collector.OptInAnnotationCollectorImpl
+import io.github.jacksever.automapper.processor.exception.InvalidDefaultValueException
+import io.github.jacksever.automapper.processor.exception.MappingException
 import io.github.jacksever.automapper.processor.helper.RuntimeParameterHelper
 import io.github.jacksever.automapper.processor.helper.RuntimeParameterHelperImpl
 import io.github.jacksever.automapper.processor.model.MapperDefinition
@@ -42,10 +44,10 @@ import io.github.jacksever.automapper.processor.model.MappingFunction
 import io.github.jacksever.automapper.processor.resolver.MappingTypeResolver
 
 /**
- * Builds one KotlinPoet function from a validated mapping direction
+ * Builds one KotlinPoet function from a validated mapping direction.
  *
  * Each function receives an independent context. Conversion generation records the converters
- * actually used before opt-in annotations are collected
+ * actually used before opt-in annotations are collected.
  *
  * @property logger logger shared with conversion builders
  */
@@ -54,17 +56,18 @@ internal class MapperFunctionBuilder(private val logger: KSPLogger) :
     OptInAnnotationCollector by OptInAnnotationCollectorImpl(logger = logger) {
 
     /**
-     * Builds the declaration, runtime parameters, conversion body, and required opt-ins in order
+     * Builds the declaration, runtime parameters, conversion body, and required opt-ins in order.
      *
      * @param types shared type resolver for the current KSP round
      * @param mapping mapping direction and names resolved for the containing file
      * @param visibility visibility inherited from the mapper module
+     * @throws MappingException if a typed default value cannot be formatted
      */
     fun build(
         visibility: KModifier,
         mapping: MappingFunction,
         types: MappingTypeResolver,
-    ): FunSpec {
+    ): FunSpec = try {
         val definition = mapping.definition
         val typeParameters = definition.typeParameters.toTypeParameterResolver()
         val function = buildDeclaration(
@@ -116,7 +119,14 @@ internal class MapperFunctionBuilder(private val logger: KSPLogger) :
             function.addAnnotation(annotationSpec = annotation)
         }
 
-        return function.build()
+        function.build()
+    } catch (exception: InvalidDefaultValueException) {
+        val declaration = mapping.definition.function
+        val message = "${exception.message} (mapper '${declaration.qualifiedName?.asString()}')"
+
+        logger.error(message = message, symbol = declaration)
+
+        throw MappingException(message = message, cause = exception)
     }
 
     /**

@@ -131,7 +131,7 @@ Under `kotlin/io/github/jacksever/automapper/sample/`, the `cases/` feature pack
 |---------------------------|-------------------------------------------------------------------------------------------------------------------------------------|
 | `annotations`             | Import aliases, type aliases, and same-named foreign converter annotations                                                          |
 | `dataclasses`             | Constructor arguments, property renaming, extra source fields, and target body initializers                                         |
-| `dataclasses/defaults`    | Inline, required runtime, and optional runtime fallbacks; source value precedence                                                   |
+| `dataclasses/defaults`    | Inline/runtime fallbacks, source precedence, and Char escaping, controls, Unicode, and overrides                                    |
 | `dataclasses/nullability` | Nullable assignment and required target values                                                                                      |
 | `primitives`              | Built-in type conversion and invalid numeric input                                                                                  |
 | `primitives/nullable`     | Primitive conversion under each fallback policy                                                                                     |
@@ -210,6 +210,7 @@ fun `test required set without fallback throws for null`() {
 Diagnostic tests execute on the JVM, where KSP itself runs. Sources that must fail processing belong in [`automapper/processor/src/test`](../automapper/processor/src/test/kotlin/io/github/jacksever/automapper/processor/):
 
 - `MapperDiagnosticTest`: mapper parameters, nullable roots, missing properties/leaves, unsupported conversions, and invalid fallback declarations.
+- `CharDefaultDiagnosticTest`: raw/quoted apostrophes and invalid character lengths, outer quotes, textual escapes, and supplementary Unicode values.
 - `MappingRuleDiagnosticTest`: misspelled names, duplicate renames/defaults, constructor-only targets, shared sealed scopes, and conflicting reverse assignments.
 - `AutomaticReverseDiagnosticTest`: explicit/implicit name collisions in automatic inverses for properties, enum/sealed variants, generic models, inherited properties, and fallbacks.
 - `SealedDiagnosticTest`: ambiguous target leaf names, variant renaming, reverse directions, and concrete/open generic hierarchies.

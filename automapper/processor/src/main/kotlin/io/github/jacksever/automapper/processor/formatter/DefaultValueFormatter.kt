@@ -20,51 +20,89 @@ import com.google.devtools.ksp.symbol.KSClassDeclaration
 import com.google.devtools.ksp.symbol.KSType
 import com.squareup.kotlinpoet.CodeBlock
 import com.squareup.kotlinpoet.ksp.toClassName
+import io.github.jacksever.automapper.annotation.DefaultValue
+import io.github.jacksever.automapper.processor.exception.InvalidDefaultValueException
 import io.github.jacksever.automapper.processor.extension.isEnum
 import io.github.jacksever.automapper.processor.extension.isSealed
 
 /**
- * Helper object for formatting default value strings into typed [CodeBlock]s
+ * Formats default value strings into typed [CodeBlock]s.
  *
  * This object inspects the target type and formats the provided string value accordingly
- * e.g. adding quotes for strings, or resolving enum/sealed class members
+ * e.g. adding quotes for strings, or resolving enum/sealed class members.
  */
 internal object DefaultValueFormatter {
 
     /**
-     * Formats the default value string into a [CodeBlock] based on the target type
+     * Formats an inline value or an optional runtime parameter default for its target type.
+     *
+     * @param targetType resolved target property type
+     * @param defaultValue annotation supplying the value and property name for diagnostics
+     * @throws InvalidDefaultValueException if a Char value does not contain one UTF-16 code unit
      */
-    fun format(targetType: KSType, defaultValue: String): CodeBlock =
+    fun format(targetType: KSType, defaultValue: DefaultValue): CodeBlock =
         when {
             targetType.isKotlinString() -> {
-                CodeBlock.of("%S", defaultValue.removeSurrounding(delimiter = "\""))
+                CodeBlock.of("%S", defaultValue.value.removeSurrounding(delimiter = "\""))
             }
 
-            targetType.isKotlinChar() -> {
-                val charValue = defaultValue.trim('\'')
-                require(charValue.length == 1) { "Default value '$defaultValue' is not a valid Char literal" }
-
-                CodeBlock.of("'%L'", charValue)
-            }
+            targetType.isKotlinChar() -> formatChar(defaultValue = defaultValue)
 
             targetType.isEnum() || targetType.isSealed() -> {
-                val entry = defaultValue.substringAfterLast(delimiter = '.')
+                val entry = defaultValue.value.substringAfterLast(delimiter = '.')
                 val className = (targetType.declaration as KSClassDeclaration).toClassName()
 
                 CodeBlock.of("%T.%N", className, entry)
             }
 
-            else -> CodeBlock.of("%L", defaultValue)
+            else -> CodeBlock.of("%L", defaultValue.value)
         }
 
     /**
-     * Checks if the [KSType] represents the built-in `kotlin.String` type
+     * Accepts one raw character or one character enclosed in a single pair of quotes.
+     *
+     * Annotation strings are already decoded by Kotlin; textual escape sequences are not parsed.
+     */
+    private fun formatChar(defaultValue: DefaultValue): CodeBlock {
+        val value = defaultValue.value.removeSurrounding(delimiter = "'")
+        val character = value.singleOrNull()
+            ?: throw InvalidDefaultValueException(
+                message = "Invalid Char default value for property '${defaultValue.property}': " +
+                    "expected one UTF-16 code unit, optionally enclosed in single quotes; got ${value.length}",
+            )
+
+        return CodeBlock.of("'%L'", character.toLiteralBody())
+    }
+
+    /**
+     * Escapes one UTF-16 code unit without the surrounding single quotes.
+     *
+     * Controls use named or hexadecimal escapes. Surrogates and Unicode line separators use
+     * hexadecimal escapes so the generated source remains valid UTF-8.
+     */
+    private fun Char.toLiteralBody(): String = when (this) {
+        '\'' -> "\\'"
+        '\\' -> "\\\\"
+        '\b' -> "\\b"
+        '\t' -> "\\t"
+        '\n' -> "\\n"
+        '\r' -> "\\r"
+        else -> when {
+            isISOControl() || isSurrogate() || this == '\u2028' || this == '\u2029' ->
+                "\\u${code.toString(radix = 16).padStart(length = 4, padChar = '0')}"
+
+            else -> toString()
+        }
+    }
+
+    /**
+     * Checks if the [KSType] represents the built-in `kotlin.String` type.
      */
     private fun KSType.isKotlinString(): Boolean =
         declaration.qualifiedName?.asString() == "kotlin.String"
 
     /**
-     * Checks if the [KSType] represents the primitive `kotlin.Char` type
+     * Checks if the [KSType] represents the primitive `kotlin.Char` type.
      */
     private fun KSType.isKotlinChar(): Boolean =
         declaration.qualifiedName?.asString() == "kotlin.Char"
