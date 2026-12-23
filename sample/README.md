@@ -127,29 +127,30 @@ See the [Kotlin Multiplatform setup guide](https://jacksever.github.io/kotlin-au
 
 Under `kotlin/io/github/jacksever/automapper/sample/`, the `cases/` feature packages are mirrored between the two shared source roots: assertions in `integrationTest`, declarations and conversion fixtures in `testFixtures`:
 
-| Package                   | Scenarios                                                                                                                           |
-|---------------------------|-------------------------------------------------------------------------------------------------------------------------------------|
-| `annotations`             | Import aliases, type aliases, and same-named foreign converter annotations                                                          |
-| `dataclasses`             | Constructor arguments, property renaming, extra source fields, and target body initializers                                         |
-| `dataclasses/defaults`    | Inline/runtime fallbacks, source precedence, and Char escaping, controls, Unicode, and overrides                                    |
-| `dataclasses/nullability` | Nullable assignment and required target values                                                                                      |
-| `primitives`              | Built-in type conversion and invalid numeric input                                                                                  |
-| `primitives/nullable`     | Primitive conversion under each fallback policy                                                                                     |
-| `converters`              | Module and local converter selection, reverse conversion, nullable signatures, and exceptions                                       |
-| `converters/overloads`    | Annotated versus unannotated overloads, nullable values, containers, inherited/generic/contextual functions, and optional arguments |
-| `collections/basic`       | List/set shapes, nested object elements, empty collections, and compatible map assignment                                           |
-| `collections/mutable`     | Mutable copies, element conversion, type widening, fallbacks, and instance preservation                                             |
-| `collections/nullable`    | Null/empty/present containers, mutable variants, nested nullability, and fallback precedence                                        |
-| `collections/converters`  | Element versus whole-collection conversion, converter precedence, null inputs/results, and fallbacks                                |
-| `maps`                    | Key/value conversion, mutable copies, collisions, nullable entries, fallbacks, generics, nested maps, and converters                |
-| `rules`                   | Rule validation, one-way copies/merges, explicit inverses, name swaps, inherited properties, aliases, generics, and sealed scopes   |
-| `enums`                   | Matching and renamed entries, both directions, defaults, and unmatched entries                                                      |
-| `sealedclasses`           | Object/data branches, nesting, renaming, defaults, delegation, generic leaf filtering, one-way merging, and diamond inheritance     |
-| `generics`                | Concrete/open arguments, bounds, aliases, inherited members, converters, projections, defaults, and sealed leaves                   |
-| `objects`                 | Compatible object assignment, subtype widening, converters, and reference preservation                                              |
-| `identifiers`             | Keywords and names containing spaces in properties, parameters, enum entries, and defaults                                          |
-| `contextparameters`       | Declared contexts, reverse and nested mapping, collections, generic inference, dependency resolution, and opt-ins                   |
-| `optin`                   | Annotation ordering, aliases, multiple markers, model members, converter functions, and converter owners                            |
+| Package                     | Scenarios                                                                                                                             |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| `annotations`               | Import aliases, type aliases, and same-named foreign converter annotations                                                            |
+| `dataclasses`               | Constructor arguments, property renaming, extra source fields, and target body initializers                                           |
+| `dataclasses/defaults`      | Inline/runtime fallbacks, source precedence, and Char escaping, controls, Unicode, and overrides                                      |
+| `dataclasses/nullability`   | Nullable assignment and required target values                                                                                        |
+| `primitives`                | Built-in type conversion and invalid numeric input                                                                                    |
+| `primitives/nullable`       | Primitive conversion under each fallback policy                                                                                       |
+| `converters`                | Module and local converter selection, reverse conversion, nullable signatures, and exceptions                                         |
+| `converters/overloads`      | Annotated versus unannotated overloads, nullable values, containers, inherited/generic/contextual functions, and optional arguments   |
+| `collections/basic`         | List/set shapes, nested object elements, empty collections, and compatible map assignment                                             |
+| `collections/mutable`       | Mutable copies, element conversion, type widening, fallbacks, and instance preservation                                               |
+| `collections/nullable`      | Null/empty/present containers, mutable variants, nested nullability, and fallback precedence                                          |
+| `collections/converters`    | Element versus whole-collection conversion, converter precedence, null inputs/results, and fallbacks                                  |
+| `maps`                      | Key/value conversion, mutable copies, collisions, nullable entries, fallbacks, generics, nested maps, and converters                  |
+| `rules`                     | Rule validation, one-way copies/merges, explicit inverses, name swaps, inherited properties, aliases, generics, and sealed scopes     |
+| `enums`                     | Matching and renamed entries, both directions, defaults, and unmatched entries                                                        |
+| `sealedclasses`             | Object/data branches, nesting, renaming, defaults, delegation, generic leaf filtering, one-way merging, and diamond inheritance       |
+| `generation`                | File names shared by different mapper packages, several targets in one source group, and automatic reverse functions                  |
+| `generics`                  | Concrete/open arguments, bounds, aliases, inherited members, converters, projections, defaults, and sealed leaves                     |
+| `objects`                   | Compatible object assignment, subtype widening, converters, and reference preservation                                                |
+| `identifiers`               | Keywords and names containing spaces in properties, parameters, enum entries, and defaults                                            |
+| `contextparameters`         | Declared contexts, reverse and nested mapping, collections, generic inference, dependency resolution, and opt-ins                     |
+| `optin`                     | Annotation ordering, aliases, multiple markers, model members, converter functions, and converter owners                              |
 
 The generic suite is split into type, converter, default, nested, projection, and sealed tests within one package. Larger collection suites separate assignment, nested containers, defaults, and element conversion into focused test classes.
 
@@ -210,6 +211,7 @@ fun `test required set without fallback throws for null`() {
 Diagnostic tests execute on the JVM, where KSP itself runs. Sources that must fail processing belong in [`automapper/processor/src/test`](../automapper/processor/src/test/kotlin/io/github/jacksever/automapper/processor/):
 
 - `MapperDiagnosticTest`: mapper parameters, nullable roots, missing properties/leaves, unsupported conversions, and invalid fallback declarations.
+- `MapperFileDiagnosticTest`: output ownership collisions, same-named sources in different packages, nested names, generic/alias groups, deferred modules, and later processing rounds.
 - `CharDefaultDiagnosticTest`: raw/quoted apostrophes and invalid character lengths, outer quotes, textual escapes, and supplementary Unicode values.
 - `MappingRuleDiagnosticTest`: misspelled names, duplicate renames/defaults, constructor-only targets, shared sealed scopes, and conflicting reverse assignments.
 - `AutomaticReverseDiagnosticTest`: explicit/implicit name collisions in automatic inverses for properties, enum/sealed variants, generic models, inherited properties, and fallbacks.

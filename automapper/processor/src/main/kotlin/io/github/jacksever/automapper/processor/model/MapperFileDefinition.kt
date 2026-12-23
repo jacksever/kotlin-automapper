@@ -1,0 +1,56 @@
+/*
+ * Copyright (c) 2026 Alexander Gorodnikov
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+package io.github.jacksever.automapper.processor.model
+
+import com.google.devtools.ksp.symbol.KSClassDeclaration
+import com.squareup.kotlinpoet.ksp.toClassName
+import io.github.jacksever.automapper.processor.extension.toJoinedSimpleName
+
+/**
+ * Describes one source group and its unchanged generated file name for the current round.
+ *
+ * @property module declaration owning the mapping group
+ * @property source original source declaration shared by the mapper methods
+ * @property mappers forward definitions whose reverse functions stay in the same file
+ */
+internal data class MapperFileDefinition(
+    val module: KSClassDeclaration,
+    val source: KSClassDeclaration,
+    val mappers: List<MapperDefinition>,
+) {
+
+    /**
+     * Preserves the existing name derived from the source's final two simple names.
+     */
+    val fileName: String = "${source.toClassName().toJoinedSimpleName()}Mapper"
+
+    /**
+     * Places generated functions in the mapper module's source package.
+     */
+    val packageName: String = module.containingFile?.packageName?.asString().orEmpty()
+
+    /**
+     * Identifies the output independently of the platform-specific generated source directory.
+     */
+    val path: String = (packageName.replace(oldChar = '.', newChar = '/') + "/$fileName.kt")
+        .removePrefix(prefix = "/")
+
+    /**
+     * Identifies ownership using strings that remain safe to retain across KSP rounds.
+     */
+    val owner: String = "module '${module.qualifiedName?.asString()}', source '${source.qualifiedName?.asString()}'"
+}

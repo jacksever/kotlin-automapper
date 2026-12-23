@@ -19,6 +19,7 @@ package io.github.jacksever.automapper.processor
 import com.google.devtools.ksp.impl.KotlinSymbolProcessing
 import com.google.devtools.ksp.processing.KSPJvmConfig
 import com.google.devtools.ksp.processing.KSPLogger
+import com.google.devtools.ksp.processing.SymbolProcessorProvider
 import com.google.devtools.ksp.symbol.KSNode
 import io.github.jacksever.automapper.annotation.AutoMapper
 import java.io.File
@@ -27,7 +28,7 @@ import kotlin.io.path.createDirectories
 import kotlin.io.path.writeText
 
 /**
- * Result of processing one isolated Kotlin source file
+ * Result of processing isolated Kotlin sources.
  */
 internal data class ProcessingResult(
     val errors: List<String>,
@@ -35,13 +36,32 @@ internal data class ProcessingResult(
     val exitCode: KotlinSymbolProcessing.ExitCode,
 )
 
+/**
+ * Processes isolated sources with the mapper processor and any additional test processors.
+ *
+ * @param source main Kotlin source written to Input.kt
+ * @param workingDirectory isolated source, cache, and output directory
+ * @param additionalLibraries compiled dependencies added to the processing classpath
+ * @param additionalSources other Kotlin files keyed by their paths below the source directory
+ * @param processorProviders processors invoked in the isolated processing run
+ */
 internal fun processSource(
     source: String,
     workingDirectory: Path,
     additionalLibraries: List<File> = emptyList(),
+    additionalSources: Map<String, String> = emptyMap(),
+    processorProviders: List<SymbolProcessorProvider> = listOf(AutoMapperProcessorProvider()),
 ): ProcessingResult {
     val inputDirectory = workingDirectory.resolve("sources").createDirectories()
     inputDirectory.resolve("Input.kt").writeText(source.trimIndent())
+
+    additionalSources.forEach { (name, content) ->
+        val file = inputDirectory.resolve(name)
+
+        file.parent.createDirectories()
+        file.writeText(content.trimIndent())
+    }
+
     val outputDirectory = workingDirectory.resolve("output").toFile()
 
     val kotlinVersion = KotlinVersion.CURRENT.toString()
@@ -68,7 +88,7 @@ internal fun processSource(
     val exitCode = KotlinSymbolProcessing(
         logger = logger,
         kspConfig = config,
-        symbolProcessorProviders = listOf(AutoMapperProcessorProvider()),
+        symbolProcessorProviders = processorProviders,
     ).execute()
 
     return ProcessingResult(

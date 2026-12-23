@@ -11,7 +11,7 @@ Generated mappers are ordinary Kotlin extension functions. Read them to understa
 
 KSP writes Kotlin files below the module's `build/generated/ksp/` directory. The exact subdirectory depends on the compilation, target, or Android variant.
 
-A file is named after the declared source class with a `Mapper` suffix. Nested source names are joined, so a source `Measurement.Attributed` produces a name such as `MeasurementAttributedMapper.kt`. Definitions are grouped by source declaration within a module; forward and reverse extensions for that group are emitted together.
+A file is named after the declared source class with a `Mapper` suffix. For a nested source, the final two simple names are joined: `Measurement.Attributed` produces `MeasurementAttributedMapper.kt`, and `Outer.Middle.Item` produces `MiddleItemMapper.kt`. Definitions are grouped by source declaration within a module; forward and reverse extensions for that group are emitted together.
 
 The generated **package is the package containing the mapper module's source file**. It is not necessarily the source or target model package. Import extensions from that package.
 
@@ -61,7 +61,54 @@ The processor includes declared context types when checking generated signatures
 
 The processor reports duplicate generated signatures within the file. Return types, context parameter names, and context declaration order do not provide a way to resolve the same call. Renaming the mapper method alone does not rename its Kotlin extension. Keep receiver/ordinary parameter signatures distinguishable, or separate conflicting extensions into packages and import them with explicit aliases.
 
-Different mapper modules can also attempt to generate the same file name in the same package. Keep ownership of each source mapping group clear. Place conflicting groups in separate packages or adjust model/module organization; simply renaming the module interface does not change the source-derived file name.
+### Generated file collisions
+
+The pair **generated package + source-derived file name** must have one owner: one mapper module and one source declaration. Before writing files, the processor checks all source groups in the affected packages. A conflict produces a `Conflicting generated mapper file` error naming the path and every conflicting module/source pair. Conflicting files from that round are not written; an existing file from an earlier round is not overwritten.
+
+For example, these declarations cannot share the same mapper package:
+
+```kotlin title="example/mapper/MapperModules.kt"
+package example.mapper
+
+import io.github.jacksever.automapper.annotation.AutoMapper
+import io.github.jacksever.automapper.annotation.AutoMapperModule
+
+data class User(val id: Int)
+data class UserDto(val id: Long)
+data class UserSummary(val id: String)
+
+@AutoMapperModule
+internal interface UserDtoModule {
+
+    @AutoMapper(reversible = false)
+    fun map(source: User): UserDto
+}
+
+@AutoMapperModule
+internal interface UserSummaryModule {
+
+    @AutoMapper(reversible = false)
+    fun map(source: User): UserSummary
+}
+```
+
+Both groups claim `example/mapper/UserMapper.kt`, even though the extension names differ. Put both methods in one mapper module to generate them together, or put the modules in different packages and import extensions from their respective packages.
+
+Other collisions follow the same rule:
+
+| Source declarations                              | Mapper package     | Result                                                                         |
+| ------------------------------------------------ | ------------------ | ------------------------------------------------------------------------------ |
+| `api.User` and `db.User`                         | Same package       | Both claim `UserMapper.kt`; use different mapper packages or source names      |
+| `First.Middle.Item` and `Second.Middle.Item`     | Same package       | Both claim `MiddleItemMapper.kt`; the outermost name is not included           |
+| `OuterInner` and `Outer.Inner`                   | Same package       | Both claim `OuterInnerMapper.kt`                                               |
+| Same-named sources                               | Different packages | Allowed; each package owns a separate file                                     |
+| `Source<String>` and `Source<Int>` in one module | Same package       | Allowed in one source group, provided generated signatures are distinguishable |
+
+!!! tip "Renaming the mapper interface does not change the output path"
+
+    File names are derived from source types, so changing `UserDtoModule` to another interface name cannot resolve this conflict. Existing file names, extension names, and JVM file facades are preserved; the processor does not invent a new naming scheme.
+
+The check also considers unchanged source modules in the same package during incremental processing, and remembers owners across KSP rounds. Already compiled dependencies do not reserve new output files in the current compilation. Separate KSP compilations or custom tasks writing to a shared output directory remain outside this check.
 
 ## Generated source is build output
 
