@@ -55,6 +55,8 @@ Automatic container transformations support list/set elements and map keys/value
 
 ## Defaults and converters
 
+[Character defaults](../advanced/default-values.md#character-defaults) accept one UTF-16 code unit, optionally enclosed in one pair of single quotes. Kotlin string escapes are decoded once by Kotlin, and the processor emits an escaped character literal. A supplementary character requiring two code units needs a String target.
+
 Runtime default parameters currently require data-class target roots. Defaults describe the forward target and are not copied into reverse mappings. A null fallback is not an exception handler or an unconditional property override.
 
 Converter owners must be callable from generated code. [Context parameters](../advanced/context-parameters.md) pass caller-owned dependencies to converters; they must be declared explicitly on mapper methods and are not inferred into the generated API or used as model fields. Registration does not instantiate services or inject dependencies. Ambiguous applicable converters currently produce a warning and use the first candidate, so avoid relying on that order.

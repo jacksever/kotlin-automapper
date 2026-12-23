@@ -225,7 +225,7 @@ internal object ParameterHelper {
      * Resolves an inline fallback or a reference to a runtime default parameter
      */
     private fun DefaultValue.toExpression(targetType: KSType): CodeBlock = when (source) {
-        INLINE -> format(targetType = targetType, defaultValue = value)
+        INLINE -> format(targetType = targetType, defaultValue = this)
         PARAMETER, PARAMETER_WITH_DEFAULT -> CodeBlock.of("%N", property)
     }
 
