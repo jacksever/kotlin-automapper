@@ -69,7 +69,7 @@ A registered converter owner in a binary dependency must retain the `@AutoConver
 
 - Per-target KSP generation does not automatically expose extensions to `commonMain`. For common models and converters, use the [shared-generation setup](../platforms/kotlin-multiplatform.md#generate-shared-mappers-for-commonmain).
 - A generated nested `asTarget()` call requires an accessible corresponding extension; some errors surface during Kotlin compilation rather than as an earlier KSP diagnostic.
-- Source-derived generated file names can collide across modules in the same package.
+- Source-derived generated file names can collide across modules or source declarations in the same package. These are processing errors with [file ownership diagnostics](generated-code.md#generated-file-collisions); names are not automatically changed.
 - The sample verifies shared mapper behavior on JVM, JS/Node.js, iOS Simulator, and macOS. This does not cover every Gradle/plugin/target combination.
 
 For a concrete failure, start with [troubleshooting](../troubleshooting.md). For unsupported behavior you need, [open an issue](../contributing.md#propose-a-feature) with the desired source, target, and generated API.
