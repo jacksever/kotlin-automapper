@@ -114,6 +114,17 @@ Use one intended source per target property. Explicit rules are validated instea
 
 Explicit rules are checked before functions are generated. A misspelled `from` or `to` is a processing error even when a nullable target or a Kotlin constructor default would otherwise let the mapper compile. Diagnostics identify the mapper method and the source → target direction; an invalid mapping group does not produce a generated file.
 
+For example, `PropertyMapping(from = "nmae", to = "displayName")` can produce the following error when `name` is the only close match.
+
+```text
+Unknown source name 'nmae' in PropertyMapping.
+Mapper: MapperModule.map
+Mapping: Source -> Target
+Hint: Did you mean 'name'?
+```
+
+Suggestions never change the rule. For sealed hierarchies, a misspelled source name can resemble a variant or a property. The processor considers both when suggesting a correction. When several names are equally close, check the source or target declaration for the intended name. Duplicate rules list the competing assignments so you can remove the redundant one.
+
 | Strategy               | Names used by a rule                                                           | Duplicate assignment rejected          |
 |------------------------|--------------------------------------------------------------------------------|----------------------------------------|
 | Data classes           | Readable source property names and target primary-constructor parameter names  | Two rules with the same `to`           |

@@ -69,7 +69,7 @@ class SealedDiagnosticTest {
                 fun map(source: Source): Target
             }
             """
-        val expectedCandidates = "example.Target.Left.Item, example.Target.Right.Item"
+        val expectedCandidates = "example.Target.Left.Item\n  - example.Target.Right.Item"
 
         // When
         val result = processSource(workingDirectory = workingDirectory, source = source)
@@ -116,7 +116,7 @@ class SealedDiagnosticTest {
                 fun map(source: Source): Target
             }
             """
-        val expectedCandidates = "example.Target.Left.Item, example.Target.Right.Item"
+        val expectedCandidates = "example.Target.Left.Item\n  - example.Target.Right.Item"
 
         // When
         val result = processSource(workingDirectory = workingDirectory, source = source)
@@ -167,7 +167,7 @@ class SealedDiagnosticTest {
                 fun map(source: Source): Target
             }
             """
-        val expectedCandidates = "example.Target.Left.Renamed, example.Target.Right.Renamed"
+        val expectedCandidates = "example.Target.Left.Renamed\n  - example.Target.Right.Renamed"
 
         // When
         val result = processSource(workingDirectory = workingDirectory, source = source)
@@ -214,7 +214,7 @@ class SealedDiagnosticTest {
                 fun map(source: Source): Target
             }
             """
-        val expectedCandidates = "example.Source.Left.Item, example.Source.Right.Item"
+        val expectedCandidates = "example.Source.Left.Item\n  - example.Source.Right.Item"
 
         // When
         val result = processSource(workingDirectory = workingDirectory, source = source)
@@ -261,7 +261,7 @@ class SealedDiagnosticTest {
                 fun map(source: Source<Int>): Target<Int>
             }
             """
-        val expectedCandidates = "example.Target.Left.Item, example.Target.Right.Item"
+        val expectedCandidates = "example.Target.Left.Item\n  - example.Target.Right.Item"
 
         // When
         val result = processSource(workingDirectory = workingDirectory, source = source)
@@ -308,7 +308,7 @@ class SealedDiagnosticTest {
                 fun <T> map(source: Source<T>): Target<T>
             }
             """
-        val expectedCandidates = "example.Target.Left.Item, example.Target.Right.Item"
+        val expectedCandidates = "example.Target.Left.Item\n  - example.Target.Right.Item"
 
         // When
         val result = processSource(workingDirectory = workingDirectory, source = source)

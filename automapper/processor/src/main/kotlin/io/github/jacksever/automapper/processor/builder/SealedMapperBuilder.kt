@@ -25,6 +25,7 @@ import com.squareup.kotlinpoet.ksp.toTypeName
 import io.github.jacksever.automapper.annotation.DefaultValue
 import io.github.jacksever.automapper.annotation.PropertyMapping
 import io.github.jacksever.automapper.processor.exception.MappingException
+import io.github.jacksever.automapper.processor.formatter.DiagnosticFormatter
 import io.github.jacksever.automapper.processor.helper.ParameterHelper.buildConstructorParameters
 import io.github.jacksever.automapper.processor.model.ConverterDefinition
 import io.github.jacksever.automapper.processor.model.MappingContext
@@ -85,19 +86,16 @@ internal class SealedMapperBuilder(
                 val sourceName = sourceLeaf.declaration.simpleName.asString()
                 val targetName = customClassMappings[sourceName] ?: sourceName
 
-                if (targetName !in targetLeavesByName) sourceName else null
+                if (targetName !in targetLeavesByName) targetName else null
             }
 
             if (missingInTarget.isNotEmpty()) {
-                logger.error(
-                    message = buildString {
-                        append("Cannot generate sealed mapper from ${from.declaration.simpleName.asString()} to ${to.declaration.simpleName.asString()}. ")
-                        append("Target hierarchy is missing implementations for: ${missingInTarget.joinToString()}. ")
-                        append("Please ensure all leaf subclasses have a matching counterpart by name, or provide a @PropertyMapping for them")
-                    },
-                    symbol = to.declaration
+                val missing = missingInTarget.distinct().sorted().joinToString()
+
+                throw MappingException(
+                    message = "Target hierarchy is missing implementations for: $missing",
+                    hint = DiagnosticFormatter.renameHint(kind = "target leaf"),
                 )
-                error(message = "Sealed mapping failed due to mismatched hierarchies")
             }
 
             val leafMappings = sourceLeaves.map { source ->
@@ -126,15 +124,17 @@ internal class SealedMapperBuilder(
                         targetSub.constructorType.toTypeName(typeParamResolver = context.typeParameters),
                     )
                 } else {
-                    val params = buildConstructorParameters(
-                        source = source,
-                        logger = logger,
-                        context = context,
-                        target = targetSub,
-                        converters = converters,
-                        defaultValues = defaultValues,
-                        propertyMappings = fieldMappings,
-                    )
+                    val params = context.path.at(segment = ".${targetSub.declaration.simpleName.asString()}") {
+                        buildConstructorParameters(
+                            source = source,
+                            logger = logger,
+                            context = context,
+                            target = targetSub,
+                            converters = converters,
+                            defaultValues = defaultValues,
+                            propertyMappings = fieldMappings,
+                        )
+                    }
 
                     add(
                         "is %T -> %T(\n",
@@ -177,15 +177,11 @@ internal class SealedMapperBuilder(
         val sourceType = source.type.toTypeName(typeParamResolver = context.typeParameters)
         val targetType = target.type.toTypeName(typeParamResolver = context.typeParameters)
 
-        val message = buildString {
-            append("Incompatible sealed leaf mapping from ${sourceKind.name.lowercase()} '$sourceType' ")
-            append("to ${targetKind.name.lowercase()} '$targetType'. ")
-            append("Map objects to objects and classes to classes, or write an explicit mapping function.")
-        }
-
-        logger.error(message = message, symbol = context.function)
-
-        throw MappingException(message = message)
+        throw MappingException(
+            message = "Incompatible sealed leaf mapping from ${sourceKind.name.lowercase()} '$sourceType' " +
+                    "to ${targetKind.name.lowercase()} '$targetType'",
+            hint = "Map objects to objects and classes to classes, or write an explicit mapping function.",
+        )
     }
 
     /**
@@ -203,19 +199,15 @@ internal class SealedMapperBuilder(
         val names = candidates.map { candidate ->
             candidate.declaration.qualifiedName?.asString()
                 ?: candidate.declaration.simpleName.asString()
-        }.sorted().joinToString()
+        }.sorted().joinToString(separator = "\n  - ")
 
         val sourceType = source.type.toTypeName(typeParamResolver = context.typeParameters)
         val targetType = target.type.toTypeName(typeParamResolver = context.typeParameters)
 
-        val message = buildString {
-            append("Ambiguous sealed leaf mapping from '$sourceType' to '$targetType': ")
-            append("multiple target leaves matching '$targetName': $names. ")
-            append("Use unique target leaf names or write an explicit mapping function")
-        }
-
-        logger.error(message = message, symbol = context.function)
-
-        throw MappingException(message = message)
+        throw MappingException(
+            message = "Ambiguous sealed leaf mapping from '$sourceType' to '$targetType'",
+            details = "Multiple target leaves matching '$targetName':\n  - $names",
+            hint = "Use unique target leaf names or write an explicit mapping function.",
+        )
     }
 }

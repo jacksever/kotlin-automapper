@@ -25,10 +25,12 @@ import com.google.devtools.ksp.symbol.KSTypeParameter
 import io.github.jacksever.automapper.annotation.DefaultValue
 import io.github.jacksever.automapper.annotation.DefaultValueSource
 import io.github.jacksever.automapper.annotation.PropertyMapping
+import io.github.jacksever.automapper.processor.exception.MappingException
 import io.github.jacksever.automapper.processor.extension.booleanArg
 import io.github.jacksever.automapper.processor.extension.enumArg
 import io.github.jacksever.automapper.processor.extension.getAnnotations
 import io.github.jacksever.automapper.processor.extension.stringArg
+import io.github.jacksever.automapper.processor.formatter.DiagnosticFormatter
 import io.github.jacksever.automapper.processor.model.ContextParameterDefinition
 import io.github.jacksever.automapper.processor.model.ConverterDefinition
 import io.github.jacksever.automapper.processor.model.MapperDefinition
@@ -69,7 +71,7 @@ internal class MapperDefinitionCollectorImpl(
         function: KSFunctionDeclaration,
         mapperAnnotation: KSAnnotation,
         converters: List<ConverterDefinition>,
-    ): MapperDefinition? = runCatching {
+    ): MapperDefinition? = try {
         val parameters = function.parameters
         val functionName = function.simpleName.asString()
         val reversible = mapperAnnotation.booleanArg(name = "reversible", default = true)
@@ -94,19 +96,34 @@ internal class MapperDefinitionCollectorImpl(
             }
             .toList()
 
-        check(value = parameters.size == 1) {
-            "Function '$functionName' annotated with @AutoMapper must have exactly one parameter representing the source object"
-        }
+        val sourceParameter = parameters.singleOrNull()
+            ?: throw MappingException(
+                message = "Function '$functionName' annotated with @AutoMapper must have exactly one parameter representing the source object. Found ${parameters.size}",
+                hint = "Declare one source parameter and use context parameters for dependencies.",
+            )
+        val sourceType = sourceParameter.type.resolve()
+        val targetType = function.returnType?.resolve()
+            ?: throw MappingException(
+                message = "Function '$functionName' annotated with @AutoMapper must declare a return type representing the target object",
+                hint = "Declare the target model after the parameter list, for example fun $functionName(source: Source): Target.",
+            )
 
-        val sourceParam = parameters.first()
-        val sourceType = sourceParam.type.resolve()
-        val targetType = requireNotNull(value = function.returnType?.resolve()) {
-            "Function '$functionName' annotated with @AutoMapper must declare a return type representing the target object"
-        }
         val source = types.resolve(type = sourceType)
         val target = types.resolve(type = targetType)
-        check(value = !source.type.isMarkedNullable && !target.type.isMarkedNullable) {
-            "Mapper '$functionName' must use non-nullable source and target types; property types may be nullable"
+
+        if (target.declaration.qualifiedName?.asString() == Unit::class.qualifiedName) {
+            throw MappingException(
+                message = "Mapper '$functionName' returns ${target.type}",
+                hint = "Declare the target type explicitly, for example fun $functionName(source: ${source.type}): Target.",
+            )
+        }
+
+        if (source.type.isMarkedNullable || target.type.isMarkedNullable) {
+            throw MappingException(
+                message = "Mapper '$functionName' must use non-nullable source and target types",
+                details = "Mapping: ${source.type} -> ${target.type}",
+                hint = "Remove ? from the root types. Individual properties may be nullable.",
+            )
         }
 
         val contextParameters = function.contextParameters.map { parameter ->
@@ -122,8 +139,12 @@ internal class MapperDefinitionCollectorImpl(
         val conflictingContext = contextParameters.firstOrNull { parameter ->
             parameter.name != "_" && parameter.name in runtimeNames
         }
-        check(value = conflictingContext == null) {
-            "Context parameter '${conflictingContext?.name}' in mapper '$functionName' conflicts with a runtime default parameter. Rename the context parameter or use '_'"
+
+        if (conflictingContext != null) {
+            throw MappingException(
+                message = "Context parameter '${conflictingContext.name}' in mapper '$functionName' conflicts with a runtime default parameter",
+                hint = "Rename the context parameter or use context(_: ${conflictingContext.type}).",
+            )
         }
 
         val typeParameters = collectTypeParameters(
@@ -144,12 +165,19 @@ internal class MapperDefinitionCollectorImpl(
             propertyMappings = propertyMappings,
             contextParameters = contextParameters,
         )
-    }.onFailure { throwable ->
+    } catch (failure: MappingException) {
         logger.error(
-            message = "MapperDefinitionCollector: Failed to process mapper function '${function.simpleName.asString()}': ${throwable.message}",
-            symbol = function
+            message = DiagnosticFormatter.format(
+                mapper = function,
+                hint = failure.hint,
+                message = failure.message,
+                details = failure.details,
+            ),
+            symbol = function,
         )
-    }.getOrNull()
+
+        null
+    }
 
     /**
      * Collects only variables referenced by the mapping signature or their upper bounds

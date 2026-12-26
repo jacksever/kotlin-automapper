@@ -17,7 +17,9 @@
 package io.github.jacksever.automapper.processor.validator
 
 import com.google.devtools.ksp.processing.KSPLogger
+import io.github.jacksever.automapper.processor.formatter.DiagnosticFormatter
 import io.github.jacksever.automapper.processor.model.MapperFileDefinition
+import io.github.jacksever.automapper.processor.model.MapperFileDefinition.Owner
 
 /**
  * Rejects output paths claimed by different mapper modules or source declarations.
@@ -29,7 +31,7 @@ import io.github.jacksever.automapper.processor.model.MapperFileDefinition
  */
 internal class MapperFileValidator(private val logger: KSPLogger) {
 
-    private val ownersByPath = mutableMapOf<String, MutableSet<String>>()
+    private val ownersByPath = mutableMapOf<String, MutableSet<Owner>>()
 
     /**
      * Reports each conflicting path once and returns the paths that must not be written.
@@ -48,19 +50,34 @@ internal class MapperFileValidator(private val logger: KSPLogger) {
 
             if (owners.size > 1) {
                 logger.error(
-                    message = buildString {
-                        appendLine("Conflicting generated mapper file '$path':")
-                        owners.sorted().forEach { owner -> appendLine("  - $owner") }
-                        append("Group mappings for the same source in one mapper module, ")
-                        append("or place mapper modules in different packages. ")
-                        append("For different sources with the same generated name, use separate packages ")
-                        append("or distinct source type names; renaming the mapper module alone does not change the file name.")
-                    },
+                    message = describeConflict(path = path, owners = owners),
                     symbol = group.first().module,
                 )
 
                 add(element = path)
             }
         }
+    }
+
+    /**
+     * Distinguishes repeated source registrations from different types sharing a file name.
+     */
+    private fun describeConflict(path: String, owners: Set<Owner>): String {
+        val sameSource = owners.all { owner -> owner.source == owners.first().source }
+        val hint = if (sameSource) {
+            "Group mappings for the same source in one mapper module or place modules in different packages."
+        } else {
+            "Place mapper modules in different packages or rename the source types that produce the same source file name."
+        }
+
+        val details = owners
+            .sortedWith(comparator = compareBy(Owner::module, Owner::source))
+            .joinToString(separator = "\n") { owner -> "  - module '${owner.module}', source '${owner.source}'" }
+
+        return DiagnosticFormatter.format(
+            message = "Conflicting generated mapper file '$path'",
+            details = details,
+            hint = hint,
+        )
     }
 }

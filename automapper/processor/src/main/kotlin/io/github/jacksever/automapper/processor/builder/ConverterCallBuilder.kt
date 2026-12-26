@@ -16,7 +16,6 @@
 
 package io.github.jacksever.automapper.processor.builder
 
-import com.google.devtools.ksp.processing.KSPLogger
 import com.google.devtools.ksp.symbol.KSType
 import com.squareup.kotlinpoet.CodeBlock
 import com.squareup.kotlinpoet.joinToCode
@@ -37,21 +36,18 @@ internal object ConverterCallBuilder {
     /**
      * Builds a converter invocation without changing its null or fallback behavior.
      *
-     * @param logger logger for the current constructor or nested mapping attempt
      * @param sourceType original property or container element type
      * @param argument expression to pass, possibly a non-null value inside a safe call
      * @param context mapping type scope and location used for overload diagnostics
      * @param converter selected function and its inferred types
      */
     fun build(
-        logger: KSPLogger,
         sourceType: KSType,
         argument: CodeBlock,
         context: MappingContext,
         converter: ResolvedConverter,
     ): CodeBlock {
         val call = context.converterCallResolver.resolve(
-            logger = logger,
             converter = converter,
             sourceType = sourceType,
         )

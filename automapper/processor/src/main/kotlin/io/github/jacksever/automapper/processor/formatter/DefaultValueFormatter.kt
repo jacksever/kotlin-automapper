@@ -21,7 +21,7 @@ import com.google.devtools.ksp.symbol.KSType
 import com.squareup.kotlinpoet.CodeBlock
 import com.squareup.kotlinpoet.ksp.toClassName
 import io.github.jacksever.automapper.annotation.DefaultValue
-import io.github.jacksever.automapper.processor.exception.InvalidDefaultValueException
+import io.github.jacksever.automapper.processor.exception.MappingException
 import io.github.jacksever.automapper.processor.extension.isEnum
 import io.github.jacksever.automapper.processor.extension.isSealed
 
@@ -38,7 +38,7 @@ internal object DefaultValueFormatter {
      *
      * @param targetType resolved target property type
      * @param defaultValue annotation supplying the value and property name for diagnostics
-     * @throws InvalidDefaultValueException if a Char value does not contain one UTF-16 code unit
+     * @throws MappingException if a Char value does not contain one UTF-16 code unit
      */
     fun format(targetType: KSType, defaultValue: DefaultValue): CodeBlock =
         when {
@@ -66,9 +66,10 @@ internal object DefaultValueFormatter {
     private fun formatChar(defaultValue: DefaultValue): CodeBlock {
         val value = defaultValue.value.removeSurrounding(delimiter = "'")
         val character = value.singleOrNull()
-            ?: throw InvalidDefaultValueException(
+            ?: throw MappingException(
                 message = "Invalid Char default value for property '${defaultValue.property}': " +
-                    "expected one UTF-16 code unit, optionally enclosed in single quotes; got ${value.length}",
+                        "expected one UTF-16 code unit, optionally enclosed in single quotes; got ${value.length}",
+                hint = "Use one Char such as 'A'. Use String for longer text, including emoji that need two UTF-16 units.",
             )
 
         return CodeBlock.of("'%L'", character.toLiteralBody())

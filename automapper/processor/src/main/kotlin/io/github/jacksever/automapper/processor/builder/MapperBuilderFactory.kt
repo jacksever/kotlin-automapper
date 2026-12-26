@@ -21,6 +21,8 @@ import com.google.devtools.ksp.symbol.ClassKind
 import com.google.devtools.ksp.symbol.Modifier
 import io.github.jacksever.automapper.annotation.DefaultValue
 import io.github.jacksever.automapper.annotation.PropertyMapping
+import io.github.jacksever.automapper.processor.exception.MappingException
+import io.github.jacksever.automapper.processor.extension.kind
 import io.github.jacksever.automapper.processor.model.ConverterDefinition
 import io.github.jacksever.automapper.processor.model.MappingContext
 import io.github.jacksever.automapper.processor.model.MappingType
@@ -48,7 +50,7 @@ internal object MapperBuilderFactory {
      * @param converters list of custom converter functions available for this mapping
      * @param propertyMappings list of custom property mappings
      * @return Concrete implementation of [MapperBuilder]
-     * @throws IllegalStateException if the class types are not supported for mapping
+     * @throws MappingException if the class types are not supported for mapping
      */
     fun getMapperBuilder(
         logger: KSPLogger,
@@ -65,6 +67,7 @@ internal object MapperBuilderFactory {
         return when {
             sourceClass.classKind == ClassKind.ENUM_CLASS && targetClass.classKind == ClassKind.ENUM_CLASS -> EnumMapperBuilder(
                 logger = logger,
+                context = context,
                 propertyMappings = propertyMappings,
             )
 
@@ -84,17 +87,10 @@ internal object MapperBuilderFactory {
                 propertyMappings = propertyMappings,
             )
 
-            else -> {
-                logger.error(
-                    message = buildString {
-                        append("Unsupported mapping from ${source.declaration.qualifiedName?.asString()} to ${target.declaration.qualifiedName?.asString()}. ")
-                        append("The processor supports mapping only between matching pairs of types: (Enum, Enum), (Sealed, Sealed), or (Data, Data)")
-                    },
-                    symbol = source.declaration
-                )
-
-                error(message = "Unsupported mapping configuration. See KSP logs for details")
-            }
+            else -> throw MappingException(
+                message = "Unsupported mapping from ${sourceClass.kind()} to ${targetClass.kind()}",
+                hint = "Map two data classes, two enums or two sealed hierarchies.",
+            )
         }
     }
 }

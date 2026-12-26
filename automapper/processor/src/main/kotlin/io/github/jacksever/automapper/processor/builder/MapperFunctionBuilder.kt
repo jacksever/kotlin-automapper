@@ -34,7 +34,6 @@ import com.squareup.kotlinpoet.ksp.toTypeName
 import com.squareup.kotlinpoet.ksp.toTypeParameterResolver
 import io.github.jacksever.automapper.processor.collector.OptInAnnotationCollector
 import io.github.jacksever.automapper.processor.collector.OptInAnnotationCollectorImpl
-import io.github.jacksever.automapper.processor.exception.InvalidDefaultValueException
 import io.github.jacksever.automapper.processor.exception.MappingException
 import io.github.jacksever.automapper.processor.helper.RuntimeParameterHelper
 import io.github.jacksever.automapper.processor.helper.RuntimeParameterHelperImpl
@@ -52,7 +51,7 @@ import io.github.jacksever.automapper.processor.resolver.MappingTypeResolver
  * @property logger logger shared with conversion builders
  */
 internal class MapperFunctionBuilder(private val logger: KSPLogger) :
-    RuntimeParameterHelper by RuntimeParameterHelperImpl(logger = logger),
+    RuntimeParameterHelper by RuntimeParameterHelperImpl(),
     OptInAnnotationCollector by OptInAnnotationCollectorImpl(logger = logger) {
 
     /**
@@ -61,13 +60,13 @@ internal class MapperFunctionBuilder(private val logger: KSPLogger) :
      * @param types shared type resolver for the current KSP round
      * @param mapping mapping direction and names resolved for the containing file
      * @param visibility visibility inherited from the mapper module
-     * @throws MappingException if a typed default value cannot be formatted
+     * @throws MappingException if the mapping direction cannot be generated
      */
     fun build(
         visibility: KModifier,
         mapping: MappingFunction,
         types: MappingTypeResolver,
-    ): FunSpec = try {
+    ): FunSpec {
         val definition = mapping.definition
         val typeParameters = definition.typeParameters.toTypeParameterResolver()
         val function = buildDeclaration(
@@ -86,6 +85,7 @@ internal class MapperFunctionBuilder(private val logger: KSPLogger) :
             types = types,
             function = definition.function,
             typeParameters = typeParameters,
+            targetType = definition.target.type,
             receiverType = definition.source.type,
             contextParameters = definition.contextParameters,
             runtimeParameterNames = function.parameters.map { parameter -> parameter.name },
@@ -119,14 +119,7 @@ internal class MapperFunctionBuilder(private val logger: KSPLogger) :
             function.addAnnotation(annotationSpec = annotation)
         }
 
-        function.build()
-    } catch (exception: InvalidDefaultValueException) {
-        val declaration = mapping.definition.function
-        val message = "${exception.message} (mapper '${declaration.qualifiedName?.asString()}')"
-
-        logger.error(message = message, symbol = declaration)
-
-        throw MappingException(message = message, cause = exception)
+        return function.build()
     }
 
     /**

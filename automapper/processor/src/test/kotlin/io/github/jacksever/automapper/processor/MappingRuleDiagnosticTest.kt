@@ -34,6 +34,43 @@ class MappingRuleDiagnosticTest {
     lateinit var workingDirectory: Path
 
     @Test
+    fun `test equally close source names do not produce a guess`() {
+        // Given
+        val source = """
+            package example
+
+            import io.github.jacksever.automapper.annotation.AutoMapper
+            import io.github.jacksever.automapper.annotation.AutoMapperModule
+            import io.github.jacksever.automapper.annotation.PropertyMapping
+
+            data class Source(val name: String, val game: String)
+            data class Target(val displayName: String = "Guest")
+
+            @AutoMapperModule
+            internal interface MapperModule {
+
+                @AutoMapper(
+                    reversible = false,
+                    propertyMappings = [PropertyMapping(from = "same", to = "displayName")],
+                )
+                fun map(source: Source): Target
+            }
+            """
+
+        // When
+        val result = processSource(workingDirectory = workingDirectory, source = source)
+
+        // Then
+        assertEquals(expected = KotlinSymbolProcessing.ExitCode.PROCESSING_ERROR, actual = result.exitCode)
+        assertEquals(expected = emptyList(), actual = result.warnings)
+        assertEquals(expected = 1, actual = result.errors.size, message = result.errors.joinToString(separator = "\n"))
+        assertContains(charSequence = result.errors.single(), other = "Unknown source name 'same' in PropertyMapping")
+        assertContains(charSequence = result.errors.single(), other = "Mapping: Source -> Target")
+        assertFalse(actual = "Did you mean" in result.errors.single())
+        assertFalse(actual = workingDirectory.resolve("output/kotlin/example/SourceMapper.kt").exists())
+    }
+
+    @Test
     fun `test misspelled source property is rejected despite constructor default`() {
         // Given
         val source = """
@@ -65,7 +102,8 @@ class MappingRuleDiagnosticTest {
         assertEquals(expected = emptyList(), actual = result.warnings)
         assertEquals(expected = 1, actual = result.errors.size, message = result.errors.joinToString(separator = "\n"))
         assertContains(charSequence = result.errors.single(), other = "Unknown source name 'nmae' in PropertyMapping")
-        assertContains(charSequence = result.errors.single(), other = "example.Source")
+        assertContains(charSequence = result.errors.single(), other = "Mapping: Source -> Target")
+        assertContains(charSequence = result.errors.single(), other = "Hint: Did you mean 'name'?")
         assertFalse(actual = workingDirectory.resolve("output/kotlin/example/SourceMapper.kt").exists())
     }
 
@@ -101,7 +139,8 @@ class MappingRuleDiagnosticTest {
         assertEquals(expected = emptyList(), actual = result.warnings)
         assertEquals(expected = 1, actual = result.errors.size, message = result.errors.joinToString(separator = "\n"))
         assertContains(charSequence = result.errors.single(), other = "Unknown target name 'displayNmae' in PropertyMapping")
-        assertContains(charSequence = result.errors.single(), other = "example.Target")
+        assertContains(charSequence = result.errors.single(), other = "Mapping: Source -> Target")
+        assertContains(charSequence = result.errors.single(), other = "Hint: Did you mean 'displayName'?")
         assertFalse(actual = workingDirectory.resolve("output/kotlin/example/SourceMapper.kt").exists())
     }
 
@@ -709,7 +748,7 @@ class MappingRuleDiagnosticTest {
         assertContains(charSequence = error, other = "PropertyMapping(from = 'old', to = 'name')")
         assertContains(charSequence = error, other = "would ignore source property 'name'")
         assertContains(charSequence = error, other = "example.Source.Second -> example.Target.Second")
-        assertContains(charSequence = error, other = "example.MapperModule.map")
+        assertContains(charSequence = error, other = "Mapper: MapperModule.map")
         assertFalse(actual = workingDirectory.resolve("output/kotlin/example/SourceMapper.kt").exists())
     }
 
@@ -758,7 +797,7 @@ class MappingRuleDiagnosticTest {
         assertContains(charSequence = error, other = "PropertyMapping(from = 'old', to = 'name')")
         assertContains(charSequence = error, other = "would ignore source property 'name'")
         assertContains(charSequence = error, other = "example.Source.Second -> example.Target.Current")
-        assertContains(charSequence = error, other = "example.MapperModule.map")
+        assertContains(charSequence = error, other = "Mapper: MapperModule.map")
         assertFalse(actual = workingDirectory.resolve("output/kotlin/example/SourceMapper.kt").exists())
     }
 
@@ -804,7 +843,7 @@ class MappingRuleDiagnosticTest {
         assertContains(charSequence = error, other = "PropertyMapping(from = 'name', to = 'old')")
         assertContains(charSequence = error, other = "would ignore source property 'old'")
         assertContains(charSequence = error, other = "example.Target.Second -> example.Source.Second")
-        assertContains(charSequence = error, other = "example.MapperModule.map")
+        assertContains(charSequence = error, other = "Mapper: MapperModule.map")
         assertFalse(actual = workingDirectory.resolve("output/kotlin/example/SourceMapper.kt").exists())
     }
 
@@ -843,7 +882,49 @@ class MappingRuleDiagnosticTest {
         assertEquals(expected = emptyList(), actual = result.warnings)
         assertEquals(expected = 1, actual = result.errors.size, message = result.errors.joinToString(separator = "\n"))
         assertContains(charSequence = result.errors.single(), other = "Duplicate PropertyMapping rules for target property 'name'")
-        assertContains(charSequence = result.errors.single(), other = "example.Target -> example.Source")
+        assertContains(charSequence = result.errors.single(), other = "Mapping: Target -> Source")
+        assertFalse(actual = workingDirectory.resolve("output/kotlin/example/SourceMapper.kt").exists())
+    }
+
+    @Test
+    fun `test similar sealed property and variant names suppress a guess`() {
+        // Given
+        val source = """
+            package example
+
+            import io.github.jacksever.automapper.annotation.AutoMapper
+            import io.github.jacksever.automapper.annotation.AutoMapperModule
+            import io.github.jacksever.automapper.annotation.PropertyMapping
+
+            sealed interface Source {
+                data object Value : Source
+                data class Item(val vale: String) : Source
+            }
+            sealed interface Target {
+                data object Ready : Target
+                data class Item(val vale: String) : Target
+            }
+
+            @AutoMapperModule
+            internal interface MapperModule {
+
+                @AutoMapper(
+                    reversible = false,
+                    propertyMappings = [PropertyMapping(from = "Vale", to = "Ready")],
+                )
+                fun map(source: Source): Target
+            }
+            """
+
+        // When
+        val result = processSource(workingDirectory = workingDirectory, source = source)
+
+        // Then
+        assertEquals(expected = KotlinSymbolProcessing.ExitCode.PROCESSING_ERROR, actual = result.exitCode)
+        assertEquals(expected = emptyList(), actual = result.warnings)
+        assertEquals(expected = 1, actual = result.errors.size, message = result.errors.joinToString(separator = "\n"))
+        assertContains(charSequence = result.errors.single(), other = "Unknown source name 'Vale' in PropertyMapping")
+        assertFalse(actual = "Did you mean" in result.errors.single())
         assertFalse(actual = workingDirectory.resolve("output/kotlin/example/SourceMapper.kt").exists())
     }
 
@@ -879,6 +960,7 @@ class MappingRuleDiagnosticTest {
         assertEquals(expected = emptyList(), actual = result.warnings)
         assertEquals(expected = 1, actual = result.errors.size, message = result.errors.joinToString(separator = "\n"))
         assertContains(charSequence = result.errors.single(), other = "Unknown source name 'Vlaue' in PropertyMapping")
+        assertContains(charSequence = result.errors.single(), other = "Hint: Did you mean 'Value'?")
         assertFalse(actual = workingDirectory.resolve("output/kotlin/example/SourceMapper.kt").exists())
     }
 

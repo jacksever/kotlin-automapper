@@ -27,6 +27,7 @@ import kotlin.io.path.readText
 import kotlin.test.Test
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 
 /**
  * Verifies discovery and diagnostics for registered converter owners.
@@ -35,6 +36,122 @@ class ConverterRegistrationDiagnosticTest {
 
     @TempDir
     lateinit var workingDirectory: Path
+
+    @Test
+    fun `test ambiguous element converters report the generated call and mapper location`() {
+        // Given
+        val source = """
+            package example
+
+            import io.github.jacksever.automapper.annotation.AutoConverter
+            import io.github.jacksever.automapper.annotation.AutoMapper
+            import io.github.jacksever.automapper.annotation.AutoMapperModule
+
+            data class Source(val items: Map<String, List<Int>>)
+            data class Target(val items: Map<String, List<Long>>)
+
+            object Rates {
+
+                @AutoConverter
+                fun first(value: Number): Long = value.toLong()
+
+                @AutoConverter
+                fun second(value: Comparable<Int>): Long = value.compareTo(0).toLong()
+            }
+
+            @AutoMapperModule(converters = [Rates::class])
+            internal interface MapperModule {
+
+                @AutoMapper(reversible = false)
+                fun map(source: Source): Target
+            }
+            """.trimIndent()
+        val mapperLine = source.lines().indexOfFirst { line -> "fun map(" in line } + 1
+
+        // When
+        val result = processSource(workingDirectory = workingDirectory, source = source)
+
+        // Then
+        assertEquals(expected = KotlinSymbolProcessing.ExitCode.OK, actual = result.exitCode)
+        assertEquals(expected = mapperLine, actual = result.warningLocations.single()?.lineNumber)
+
+        val warning = result.warnings.single()
+        val generated = workingDirectory.resolve("output/kotlin/example/SourceMapper.kt").readText()
+
+        assertContains(charSequence = warning, other = "Property: Target.items[value][]")
+        assertContains(charSequence = warning, other = "Selected: example.Rates.first(Number)")
+        assertContains(charSequence = warning, other = "Other candidates: example.Rates.second(Comparable<Int>)")
+        assertContains(charSequence = generated, other = "Rates.first(")
+    }
+
+    @Test
+    fun `test module duplicates report the selected module converter`() {
+        // Given
+        val source = converterSource(
+            module = "@AutoMapperModule(converters = [First::class, Second::class])",
+            mapper = "@AutoMapper(reversible = false)",
+        )
+        val mapperLine = source.lines().indexOfFirst { line -> "fun map(" in line } + 1
+
+        // When
+        val result = processSource(workingDirectory = workingDirectory, source = source)
+
+        // Then
+        assertEquals(expected = KotlinSymbolProcessing.ExitCode.OK, actual = result.exitCode)
+        assertEquals(expected = mapperLine, actual = result.warningLocations.single()?.lineNumber)
+        assertContains(charSequence = result.warnings.single(), other = "Selected: First.convert (@AutoMapperModule)")
+        assertContains(charSequence = result.warnings.single(), other = "Ignored: Second.convert (@AutoMapperModule)")
+
+        val generated = workingDirectory.resolve("output/kotlin/example/SourceMapper.kt").readText()
+
+        assertContains(charSequence = generated, other = "id = First.convert(id)")
+    }
+
+    @Test
+    fun `test local duplicates report the selected local converter`() {
+        // Given
+        val source = converterSource(
+            module = "@AutoMapperModule",
+            mapper = "@AutoMapper(reversible = false, converters = [First::class, Second::class])",
+        )
+        val mapperLine = source.lines().indexOfFirst { line -> "fun map(" in line } + 1
+
+        // When
+        val result = processSource(workingDirectory = workingDirectory, source = source)
+
+        // Then
+        assertEquals(expected = KotlinSymbolProcessing.ExitCode.OK, actual = result.exitCode)
+        assertEquals(expected = mapperLine, actual = result.warningLocations.single()?.lineNumber)
+        assertContains(charSequence = result.warnings.single(), other = "Selected: First.convert (@AutoMapper)")
+        assertContains(charSequence = result.warnings.single(), other = "Ignored: Second.convert (@AutoMapper)")
+
+        val generated = workingDirectory.resolve("output/kotlin/example/SourceMapper.kt").readText()
+
+        assertContains(charSequence = generated, other = "id = First.convert(id)")
+    }
+
+    @Test
+    fun `test local override identifies both converter scopes`() {
+        // Given
+        val source = converterSource(
+            module = "@AutoMapperModule(converters = [Second::class])",
+            mapper = "@AutoMapper(reversible = false, converters = [First::class])",
+        )
+        val mapperLine = source.lines().indexOfFirst { line -> "fun map(" in line } + 1
+
+        // When
+        val result = processSource(workingDirectory = workingDirectory, source = source)
+
+        // Then
+        assertEquals(expected = KotlinSymbolProcessing.ExitCode.OK, actual = result.exitCode)
+        assertEquals(expected = mapperLine, actual = result.warningLocations.single()?.lineNumber)
+        assertContains(charSequence = result.warnings.single(), other = "Selected: First.convert (@AutoMapper)")
+        assertContains(charSequence = result.warnings.single(), other = "Ignored: Second.convert (@AutoMapperModule)")
+
+        val generated = workingDirectory.resolve("output/kotlin/example/SourceMapper.kt").readText()
+
+        assertContains(charSequence = generated, other = "id = First.convert(id)")
+    }
 
     @Test
     fun `test missing marker is reported even when another registered owner has a converter`() {
@@ -75,6 +192,8 @@ class ConverterRegistrationDiagnosticTest {
         assertEquals(expected = KotlinSymbolProcessing.ExitCode.OK, actual = result.exitCode)
         assertEquals(expected = 1, actual = result.warnings.size)
         assertContains(charSequence = result.warnings.single(), other = "'example.MissingMarker'")
+        assertContains(charSequence = result.warnings.single(), other = "Annotate a callable function")
+        assertFalse(actual = "SOURCE retention" in result.warnings.single())
 
         val generated = workingDirectory.resolve("output/kotlin/example/SourceMapper.kt").readText()
 
@@ -213,6 +332,39 @@ class ConverterRegistrationDiagnosticTest {
 
         assertContains(charSequence = generated, other = "amount = BinaryOverloadedAmountConverter.toCents(amount as Number)")
     }
+
+    /**
+     * Varies only the registration scope while keeping both converter signatures identical.
+     */
+    private fun converterSource(module: String, mapper: String): String = """
+        package example
+
+        import io.github.jacksever.automapper.annotation.AutoConverter
+        import io.github.jacksever.automapper.annotation.AutoMapper
+        import io.github.jacksever.automapper.annotation.AutoMapperModule
+
+        data class Source(val id: Int)
+        data class Target(val id: Long)
+
+        object First {
+
+            @AutoConverter
+            fun convert(id: Int): Long = id.toLong()
+        }
+
+        object Second {
+
+            @AutoConverter
+            fun convert(id: Int): Long = -id.toLong()
+        }
+
+        $module
+        internal interface MapperModule {
+
+            $mapper
+            fun map(source: Source): Target
+        }
+        """.trimIndent()
 
     /**
      * Packages the already compiled fixture so KSP only reads its binary declaration

@@ -24,6 +24,7 @@ import com.google.devtools.ksp.symbol.KSTypeArgument
 import com.google.devtools.ksp.symbol.KSTypeParameter
 import com.google.devtools.ksp.symbol.Modifier
 import com.google.devtools.ksp.symbol.Variance
+import io.github.jacksever.automapper.processor.exception.MappingException
 import io.github.jacksever.automapper.processor.model.MappingType
 
 /**
@@ -85,7 +86,12 @@ internal class MappingTypeResolver(private val resolver: Resolver) {
      * @return underlying type with its nullability and use-site variance preserved
      */
     fun expand(type: KSType): KSType {
-        check(value = !type.isError) { "Cannot resolve type '$type'" }
+        if (type.isError) {
+            throw MappingException(
+                message = "Cannot resolve type '$type'",
+                hint = "Check imports and dependencies in the source set that declares the mapper.",
+            )
+        }
 
         val alias = type.declaration as? KSTypeAlias
         if (alias != null) {
@@ -163,13 +169,23 @@ internal class MappingTypeResolver(private val resolver: Resolver) {
         }
 
         val concreteBindings = declaration.typeParameters.zip(other = arguments).toMap()
-        check(
-            value = boundsSatisfied(
+
+        if (!boundsSatisfied(
                 bindings = concreteBindings,
-                parameters = declaration.typeParameters,
+                parameters = declaration.typeParameters
             )
         ) {
-            "Cannot construct type '$type' from its projections and upper bounds; use concrete target type arguments"
+            val bounds = declaration.typeParameters.joinToString { parameter ->
+                val constraints = parameter.bounds.joinToString { reference -> reference.resolve().toString() }
+
+                "${parameter.name.asString()}: $constraints"
+            }
+
+            throw MappingException(
+                message = "Cannot construct type '$type' from its projections and upper bounds",
+                details = "Constructor: $type\nBounds: $bounds",
+                hint = "Use concrete target type arguments that satisfy these bounds.",
+            )
         }
 
         return type.makeNotNullable().replace(arguments = arguments)
@@ -357,8 +373,14 @@ internal class MappingTypeResolver(private val resolver: Resolver) {
             parameters = parameters.toSet(),
         )
 
-        check(value = parameters.all { parameter -> parameter in bindings }) {
-            "Cannot infer type arguments for sealed subclass '${declaration.qualifiedName?.asString()}' from '${root.type}'"
+        val missing = parameters.filterNot { parameter -> parameter in bindings }
+
+        if (missing.isNotEmpty()) {
+            throw MappingException(
+                message = "Cannot infer type arguments for sealed subclass '${declaration.qualifiedName?.asString()}' from '${root.type}'",
+                details = "Unresolved: ${missing.joinToString { parameter -> parameter.name.asString() }}",
+                hint = "Expose the missing type parameters through the sealed root or write an explicit mapping function.",
+            )
         }
 
         if (!boundsSatisfied(parameters = parameters, bindings = bindings)) return null

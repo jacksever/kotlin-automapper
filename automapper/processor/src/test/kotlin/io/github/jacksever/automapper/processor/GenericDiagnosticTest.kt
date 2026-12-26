@@ -17,13 +17,16 @@
 package io.github.jacksever.automapper.processor
 
 import com.google.devtools.ksp.impl.KotlinSymbolProcessing
+import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Path
 import kotlin.test.Test
+import kotlin.test.assertContains
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
-import org.junit.jupiter.api.io.TempDir
 
-/** Verifies diagnostics for unresolved generic arguments, projections, and conflicting signatures */
+/**
+ * Verifies diagnostics for unresolved generic arguments, projections, and conflicting signatures.
+ */
 class GenericDiagnosticTest {
 
     @TempDir
@@ -58,11 +61,12 @@ class GenericDiagnosticTest {
         val result = processSource(workingDirectory = workingDirectory, source = source)
 
         // Then
-        assertEquals(expected = KotlinSymbolProcessing.ExitCode.PROCESSING_ERROR, actual = result.exitCode)
-        assertTrue(
-            actual = result.errors.any { message -> expectedMessage in message },
-            message = "Expected diagnostic '$expectedMessage', got:\n${result.errors.joinToString(separator = "\n")}",
+        result.assertMappingError(
+            source = source,
+            expectedMessage = expectedMessage,
+            workingDirectory = workingDirectory,
         )
+        assertContains(charSequence = result.errors.single(), other = "Unresolved: B")
     }
 
     @Test
@@ -84,17 +88,18 @@ class GenericDiagnosticTest {
                 fun map(source: Source): Target<*>
             }
             """.trimIndent()
-        val expectedMessage = "use concrete target type arguments"
+        val expectedMessage = "Hint: Use concrete target type arguments"
 
         // When
         val result = processSource(workingDirectory = workingDirectory, source = source)
 
         // Then
-        assertEquals(expected = KotlinSymbolProcessing.ExitCode.PROCESSING_ERROR, actual = result.exitCode)
-        assertTrue(
-            actual = result.errors.any { message -> expectedMessage in message },
-            message = "Expected diagnostic '$expectedMessage', got:\n${result.errors.joinToString(separator = "\n")}",
+        result.assertMappingError(
+            source = source,
+            expectedMessage = expectedMessage,
+            workingDirectory = workingDirectory,
         )
+        assertContains(charSequence = result.errors.single(), other = "Constructor: Target<*>\nBounds: T: Comparable<T>")
     }
 
     @Test
@@ -119,13 +124,16 @@ class GenericDiagnosticTest {
                 fun second(source: Source<String>): Target<Long>
             }
             """.trimIndent()
-        val expectedMessage = "Conflicting generated mapping signature for mapper methods: first, second"
+        val expectedMessage = "Conflicting generated mapping signature"
 
         // When
         val result = processSource(workingDirectory = workingDirectory, source = source)
 
         // Then
         assertEquals(expected = KotlinSymbolProcessing.ExitCode.PROCESSING_ERROR, actual = result.exitCode)
+        assertContains(charSequence = result.errors.single(), other = "Signature: Source<String>.asTarget()")
+        assertContains(charSequence = result.errors.single(), other = "  - first: ")
+        assertContains(charSequence = result.errors.single(), other = "  - second: ")
         assertTrue(
             actual = result.errors.any { message -> expectedMessage in message },
             message = "Expected diagnostic '$expectedMessage', got:\n${result.errors.joinToString(separator = "\n")}",
@@ -162,6 +170,7 @@ class GenericDiagnosticTest {
             actual = result.errors.any { message -> expectedMessage in message },
             message = "Expected diagnostic '$expectedMessage', got:\n${result.errors.joinToString(separator = "\n")}",
         )
+        assertContains(charSequence = result.errors.single(), other = "Use the same type parameter for both properties")
     }
 
     @Test

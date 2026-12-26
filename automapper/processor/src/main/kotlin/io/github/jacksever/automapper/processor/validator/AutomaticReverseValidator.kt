@@ -16,12 +16,12 @@
 
 package io.github.jacksever.automapper.processor.validator
 
-import com.google.devtools.ksp.processing.KSPLogger
 import com.google.devtools.ksp.symbol.ClassKind
 import com.google.devtools.ksp.symbol.KSClassDeclaration
 import com.google.devtools.ksp.symbol.Modifier
 import io.github.jacksever.automapper.annotation.PropertyMapping
 import io.github.jacksever.automapper.processor.exception.MappingException
+import io.github.jacksever.automapper.processor.formatter.DiagnosticFormatter
 import io.github.jacksever.automapper.processor.model.MapperDefinition
 import io.github.jacksever.automapper.processor.model.MappingType
 import io.github.jacksever.automapper.processor.resolver.MappingTypeResolver
@@ -31,10 +31,8 @@ import io.github.jacksever.automapper.processor.resolver.MappingTypeResolver
  *
  * Reads are resolved using the forward generation rules. Explicit swaps and unrelated same-named
  * members therefore do not create false conflicts. This check does not require lossless conversions.
- *
- * @property logger logger used to attach diagnostics to the original mapper declaration
  */
-internal class AutomaticReverseValidator(private val logger: KSPLogger) {
+internal class AutomaticReverseValidator {
 
     /**
      * Checks an original reversible declaration after both directions pass explicit rule validation.
@@ -188,23 +186,28 @@ internal class AutomaticReverseValidator(private val logger: KSPLogger) {
         val conflict = assignments.groupBy(keySelector = key).values.firstOrNull { candidates ->
             candidates.any { candidate -> candidate.explicit } && candidates.any { candidate -> !candidate.explicit }
         } ?: return
-
-        val choices = conflict.sortedWith(compareBy(Assignment::source, Assignment::target))
-            .joinToString(separator = "; ") { assignment ->
+        val prefix = "${definition.function.packageName.asString()}."
+        val choices = conflict
+            .sortedWith(comparator = compareBy(Assignment::source, Assignment::target))
+            .joinToString(separator = "\n") { assignment ->
                 val origin = if (assignment.explicit) "explicit rule" else "name match"
 
-                "${assignment.source} -> ${assignment.target} ($origin)"
+                val source = assignment.source.removePrefix(prefix = prefix)
+                val target = assignment.target.removePrefix(prefix = prefix)
+
+                "  - $source -> $target ($origin)"
             }
 
-        val message = buildString {
-            append("Ambiguous automatic reverse mapping for mapper '${definition.function.qualifiedName?.asString()}': ")
-            append("$choices. ")
-            append("Set reversible = false or declare separate one-way mappings with explicit reverse rules")
-        }
+        val message = DiagnosticFormatter.format(
+            mapper = definition.function,
+            source = definition.target.type,
+            target = definition.source.type,
+            message = "Ambiguous automatic reverse mapping",
+            details = "Conflicting forward assignments:\n$choices",
+            hint = "Set reversible = false or declare separate one-way mappings with explicit reverse rules.",
+        )
 
-        logger.error(message = message, symbol = definition.function)
-
-        throw MappingException(message = message)
+        throw MappingException(message = message, symbol = definition.function)
     }
 
     /**

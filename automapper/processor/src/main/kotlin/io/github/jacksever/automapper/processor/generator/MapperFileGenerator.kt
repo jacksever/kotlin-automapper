@@ -131,8 +131,7 @@ internal class MapperFileGeneratorImpl(
         }.onFailure { throwable ->
             when (throwable) {
                 is MappingException -> {
-                    // Don't rethrow, just log and skip file generation
-                    logger.info(message = "AutoMapperProcessor: Aborted generation of '$fileName' due to a mapping error. See previous errors for details")
+                    logger.error(message = throwable.message, symbol = throwable.symbol ?: module)
                 }
 
                 else -> {

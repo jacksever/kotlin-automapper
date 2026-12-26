@@ -20,6 +20,7 @@ import com.google.devtools.ksp.processing.KSPLogger
 import com.google.devtools.ksp.symbol.ClassKind
 import com.google.devtools.ksp.symbol.KSClassDeclaration
 import com.google.devtools.ksp.symbol.KSType
+import com.google.devtools.ksp.symbol.KSTypeParameter
 import com.google.devtools.ksp.symbol.KSValueParameter
 import com.squareup.kotlinpoet.CodeBlock
 import com.squareup.kotlinpoet.buildCodeBlock
@@ -35,10 +36,10 @@ import io.github.jacksever.automapper.processor.converter.MapConverter
 import io.github.jacksever.automapper.processor.converter.ObjectConverter
 import io.github.jacksever.automapper.processor.converter.PrimitiveConverter
 import io.github.jacksever.automapper.processor.exception.MappingException
-import io.github.jacksever.automapper.processor.exception.RecursiveMappingException
 import io.github.jacksever.automapper.processor.extension.isAssignableConsideringNullability
+import io.github.jacksever.automapper.processor.formatter.ContextDiagnostic
 import io.github.jacksever.automapper.processor.formatter.DefaultValueFormatter.format
-import io.github.jacksever.automapper.processor.logger.FailableMappingLogger
+import io.github.jacksever.automapper.processor.formatter.DiagnosticFormatter
 import io.github.jacksever.automapper.processor.model.ContextInference
 import io.github.jacksever.automapper.processor.model.ConverterDefinition
 import io.github.jacksever.automapper.processor.model.MappingContext
@@ -75,9 +76,12 @@ internal object ParameterHelper {
         converters: List<ConverterDefinition> = emptyList(),
         propertyMappings: List<PropertyMapping> = emptyList(),
     ): List<CodeBlock> {
-        val targetConstructor = checkNotNull(value = target.declaration.primaryConstructor) {
-            "Target class ${target.declaration.simpleName.asString()} must have a primary constructor"
-        }
+        val targetConstructor = target.declaration.primaryConstructor
+            ?: throw MappingException(
+                message = "Target class ${target.declaration.simpleName.asString()} must have a primary constructor",
+                hint = "Declare a primary constructor with named parameters or map this type explicitly.",
+            )
+
         val sourceProperties = source.declaration.getAllProperties()
             .associateBy { property -> property.simpleName.asString() }
         val defaultValuesByName = defaultValues.associateBy { value -> value.property }
@@ -86,81 +90,105 @@ internal object ParameterHelper {
             val targetParameterName = checkNotNull(value = targetParameter.name?.asString()) {
                 "Unnamed constructor parameter in ${target.declaration.simpleName.asString()}"
             }
-            val mapping =
-                propertyMappings.firstOrNull { mapping -> mapping.to == targetParameterName }
-            val sourceParameterName = mapping?.from ?: targetParameterName
-            val sourceProperty = sourceProperties[sourceParameterName]
-            val defaultValue = defaultValuesByName[targetParameterName]
-            val targetType = target.parameterType(parameter = targetParameter)
 
-            when {
-                sourceProperty != null -> {
-                    val sourceType = source.propertyType(property = sourceProperty)
-                    val converter = findConverter(
-                        logger = logger,
-                        to = targetType,
-                        from = sourceType,
-                        context = context,
-                        converters = converters,
-                    )
+            context.path.at(segment = ".$targetParameterName") {
+                val mapping =
+                    propertyMappings.firstOrNull { mapping -> mapping.to == targetParameterName }
+                val sourceParameterName = mapping?.from ?: targetParameterName
+                val sourceProperty = sourceProperties[sourceParameterName]
+                val defaultValue = defaultValuesByName[targetParameterName]
+                val targetType = target.parameterType(parameter = targetParameter)
 
-                    val sourceName = CodeBlock.of(
-                        if (sourceParameterName in context.parameterNames) "this.%N" else "%N",
-                        sourceParameterName,
-                    )
-                    val value = if (converter != null) {
-                        buildConverterCall(
+                when {
+                    sourceProperty != null -> {
+                        val value = buildPropertyValue(
                             logger = logger,
                             context = context,
-                            converter = converter,
-                            sourceType = sourceType,
-                            targetType = targetType,
-                            sourceName = sourceName,
-                            defaultValue = defaultValue,
-                        )
-                    } else {
-                        val conversion = getConversionExpression(
-                            logger = logger,
-                            context = context,
-                            sourceType = sourceType,
-                            targetType = targetType,
                             converters = converters,
                             defaultValue = defaultValue,
+                            targetType = targetType,
+                            sourceParameterName = sourceParameterName,
+                            sourceType = source.propertyType(property = sourceProperty),
                         )
 
-                        CodeBlock.of("%L%L", sourceName, conversion)
+                        CodeBlock.of("%N = %L", targetParameterName, value)
                     }
 
-                    CodeBlock.of("%N = %L", targetParameterName, value)
+                    defaultValue != null -> CodeBlock.of(
+                        "%N = %L",
+                        targetParameterName,
+                        defaultValue.toExpression(targetType = targetType),
+                    )
+
+                    targetParameter.hasDefault -> null
+                    targetType.isMarkedNullable -> CodeBlock.of("%N = null", targetParameterName)
+
+                    else -> buildRecursiveAssignment(
+                        logger = logger,
+                        source = source,
+                        target = target,
+                        context = context,
+                        targetType = targetType,
+                        converters = converters,
+                        targetParameter = targetParameter,
+                    )
                 }
-
-                defaultValue != null -> CodeBlock.of(
-                    "%N = %L",
-                    targetParameterName,
-                    defaultValue.toExpression(targetType = targetType),
-                )
-
-                targetParameter.hasDefault -> null
-                targetType.isMarkedNullable -> CodeBlock.of("%N = null", targetParameterName)
-
-                else -> buildRecursiveAssignment(
-                    logger = logger,
-                    source = source,
-                    target = target,
-                    context = context,
-                    targetType = targetType,
-                    converters = converters,
-                    targetParameter = targetParameter,
-                )
             }
         }
     }
 
     /**
-     * Constructs a missing nested property from the current source's properties
+     * Reads a matched source property and applies its explicit converter or inferred conversion.
+     */
+    private fun buildPropertyValue(
+        logger: KSPLogger,
+        sourceType: KSType,
+        targetType: KSType,
+        context: MappingContext,
+        sourceParameterName: String,
+        defaultValue: DefaultValue?,
+        converters: List<ConverterDefinition>,
+    ): CodeBlock {
+        val converter = findConverter(
+            logger = logger,
+            to = targetType,
+            from = sourceType,
+            context = context,
+            converters = converters,
+        )
+
+        val sourceName = CodeBlock.of(
+            if (sourceParameterName in context.parameterNames) "this.%N" else "%N",
+            sourceParameterName,
+        )
+
+        return if (converter != null) {
+            buildConverterCall(
+                context = context,
+                converter = converter,
+                sourceType = sourceType,
+                targetType = targetType,
+                sourceName = sourceName,
+                defaultValue = defaultValue,
+            )
+        } else {
+            val conversion = getConversionExpression(
+                logger = logger,
+                context = context,
+                sourceType = sourceType,
+                targetType = targetType,
+                converters = converters,
+                defaultValue = defaultValue,
+            )
+
+            CodeBlock.of("%L%L", sourceName, conversion)
+        }
+    }
+
+    /**
+     * Constructs a missing nested property from the current source's properties.
      *
-     * A separate logger retains the nested error details while the outer diagnostic identifies
-     * the target property. The resolved nested type is shared by parameter and constructor generation
+     * Nested failures propagate to the mapper with the complete target property path.
      */
     private fun buildRecursiveAssignment(
         logger: KSPLogger,
@@ -175,49 +203,38 @@ internal object ParameterHelper {
         val targetClass = targetType.declaration as? KSClassDeclaration
 
         if (!targetClass.isEligibleForRecursiveMapping()) {
-            val message = buildString {
-                append("Cannot map property '$propertyName' for ${target.declaration.qualifiedName?.asString()}. ")
-                append("No matching property found in ${source.declaration.qualifiedName?.asString()} and no default value is provided")
-            }
-
-            logger.error(message = message, symbol = targetParameter)
-            throw MappingException(message = message)
+            throw MappingException(
+                message = "Cannot map property '$propertyName'. No matching property in ${source.type}",
+                hint = if (target.type == context.targetType && context.function.returnType?.resolve() == target.type) {
+                    "Map an existing source property via propertyMappings, supply a DefaultValue " +
+                            "or give '$propertyName' a constructor default."
+                } else {
+                    "Add '$propertyName' to ${source.type} or give it a constructor default in ${target.type}."
+                },
+            )
         }
 
-        return runCatching {
-            val nestedTarget = context.types.resolve(type = targetType)
-            val parameters = buildConstructorParameters(
-                source = source,
-                context = context,
-                target = nestedTarget,
-                converters = converters,
-                logger = FailableMappingLogger(delegate = logger),
+        val nestedTarget = context.types.resolve(type = targetType)
+        val parameters = buildConstructorParameters(
+            logger = logger,
+            source = source,
+            context = context,
+            target = nestedTarget,
+            converters = converters,
+        )
+
+        return buildCodeBlock {
+            add(
+                "%N = %T(\n",
+                propertyName,
+                nestedTarget.constructorType.toTypeName(typeParamResolver = context.typeParameters),
             )
-
-            buildCodeBlock {
-                add(
-                    "%N = %T(\n",
-                    propertyName,
-                    nestedTarget.constructorType.toTypeName(typeParamResolver = context.typeParameters),
-                )
-                indent()
-                parameters
-                    .filter { expression -> expression.isNotEmpty() }
-                    .forEach { parameter -> addStatement("%L,", parameter) }
-                unindent()
-                add(")")
-            }
-        }.getOrElse { throwable ->
-            val message = buildString {
-                append("Cannot map property '$propertyName' for ${target.declaration.qualifiedName?.asString()}. ")
-                when (throwable) {
-                    is RecursiveMappingException -> append("Recursive mapping failed. See the previous error for details")
-                    else -> append("Recursive mapping failed: ${throwable.message}")
-                }
-            }
-
-            logger.error(message = message, symbol = targetParameter)
-            throw MappingException(message = message, cause = throwable)
+            indent()
+            parameters
+                .filter { expression -> expression.isNotEmpty() }
+                .forEach { parameter -> addStatement("%L,", parameter) }
+            unindent()
+            add(")")
         }
     }
 
@@ -233,7 +250,6 @@ internal object ParameterHelper {
      * Builds a converter call with null handling for a property or collection element
      */
     private fun buildConverterCall(
-        logger: KSPLogger,
         sourceType: KSType,
         targetType: KSType,
         sourceName: CodeBlock,
@@ -244,7 +260,6 @@ internal object ParameterHelper {
         val needsSafeCall = sourceType.isMarkedNullable && !converter.from.isMarkedNullable
         val argument = if (needsSafeCall) CodeBlock.of("value") else sourceName
         val invocation = ConverterCallBuilder.build(
-            logger = logger,
             context = context,
             argument = argument,
             converter = converter,
@@ -298,7 +313,6 @@ internal object ParameterHelper {
 
         if (converter != null) {
             return buildConverterCall(
-                logger = logger,
                 context = context,
                 defaultValue = null,
                 converter = converter,
@@ -325,6 +339,19 @@ internal object ParameterHelper {
     }
 
     /**
+     * Avoids suggesting an arbitrary conversion between independent type parameters.
+     */
+    private fun conversionHint(source: KSType, target: KSType): String = when {
+        source.declaration is KSTypeParameter && target.declaration is KSTypeParameter ->
+            "Use the same type parameter for both properties or map concrete types with a converter."
+
+        source.declaration is KSTypeParameter || target.declaration is KSTypeParameter ->
+            "Use concrete types or register an @AutoConverter valid for every allowed type argument."
+
+        else -> "Register an @AutoConverter that accepts $source and returns $target."
+    }
+
+    /**
      * Determines the conversion expression needed to assign [sourceType] to [targetType]
      */
     private fun getConversionExpression(
@@ -345,17 +372,20 @@ internal object ParameterHelper {
                 targetType = targetType,
                 useSafeCalls = sourceType.isMarkedNullable && (targetType.isMarkedNullable || defaultValue != null),
                 getInnerConversion = { sourceElementType, targetElementType ->
-                    buildContainerElementConversion(
-                        logger = logger,
-                        context = context,
-                        converters = converters,
-                        sourceType = sourceElementType,
-                        targetType = targetElementType,
-                        sourceName = CodeBlock.of(format = "value"),
-                    )
+                    context.path.at(segment = "[]") {
+                        buildContainerElementConversion(
+                            logger = logger,
+                            context = context,
+                            converters = converters,
+                            sourceType = sourceElementType,
+                            targetType = targetElementType,
+                            sourceName = CodeBlock.of(format = "value"),
+                        )
+                    }
                 },
             ).takeIf { expression -> expression.isNotEmpty() }
             ?: MapConverter.getConversion(
+                path = context.path,
                 sourceType = sourceType,
                 targetType = targetType,
                 useSafeCalls = sourceType.isMarkedNullable && (targetType.isMarkedNullable || defaultValue != null),
@@ -377,11 +407,10 @@ internal object ParameterHelper {
             )
 
         if (conversion.isEmpty() && !targetType.isAssignableConsideringNullability(from = sourceType)) {
-            val message =
-                "No conversion available from '$sourceType' to '$targetType'. Provide an @AutoConverter or a matching mapper"
-
-            logger.error(message = message, symbol = sourceType.declaration)
-            throw MappingException(message = message)
+            throw MappingException(
+                message = "No conversion available from '$sourceType' to '$targetType'",
+                hint = conversionHint(source = sourceType, target = targetType),
+            )
         }
 
         return when {
@@ -432,7 +461,7 @@ internal object ParameterHelper {
         }
 
         if (candidates.isEmpty()) {
-            reportContextFailure(logger = logger, context = context, converter = resolved.first())
+            throw ContextDiagnostic.failure(context = context, converter = resolved.first())
         }
 
         if (candidates.size == 1) {
@@ -460,16 +489,25 @@ internal object ParameterHelper {
         }
 
         val selected = if (ambiguous) {
-            val names = preferred.joinToString { definition ->
-                definition.definition.function.qualifiedName?.asString().orEmpty()
+            val names = preferred.map { candidate ->
+                val definition = candidate.definition
+
+                "${definition.function.qualifiedName?.asString()}(${candidate.from}): ${candidate.to}"
             }
 
             logger.warn(
-                message = buildString {
-                    append("Ambiguous converters found for mapping $from -> $to. ")
-                    append("Candidates: $names. ")
-                    append("Using the first one found: ${preferred.first().definition.function.qualifiedName?.asString()}")
-                }
+                symbol = context.function,
+                message = DiagnosticFormatter.format(
+                    message = "Ambiguous converters found for mapping $from -> $to",
+                    mapper = context.function,
+                    target = context.targetType,
+                    source = context.receiverType,
+                    path = context.path.toString(),
+                    details = "Selected: ${names.first()}\nOther candidates: ${
+                        names.drop(n = 1).joinToString()
+                    }",
+                    hint = "Remove competing registrations or provide a more specific converter.",
+                ),
             )
 
             preferred.first()
@@ -480,38 +518,6 @@ internal object ParameterHelper {
         context.usedConverters += selected.definition
 
         return selected
-    }
-
-    /**
-     * Reports why an otherwise compatible converter cannot obtain its implicit arguments
-     */
-    private fun reportContextFailure(
-        logger: KSPLogger,
-        context: MappingContext,
-        converter: ResolvedConverter,
-    ): Nothing {
-        val inferenceFailure = when (converter.contextInference) {
-            ContextInference.AMBIGUOUS -> "Ambiguous context type arguments"
-            ContextInference.UNRESOLVED -> "Cannot infer context type arguments"
-            ContextInference.RESOLVED -> null
-        }
-        val name = converter.definition.function.qualifiedName?.asString()
-        val message = if (inferenceFailure != null) {
-            "$inferenceFailure for converter '$name'. Declare context parameters that determine a single converter instantiation"
-        } else {
-            val required = converter.contextTypes.first { type ->
-                context.contextParameterResolver.matchingTypes(required = type).size != 1
-            }
-            val matches = context.contextParameterResolver.matchingTypes(required = required)
-            val reason =
-                if (matches.isEmpty()) "no matching value is available" else "matching values are ambiguous"
-
-            "Converter '$name' requires context '$required', but $reason. " +
-                    "Declare an unambiguous matching context parameter on the @AutoMapper method"
-        }
-
-        logger.error(message = message, symbol = context.function)
-        throw MappingException(message = message)
     }
 
     /**

@@ -68,7 +68,7 @@ class MappingShadowingDiagnosticTest {
         assertContains(charSequence = result.warnings.single(), other = "Generated mapping extension")
         assertContains(charSequence = result.warnings.single(), other = "may be shadowed")
         assertContains(charSequence = result.warnings.single(), other = "example.Source.asTarget")
-        assertContains(charSequence = result.warnings.single(), other = "example.MapperModule.map")
+        assertContains(charSequence = result.warnings.single(), other = "Mapper: MapperModule.map")
         assertContains(charSequence = result.warnings.single(), other = "import alias")
         assertTrue(actual = workingDirectory.resolve("output/kotlin/example/SourceMapper.kt").exists())
     }
@@ -107,7 +107,7 @@ class MappingShadowingDiagnosticTest {
         assertContains(charSequence = result.warnings.single(), other = "Generated mapping extension")
         assertContains(charSequence = result.warnings.single(), other = "may be shadowed")
         assertContains(charSequence = result.warnings.single(), other = "example.Base.asTarget")
-        assertContains(charSequence = result.warnings.single(), other = "example.MapperModule.map")
+        assertContains(charSequence = result.warnings.single(), other = "Mapper: MapperModule.map")
         assertContains(charSequence = result.warnings.single(), other = "import alias")
         assertTrue(actual = workingDirectory.resolve("output/kotlin/example/SourceMapper.kt").exists())
     }
@@ -145,7 +145,7 @@ class MappingShadowingDiagnosticTest {
         assertContains(charSequence = result.warnings.single(), other = "Generated mapping extension")
         assertContains(charSequence = result.warnings.single(), other = "may be shadowed")
         assertContains(charSequence = result.warnings.single(), other = "example.Source.asTarget")
-        assertContains(charSequence = result.warnings.single(), other = "example.MapperModule.map")
+        assertContains(charSequence = result.warnings.single(), other = "Mapper: MapperModule.map")
         assertContains(charSequence = result.warnings.single(), other = "import alias")
         assertTrue(actual = workingDirectory.resolve("output/kotlin/example/SourceMapper.kt").exists())
     }
@@ -184,7 +184,7 @@ class MappingShadowingDiagnosticTest {
         assertContains(charSequence = result.warnings.single(), other = "Generated mapping extension")
         assertContains(charSequence = result.warnings.single(), other = "may be shadowed")
         assertContains(charSequence = result.warnings.single(), other = "example.Source.asTarget")
-        assertContains(charSequence = result.warnings.single(), other = "example.MapperModule.map")
+        assertContains(charSequence = result.warnings.single(), other = "Mapper: MapperModule.map")
         assertContains(charSequence = result.warnings.single(), other = "import alias")
         assertTrue(actual = workingDirectory.resolve("output/kotlin/example/SourceMapper.kt").exists())
     }
@@ -222,7 +222,7 @@ class MappingShadowingDiagnosticTest {
         assertContains(charSequence = result.warnings.single(), other = "Generated mapping extension")
         assertContains(charSequence = result.warnings.single(), other = "may be shadowed")
         assertContains(charSequence = result.warnings.single(), other = "example.Source.asTarget")
-        assertContains(charSequence = result.warnings.single(), other = "example.MapperModule.map")
+        assertContains(charSequence = result.warnings.single(), other = "Mapper: MapperModule.map")
         assertContains(charSequence = result.warnings.single(), other = "import alias")
         assertTrue(actual = workingDirectory.resolve("output/kotlin/example/SourceMapper.kt").exists())
     }
@@ -262,7 +262,7 @@ class MappingShadowingDiagnosticTest {
         assertContains(charSequence = result.warnings.single(), other = "Generated mapping extension")
         assertContains(charSequence = result.warnings.single(), other = "may be shadowed")
         assertContains(charSequence = result.warnings.single(), other = "example.Source.asTarget")
-        assertContains(charSequence = result.warnings.single(), other = "example.MapperModule.map")
+        assertContains(charSequence = result.warnings.single(), other = "Mapper: MapperModule.map")
         assertContains(charSequence = result.warnings.single(), other = "import alias")
         assertTrue(actual = workingDirectory.resolve("output/kotlin/example/SourceMapper.kt").exists())
     }
@@ -300,7 +300,7 @@ class MappingShadowingDiagnosticTest {
         assertContains(charSequence = result.warnings.single(), other = "Generated mapping extension")
         assertContains(charSequence = result.warnings.single(), other = "may be shadowed")
         assertContains(charSequence = result.warnings.single(), other = "example.Source.asTarget")
-        assertContains(charSequence = result.warnings.single(), other = "example.MapperModule.map")
+        assertContains(charSequence = result.warnings.single(), other = "Mapper: MapperModule.map")
         assertContains(charSequence = result.warnings.single(), other = "import alias")
         assertTrue(actual = workingDirectory.resolve("output/kotlin/example/SourceMapper.kt").exists())
     }
@@ -338,7 +338,7 @@ class MappingShadowingDiagnosticTest {
         assertContains(charSequence = result.warnings.single(), other = "Generated mapping extension")
         assertContains(charSequence = result.warnings.single(), other = "may be shadowed")
         assertContains(charSequence = result.warnings.single(), other = "example.Source.asTarget")
-        assertContains(charSequence = result.warnings.single(), other = "example.MapperModule.map")
+        assertContains(charSequence = result.warnings.single(), other = "Mapper: MapperModule.map")
         assertContains(charSequence = result.warnings.single(), other = "import alias")
         assertTrue(actual = workingDirectory.resolve("output/kotlin/example/SourceMapper.kt").exists())
     }
@@ -376,7 +376,7 @@ class MappingShadowingDiagnosticTest {
         assertContains(charSequence = result.warnings.single(), other = "Generated mapping extension")
         assertContains(charSequence = result.warnings.single(), other = "may be shadowed")
         assertContains(charSequence = result.warnings.single(), other = "example.Source.asTarget")
-        assertContains(charSequence = result.warnings.single(), other = "example.MapperModule.map")
+        assertContains(charSequence = result.warnings.single(), other = "Mapper: MapperModule.map")
         assertContains(charSequence = result.warnings.single(), other = "import alias")
         assertTrue(actual = workingDirectory.resolve("output/kotlin/example/SourceMapper.kt").exists())
     }
@@ -414,7 +414,7 @@ class MappingShadowingDiagnosticTest {
         assertContains(charSequence = result.warnings.single(), other = "Generated mapping extension")
         assertContains(charSequence = result.warnings.single(), other = "may be shadowed")
         assertContains(charSequence = result.warnings.single(), other = "example.Source.asTarget")
-        assertContains(charSequence = result.warnings.single(), other = "example.MapperModule.map")
+        assertContains(charSequence = result.warnings.single(), other = "Mapper: MapperModule.map")
         assertContains(charSequence = result.warnings.single(), other = "import alias")
         assertTrue(actual = workingDirectory.resolve("output/kotlin/example/SourceMapper.kt").exists())
     }
@@ -452,7 +452,7 @@ class MappingShadowingDiagnosticTest {
         assertContains(charSequence = result.warnings.single(), other = "Generated mapping extension")
         assertContains(charSequence = result.warnings.single(), other = "may be shadowed")
         assertContains(charSequence = result.warnings.single(), other = "example.Source.asTarget")
-        assertContains(charSequence = result.warnings.single(), other = "example.MapperModule.map")
+        assertContains(charSequence = result.warnings.single(), other = "Mapper: MapperModule.map")
         assertContains(charSequence = result.warnings.single(), other = "import alias")
         assertTrue(actual = workingDirectory.resolve("output/kotlin/example/SourceMapper.kt").exists())
     }
@@ -491,7 +491,7 @@ class MappingShadowingDiagnosticTest {
         assertContains(charSequence = result.warnings.single(), other = "Generated mapping extension")
         assertContains(charSequence = result.warnings.single(), other = "may be shadowed")
         assertContains(charSequence = result.warnings.single(), other = "example.Base.asTarget")
-        assertContains(charSequence = result.warnings.single(), other = "example.MapperModule.map")
+        assertContains(charSequence = result.warnings.single(), other = "Mapper: MapperModule.map")
         assertContains(charSequence = result.warnings.single(), other = "import alias")
         assertTrue(actual = workingDirectory.resolve("output/kotlin/example/SourceMapper.kt").exists())
     }
@@ -529,7 +529,7 @@ class MappingShadowingDiagnosticTest {
         assertContains(charSequence = result.warnings.single(), other = "Generated mapping extension")
         assertContains(charSequence = result.warnings.single(), other = "may be shadowed")
         assertContains(charSequence = result.warnings.single(), other = "example.Target.asSource")
-        assertContains(charSequence = result.warnings.single(), other = "example.MapperModule.map")
+        assertContains(charSequence = result.warnings.single(), other = "Mapper: MapperModule.map")
         assertContains(charSequence = result.warnings.single(), other = "import alias")
         assertTrue(actual = workingDirectory.resolve("output/kotlin/example/SourceMapper.kt").exists())
     }
@@ -567,7 +567,7 @@ class MappingShadowingDiagnosticTest {
         assertContains(charSequence = result.warnings.single(), other = "Generated mapping extension")
         assertContains(charSequence = result.warnings.single(), other = "may be shadowed")
         assertContains(charSequence = result.warnings.single(), other = "example.Source.asTarget")
-        assertContains(charSequence = result.warnings.single(), other = "example.MapperModule.map")
+        assertContains(charSequence = result.warnings.single(), other = "Mapper: MapperModule.map")
         assertContains(charSequence = result.warnings.single(), other = "import alias")
         assertTrue(actual = workingDirectory.resolve("output/kotlin/example/SourceMapper.kt").exists())
     }
@@ -605,7 +605,7 @@ class MappingShadowingDiagnosticTest {
         assertContains(charSequence = result.warnings.single(), other = "Generated mapping extension")
         assertContains(charSequence = result.warnings.single(), other = "may be shadowed")
         assertContains(charSequence = result.warnings.single(), other = "example.Source.asTarget")
-        assertContains(charSequence = result.warnings.single(), other = "example.MapperModule.map")
+        assertContains(charSequence = result.warnings.single(), other = "Mapper: MapperModule.map")
         assertContains(charSequence = result.warnings.single(), other = "import alias")
         assertTrue(actual = workingDirectory.resolve("output/kotlin/example/SourceMapper.kt").exists())
     }
@@ -643,7 +643,7 @@ class MappingShadowingDiagnosticTest {
         assertContains(charSequence = result.warnings.single(), other = "Generated mapping extension")
         assertContains(charSequence = result.warnings.single(), other = "may be shadowed")
         assertContains(charSequence = result.warnings.single(), other = "example.Source.asTarget")
-        assertContains(charSequence = result.warnings.single(), other = "example.MapperModule.map")
+        assertContains(charSequence = result.warnings.single(), other = "Mapper: MapperModule.map")
         assertContains(charSequence = result.warnings.single(), other = "import alias")
         assertTrue(actual = workingDirectory.resolve("output/kotlin/example/SourceMapper.kt").exists())
     }
@@ -681,7 +681,7 @@ class MappingShadowingDiagnosticTest {
         assertContains(charSequence = result.warnings.single(), other = "Generated mapping extension")
         assertContains(charSequence = result.warnings.single(), other = "may be shadowed")
         assertContains(charSequence = result.warnings.single(), other = "example.Source.asTarget")
-        assertContains(charSequence = result.warnings.single(), other = "example.MapperModule.map")
+        assertContains(charSequence = result.warnings.single(), other = "Mapper: MapperModule.map")
         assertContains(charSequence = result.warnings.single(), other = "import alias")
         assertTrue(actual = workingDirectory.resolve("output/kotlin/example/SourceMapper.kt").exists())
     }
@@ -1084,7 +1084,7 @@ class MappingShadowingDiagnosticTest {
         assertContains(charSequence = result.warnings.single(), other = "Generated mapping extension")
         assertContains(charSequence = result.warnings.single(), other = "may be shadowed")
         assertContains(charSequence = result.warnings.single(), other = "example.Source.asTarget")
-        assertContains(charSequence = result.warnings.single(), other = "example.MapperModule.map")
+        assertContains(charSequence = result.warnings.single(), other = "Mapper: MapperModule.map")
         assertContains(charSequence = result.warnings.single(), other = "import alias")
         assertTrue(actual = workingDirectory.resolve("output/kotlin/example/SourceMapper.kt").exists())
     }
@@ -1122,7 +1122,7 @@ class MappingShadowingDiagnosticTest {
         assertContains(charSequence = result.warnings.single(), other = "Generated mapping extension")
         assertContains(charSequence = result.warnings.single(), other = "may be shadowed")
         assertContains(charSequence = result.warnings.single(), other = "example.Source.asTarget")
-        assertContains(charSequence = result.warnings.single(), other = "example.MapperModule.map")
+        assertContains(charSequence = result.warnings.single(), other = "Mapper: MapperModule.map")
         assertContains(charSequence = result.warnings.single(), other = "import alias")
         assertTrue(actual = workingDirectory.resolve("output/kotlin/example/SourceMapper.kt").exists())
     }
@@ -1226,7 +1226,7 @@ class MappingShadowingDiagnosticTest {
         assertContains(charSequence = result.warnings.single(), other = "Generated mapping extension")
         assertContains(charSequence = result.warnings.single(), other = "may be shadowed")
         assertContains(charSequence = result.warnings.single(), other = "example.Source.asTarget")
-        assertContains(charSequence = result.warnings.single(), other = "example.MapperModule.map")
+        assertContains(charSequence = result.warnings.single(), other = "Mapper: MapperModule.map")
         assertContains(charSequence = result.warnings.single(), other = "import alias")
         assertTrue(actual = workingDirectory.resolve("output/kotlin/example/SourceMapper.kt").exists())
     }
@@ -1298,7 +1298,7 @@ class MappingShadowingDiagnosticTest {
         assertContains(charSequence = result.warnings.single(), other = "Generated mapping extension")
         assertContains(charSequence = result.warnings.single(), other = "may be shadowed")
         assertContains(charSequence = result.warnings.single(), other = "example.Source.asTarget")
-        assertContains(charSequence = result.warnings.single(), other = "example.MapperModule.map")
+        assertContains(charSequence = result.warnings.single(), other = "Mapper: MapperModule.map")
         assertContains(charSequence = result.warnings.single(), other = "import alias")
         assertTrue(actual = workingDirectory.resolve("output/kotlin/example/SourceMapper.kt").exists())
     }

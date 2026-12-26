@@ -32,6 +32,7 @@ import io.github.jacksever.automapper.processor.resolver.MappingTypeResolver
  * Contexts and their KSP symbols are never retained between processing rounds.
  *
  * @property types shared resolver for the current round
+ * @property targetType destination of the generated function
  * @property receiverType implicit extension receiver available during conversion
  * @property function original mapper declaration used for diagnostics and opt-in propagation
  * @property runtimeParameterNames names of the runtime parameters in the generated declaration
@@ -40,12 +41,18 @@ import io.github.jacksever.automapper.processor.resolver.MappingTypeResolver
  */
 internal class MappingContext(
     val types: MappingTypeResolver,
+    val targetType: KSType,
     val receiverType: KSType,
     val function: KSFunctionDeclaration,
     val runtimeParameterNames: List<String>,
     val typeParameters: TypeParameterResolver,
     val contextParameters: List<ContextParameterDefinition>,
 ) {
+
+    /**
+     * Tracks the current target property path for diagnostics within this mapping function.
+     */
+    val path = MappingPath()
 
     /**
      * Resolves implicit arguments available to generated converter calls.
