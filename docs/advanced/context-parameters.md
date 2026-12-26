@@ -58,7 +58,7 @@ internal fun ItemDto.asItem(): Item = Item(
 )
 ```
 
-The actual generated code may import converter functions and call them without the owner qualifier. Supply the dependency using a Kotlin context scope:
+Supply the dependency using a Kotlin context scope.
 
 ```kotlin title="Call the generated extensions"
 val format = NumberFormat(prefix = "qty:")

@@ -19,7 +19,6 @@ package io.github.jacksever.automapper.processor.builder
 import com.google.devtools.ksp.processing.KSPLogger
 import com.google.devtools.ksp.symbol.KSType
 import com.squareup.kotlinpoet.CodeBlock
-import com.squareup.kotlinpoet.MemberName
 import com.squareup.kotlinpoet.joinToCode
 import com.squareup.kotlinpoet.ksp.toClassName
 import com.squareup.kotlinpoet.ksp.toTypeName
@@ -30,7 +29,8 @@ import io.github.jacksever.automapper.processor.model.ResolvedConverter
  * Renders an invocation of the selected converter with any required explicit call types.
  *
  * Null adaptation and fallback handling belong to the caller. This builder only renders
- * the member, generic arguments, and input expression resolved for that invocation.
+ * the resolved invocation. Qualifying the call with its owner prevents a source model
+ * method with the same name from intercepting the conversion.
  */
 internal object ConverterCallBuilder {
 
@@ -55,10 +55,6 @@ internal object ConverterCallBuilder {
             converter = converter,
             sourceType = sourceType,
         )
-        val member = MemberName(
-            enclosingClassName = converter.definition.owner.toClassName(),
-            simpleName = converter.definition.function.simpleName.asString(),
-        )
         val arguments = call.typeArguments.map { type ->
             CodeBlock.of("%T", type.toTypeName(typeParamResolver = context.typeParameters))
         }
@@ -75,6 +71,12 @@ internal object ConverterCallBuilder {
             )
         } ?: argument
 
-        return CodeBlock.of("%M%L(%L)", member, typeArguments, input)
+        return CodeBlock.of(
+            "%T.%N%L(%L)",
+            converter.definition.owner.toClassName(),
+            converter.definition.function.simpleName.asString(),
+            typeArguments,
+            input,
+        )
     }
 }

@@ -118,7 +118,7 @@ class AnnotationIdentityTest {
 
         val generated = workingDirectory.resolve("output/kotlin/example/SourceMapper.kt").readText()
 
-        assertContains(charSequence = generated, other = "amount = scale(amount)")
+        assertContains(charSequence = generated, other = "amount = Converters.scale(amount)")
         assertFalse(actual = "fun Target.asSource(" in generated)
     }
 }

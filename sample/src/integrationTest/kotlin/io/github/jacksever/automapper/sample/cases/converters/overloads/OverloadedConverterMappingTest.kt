@@ -250,4 +250,28 @@ internal class OverloadedConverterMappingTest {
         // Then
         assertEquals(expected = 2100L, actual = target.amount)
     }
+
+    @Test
+    fun `test model method cannot intercept a scalar converter`() {
+        // Given
+        val source = PriceSource(amount = 7, items = emptyList())
+
+        // When
+        val target = source.asPriceTarget()
+
+        // Then
+        assertEquals(expected = 700L, actual = target.amount)
+    }
+
+    @Test
+    fun `test model method cannot intercept a collection element converter`() {
+        // Given
+        val source = PriceSource(amount = 0, items = listOf(2, 7))
+
+        // When
+        val target = source.asPriceTarget()
+
+        // Then
+        assertEquals(expected = listOf(200L, 700L), actual = target.items)
+    }
 }

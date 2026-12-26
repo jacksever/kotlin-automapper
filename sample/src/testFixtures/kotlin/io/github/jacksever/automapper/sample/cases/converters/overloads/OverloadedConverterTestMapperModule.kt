@@ -65,4 +65,7 @@ internal interface OverloadedConverterTestMapperModule {
     @AutoMapper(reversible = false, converters = [WiderContextOverloadedConverter::class])
     context(scale: OverloadScale)
     fun widerContextMapper(source: ContextOverloadSource): WiderContextOverloadTarget
+
+    @AutoMapper(reversible = false, converters = [CentsConverter::class])
+    fun priceMapper(source: PriceSource): PriceTarget
 }
