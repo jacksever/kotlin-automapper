@@ -53,6 +53,10 @@ Missing required nested targets can be constructed from flat source properties. 
 
 Automatic container transformations support list/set elements and map keys/values, including mutable targets. Map key collisions retain the last value in source iteration order; see [map semantics](../guides/maps.md#collisions-and-iteration-order). Other containers and arbitrary implementations require direct assignability or a converter. Generic declarations do not supply a conversion between unrelated type variables; projected targets must have constructible arguments, and sealed leaf parameters must be inferable from the root.
 
+## Model methods can take precedence
+
+An applicable model method has priority over a same-named generated extension, including inside generated nested mapping calls. The processor warns about potential shadowing but preserves the existing extension names and Kotlin dispatch behavior. Use a distinct model method name or an import alias for explicit calls; use a registered converter with that alias for nested mapping. See [member-shadowing examples](generated-code.md#model-members-shadowing-extensions).
+
 ## Defaults and converters
 
 [Character defaults](../advanced/default-values.md#character-defaults) accept one UTF-16 code unit, optionally enclosed in one pair of single quotes. Kotlin string escapes are decoded once by Kotlin, and the processor emits an escaped character literal. A supplementary character requiring two code units needs a String target.
