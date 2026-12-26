@@ -355,4 +355,18 @@ internal class OverloadedConverterMappingTest {
         // Then
         assertEquals(expected = 700L, actual = target.amount)
     }
+
+    @Test
+    fun `test override with inherited default cannot intercept the annotated converter`() {
+        // Given
+        val source = InheritedDefaultSource(amount = 7)
+
+        // When
+        val direct = InheritedDefaultConverter.scale(amount = source.amount)
+        val target = source.asDefaultArgumentOverloadTarget()
+
+        // Then
+        assertEquals(expected = 49L, actual = direct)
+        assertEquals(expected = 700L, actual = target.amount)
+    }
 }

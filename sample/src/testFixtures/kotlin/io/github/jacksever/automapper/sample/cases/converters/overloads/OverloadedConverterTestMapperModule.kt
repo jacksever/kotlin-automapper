@@ -88,4 +88,7 @@ internal interface OverloadedConverterTestMapperModule {
 
     @AutoMapper(reversible = false, converters = [PriceRules.Cents::class])
     fun nestedPriceMapper(source: NestedPriceSource): NestedPriceTarget
+
+    @AutoMapper(reversible = false, converters = [InheritedDefaultConverter::class])
+    fun inheritedDefaultMapper(source: InheritedDefaultSource): DefaultArgumentOverloadTarget
 }
