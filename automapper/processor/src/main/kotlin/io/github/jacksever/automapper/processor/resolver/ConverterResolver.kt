@@ -114,6 +114,33 @@ internal class ConverterResolver(
     }
 
     /**
+     * Keeps candidates that no other applicable converter outranks, in registration order.
+     * Unrelated signatures can both be more specific than the same fallback.
+     */
+    fun mostSpecific(candidates: List<ResolvedConverter>): List<ResolvedConverter> {
+        if (candidates.size < 2) return candidates
+
+        return candidates.filter { candidate ->
+            candidates.none { alternative ->
+                alternative !== candidate && alternative.isMoreSpecificThan(other = candidate)
+            }
+        }
+    }
+
+    /**
+     * Compares both input and output types. Equivalent types alone cannot break a tie.
+     */
+    private fun ResolvedConverter.isMoreSpecificThan(other: ResolvedConverter): Boolean {
+        if (from == other.from && to == other.to) {
+            return isMoreSpecific(first = definition, second = other.definition)
+        }
+
+        if (!other.from.isAssignableFrom(that = from) || !other.to.isAssignableFrom(that = to)) return false
+
+        return !from.isAssignableFrom(that = other.from) || !to.isAssignableFrom(that = other.to)
+    }
+
+    /**
      * Compares generic declarations before substitution erases their differences.
      *
      * A pattern is more specific when the other converter accepts it, but the reverse match fails.

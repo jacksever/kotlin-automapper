@@ -50,6 +50,12 @@ class ConverterRegistrationDiagnosticTest {
             data class Source(val items: Map<String, List<Int>>)
             data class Target(val items: Map<String, List<Long>>)
 
+            object Fallback {
+
+                @AutoConverter
+                fun convert(value: Any): Long = 1L
+            }
+
             object Rates {
 
                 @AutoConverter
@@ -59,7 +65,7 @@ class ConverterRegistrationDiagnosticTest {
                 fun second(value: Comparable<Int>): Long = value.compareTo(0).toLong()
             }
 
-            @AutoMapperModule(converters = [Rates::class])
+            @AutoMapperModule(converters = [Fallback::class, Rates::class])
             internal interface MapperModule {
 
                 @AutoMapper(reversible = false)
@@ -81,7 +87,53 @@ class ConverterRegistrationDiagnosticTest {
         assertContains(charSequence = warning, other = "Property: Target.items[value][]")
         assertContains(charSequence = warning, other = "Selected: example.Rates.first(Number)")
         assertContains(charSequence = warning, other = "Other candidates: example.Rates.second(Comparable<Int>)")
+        assertFalse(actual = "Fallback" in warning)
         assertContains(charSequence = generated, other = "Rates.first(")
+    }
+
+    @Test
+    fun `test exact input resolves competing converters without a warning`() {
+        // Given
+        val source = """
+            package example
+
+            import io.github.jacksever.automapper.annotation.AutoConverter
+            import io.github.jacksever.automapper.annotation.AutoMapper
+            import io.github.jacksever.automapper.annotation.AutoMapperModule
+
+            data class Source(val id: Int)
+            data class Target(val id: Long)
+
+            object Rates {
+
+                @AutoConverter
+                fun numeric(value: Number): Long = 1L
+
+                @AutoConverter
+                fun comparable(value: Comparable<Int>): Long = 2L
+
+                @AutoConverter
+                fun exact(value: Int): Long = 3L
+            }
+
+            @AutoMapperModule(converters = [Rates::class])
+            internal interface MapperModule {
+
+                @AutoMapper(reversible = false)
+                fun map(source: Source): Target
+            }
+            """.trimIndent()
+
+        // When
+        val result = processSource(workingDirectory = workingDirectory, source = source)
+
+        // Then
+        assertEquals(expected = KotlinSymbolProcessing.ExitCode.OK, actual = result.exitCode)
+        assertEquals(expected = emptyList(), actual = result.warnings)
+
+        val generated = workingDirectory.resolve("output/kotlin/example/SourceMapper.kt").readText()
+
+        assertContains(charSequence = generated, other = "id = Rates.exact(id)")
     }
 
     @Test

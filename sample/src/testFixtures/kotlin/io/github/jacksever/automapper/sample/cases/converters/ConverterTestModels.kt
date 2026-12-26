@@ -129,3 +129,18 @@ data class CustomUnitTarget(val value: Unit) {
  * Used for testing a collection result containing Unit elements
  */
 data class UnitCollectionTarget(val value: List<Unit>)
+
+/**
+ * Supplies a value accepted by both Number and Comparable<Int>.
+ */
+data class ConverterPrioritySource(val value: Int)
+
+/**
+ * Captures the result when Number precedes Comparable<Int>.
+ */
+data class NumberPriorityTarget(val value: Long)
+
+/**
+ * Captures the result when Comparable<Int> precedes Number.
+ */
+data class ComparablePriorityTarget(val value: Long)

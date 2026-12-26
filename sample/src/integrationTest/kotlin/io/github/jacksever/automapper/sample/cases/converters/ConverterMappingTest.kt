@@ -249,4 +249,18 @@ class ConverterMappingTest {
         // Then
         assertEquals(expected = UnitCollectionTarget(value = listOf(Unit, Unit)), actual = target)
     }
+
+    @Test
+    fun `test registration order breaks ties only between the most specific converters`() {
+        // Given
+        val source = ConverterPrioritySource(value = 7)
+
+        // When
+        val numberFirst = source.asNumberPriorityTarget()
+        val comparableFirst = source.asComparablePriorityTarget()
+
+        // Then
+        assertEquals(expected = 2L, actual = numberFirst.value)
+        assertEquals(expected = 3L, actual = comparableFirst.value)
+    }
 }
