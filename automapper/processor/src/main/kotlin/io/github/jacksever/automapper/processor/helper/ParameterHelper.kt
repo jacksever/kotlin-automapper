@@ -56,7 +56,7 @@ internal object ParameterHelper {
 
     /**
      * Builds a list of constructor parameter assignments as [CodeBlock]s for the target class
-     * based on properties from the source class, applying custom mappings
+     * based on properties from the source class, applying custom mappings.
      *
      * @param logger KSP logger
      * @param source resolved source type
@@ -75,7 +75,7 @@ internal object ParameterHelper {
         defaultValues: List<DefaultValue> = emptyList(),
         converters: List<ConverterDefinition> = emptyList(),
         propertyMappings: List<PropertyMapping> = emptyList(),
-    ): List<CodeBlock> {
+    ): List<CodeBlock> = context.construction.construct(type = target.type) {
         val targetConstructor = target.declaration.primaryConstructor
             ?: throw MappingException(
                 message = "Target class ${target.declaration.simpleName.asString()} must have a primary constructor",
@@ -91,7 +91,7 @@ internal object ParameterHelper {
 
         val defaultValuesByName = defaultValues.associateBy { value -> value.property }
 
-        return targetConstructor.parameters.mapNotNull { targetParameter ->
+        targetConstructor.parameters.mapNotNull { targetParameter ->
             val targetParameterName = checkNotNull(value = targetParameter.name?.asString()) {
                 "Unnamed constructor parameter in ${target.declaration.simpleName.asString()}"
             }
@@ -237,7 +237,7 @@ internal object ParameterHelper {
             indent()
             parameters
                 .filter { expression -> expression.isNotEmpty() }
-                .forEach { parameter -> addStatement("%L,", parameter) }
+                .forEach { parameter -> add("%L,\n", parameter) }
             unindent()
             add(")")
         }

@@ -55,6 +55,11 @@ internal class MappingContext(
     val path = MappingPath()
 
     /**
+     * Tracks active constructor calls independently for each mapping direction.
+     */
+    val construction = NestedConstructionGuard()
+
+    /**
      * Resolves implicit arguments available to generated converter calls.
      */
     val contextParameterResolver = ContextParameterResolver(
