@@ -30,8 +30,10 @@ import io.github.jacksever.automapper.processor.collector.MapperFileCollectorImp
 import io.github.jacksever.automapper.processor.exception.MappingException
 import io.github.jacksever.automapper.processor.model.MapperDefinition
 import io.github.jacksever.automapper.processor.model.MapperFileDefinition
+import io.github.jacksever.automapper.processor.model.ResolvedMapperFile
 import io.github.jacksever.automapper.processor.resolver.MappingTypeResolver
 import io.github.jacksever.automapper.processor.validator.MapperFileValidator
+import io.github.jacksever.automapper.processor.validator.MappingSignatureValidator
 
 /**
  * Generates mapper files for the modules ready in the current KSP round.
@@ -39,7 +41,7 @@ import io.github.jacksever.automapper.processor.validator.MapperFileValidator
 internal interface MapperFileGenerator {
 
     /**
-     * Checks file ownership before building and writing active source groups.
+     * Checks file ownership and package signatures before writing active source groups.
      *
      * @param resolver resolver belonging to the current KSP round
      * @param modules valid modules returned by the annotation query
@@ -56,7 +58,7 @@ internal interface MapperFileGenerator {
  * Owns source group collection, output validation, file assembly, and dependency-aware writes.
  *
  * Collection and ownership state contain only string identifiers between KSP rounds.
- * Builders receive current-round symbols, while only active groups with unique paths are written.
+ * Builders receive current-round symbols, while only active groups with unique paths and signatures are written.
  *
  * @property logger logger shared with collection, validation, and file assembly
  * @property codeGenerator KSP output writer for the current processor invocation
@@ -68,7 +70,15 @@ internal class MapperFileGeneratorImpl(
     MapperFileBuilder by MapperFileBuilderImpl(logger = logger),
     MapperFileCollector by MapperFileCollectorImpl(logger = logger) {
 
+    /**
+     * Tracks output paths across rounds of this compilation.
+     */
     private val fileValidator = MapperFileValidator(logger = logger)
+
+    /**
+     * Tracks extensions that share a package even when their output paths differ.
+     */
+    private val signatureValidator = MappingSignatureValidator(logger = logger)
 
     override fun generateMapperFiles(
         resolver: Resolver,
@@ -82,65 +92,68 @@ internal class MapperFileGeneratorImpl(
             resolver = resolver,
             apiFeatures = apiFeatures,
         )
-        val conflicts = fileValidator.findConflicts(files = files)
+        val pathConflicts = fileValidator.findConflicts(files = files)
+        val resolved = files
+            .filterNot { file -> file.path in pathConflicts }
+            .mapNotNull { file ->
+                file.reportFailures {
+                    val mappings = resolveMappings(file = file, types = types)
 
-        files
-            .filter { file -> file.module in modules && file.path !in conflicts }
-            .forEach { file -> generateMapper(types = types, file = file) }
-    }
-
-    /**
-     * Builds and writes one mapper file after its output path has passed ownership validation.
-     *
-     * Dependencies retain the originating module, models, and registered converters for KSP
-     * incremental builds.
-     */
-    private fun generateMapper(types: MappingTypeResolver, file: MapperFileDefinition) {
-        val (module, sourceClass, mappers) = file
-        val fileName = file.fileName
-
-        logger.info(message = "AutoMapperProcessor: Generating mapper file '$fileName' for source class '${sourceClass.qualifiedName?.asString()}'")
-
-        runCatching {
-            val fileSpec = buildMapperFile(
-                types = types,
-                module = module,
-                mappers = mappers,
-                fileName = fileName,
-                packageName = file.packageName,
-            )
-
-            val allConverters = mappers.flatMap(transform = MapperDefinition::converters)
-            val dependencies = buildList {
-                add(element = module.containingFile)
-                add(element = sourceClass.containingFile)
-                addAll(elements = mappers.map { definition -> definition.target.declaration.containingFile })
-                addAll(elements = allConverters.map { converter -> converter.function.containingFile })
-                addAll(elements = allConverters.map { converter -> converter.owner.containingFile })
+                    ResolvedMapperFile(file = file, mappings = mappings)
+                }
             }
-                .filterNotNull()
-                .distinct()
-                .toTypedArray()
 
-            writeMapperFile(
-                fileSpec = fileSpec,
-                dependencies = Dependencies(aggregating = false, *dependencies),
-            )
+        val signatureConflicts = signatureValidator.findConflicts(files = resolved)
 
-            logger.info(message = "AutoMapperProcessor: Successfully generated '$fileName'")
-        }.onFailure { throwable ->
-            when (throwable) {
-                is MappingException -> {
-                    logger.error(message = throwable.message, symbol = throwable.symbol ?: module)
-                }
+        resolved.forEach { (file, mappings) ->
+            if (file.module !in modules || file.path in signatureConflicts) return@forEach
 
-                else -> {
-                    logger.error(message = "AutoMapperProcessor: Failed to generate mapper file '$fileName': ${throwable.message}")
-                    throwable.printStackTrace()
-                }
+            file.reportFailures {
+                logger.info(message = "AutoMapperProcessor: Generating mapper file '${file.fileName}' for source class '${file.owner.source}'")
+
+                val spec = buildMapperFile(file = file, types = types, mappings = mappings)
+
+                writeMapperFile(fileSpec = spec, dependencies = file.dependencies())
+                logger.info(message = "AutoMapperProcessor: Successfully generated '${file.fileName}'")
             }
         }
     }
+
+    /**
+     * Tracks the original module, models and converters for incremental generation.
+     */
+    private fun MapperFileDefinition.dependencies(): Dependencies {
+        val allConverters = mappers.flatMap(transform = MapperDefinition::converters)
+        val dependencies = buildList {
+            add(element = module.containingFile)
+            add(element = source.containingFile)
+            addAll(elements = mappers.map { definition -> definition.target.declaration.containingFile })
+            addAll(elements = allConverters.map { converter -> converter.function.containingFile })
+            addAll(elements = allConverters.map { converter -> converter.owner.containingFile })
+        }
+            .filterNotNull()
+            .distinct()
+            .toTypedArray()
+
+        return Dependencies(aggregating = false, *dependencies)
+    }
+
+    /**
+     * Reports failures at either stage without suppressing unrelated source groups.
+     */
+    private inline fun <T> MapperFileDefinition.reportFailures(action: () -> T): T? =
+        try {
+            action()
+        } catch (failure: MappingException) {
+            logger.error(message = failure.message, symbol = failure.symbol ?: module)
+
+            null
+        } catch (failure: Throwable) {
+            logger.error(message = "AutoMapperProcessor: Failed to generate mapper file '$fileName': ${failure.message}")
+            failure.printStackTrace()
+
+            null
+        }
 
     /**
      * Writes the file header separately to leave an empty line before the Kotlin source.

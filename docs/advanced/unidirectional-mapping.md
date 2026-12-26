@@ -237,4 +237,4 @@ Declare two one-way mappings when each direction needs its own defaults, convert
     check(value = restoredTitle == present)
     ```
 
-Publishing replaces null with a title. Editing preserves that title; it cannot recover the original null. Keep automatic reverse generation disabled on both declarations for this pair: duplicate generated signatures can conflict. See [generated names and overloads](../reference/generated-code.md#overloads-and-name-conflicts).
+Publishing replaces null with a title. Editing preserves that title; it cannot recover the original null. Set `reversible = false` on both declarations. Otherwise an automatic reverse can duplicate the explicit mapping in another file. KSP identifies both methods in the [duplicate signature diagnostic](../reference/generated-code.md#duplicate-directions-across-files).

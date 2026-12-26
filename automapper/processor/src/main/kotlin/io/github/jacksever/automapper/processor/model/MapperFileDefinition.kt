@@ -62,3 +62,14 @@ internal data class MapperFileDefinition(
      */
     data class Owner(val module: String, val source: String)
 }
+
+/**
+ * Pairs a source group with its validated directions for this round only.
+ *
+ * @property file source group and its output path
+ * @property mappings file-local overloads including automatic reverse directions
+ */
+internal data class ResolvedMapperFile(
+    val file: MapperFileDefinition,
+    val mappings: List<MappingFunction>,
+)

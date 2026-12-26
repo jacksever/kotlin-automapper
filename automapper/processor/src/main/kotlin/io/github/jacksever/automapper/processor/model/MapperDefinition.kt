@@ -22,12 +22,13 @@ import io.github.jacksever.automapper.annotation.DefaultValue
 import io.github.jacksever.automapper.annotation.PropertyMapping
 
 /**
- * Data model representing a single mapping operation to be generated
+ * Data model representing a single mapping operation to be generated.
  *
  * @property source full source type, including arguments
  * @property target full target type, including arguments
  * @property function original mapper declaration, retained in both mapping directions for source links
  * @property reversible if true, a reverse mapping function will also be generated
+ * @property isReverse whether this direction was generated automatically
  * @property typeParameters type variables required by the mapping signature and their bounds
  * @property defaultValues list of default value mappings for target properties
  * @property converters list of custom converter functions available for this mapping
@@ -39,6 +40,7 @@ internal data class MapperDefinition(
     val target: MappingType,
     val function: KSFunctionDeclaration,
     val reversible: Boolean,
+    val isReverse: Boolean = false,
     val typeParameters: List<KSTypeParameter>,
     val defaultValues: List<DefaultValue>,
     val converters: List<ConverterDefinition>,
@@ -47,19 +49,20 @@ internal data class MapperDefinition(
 ) {
 
     /**
-     * Original method name used in diagnostics and generated JVM overload names
+     * Original method name used in diagnostics and generated JVM overload names.
      */
     val name: String
         get() = function.simpleName.asString()
 
     /**
-     * Builds the reverse mapping with the same generic scope, contexts, and reversed property names
+     * Builds the reverse mapping with the same generic scope, contexts, and reversed property names.
      *
-     * Default values belong to the original target and are not applied to the reverse direction
+     * Default values belong to the original target and are not applied to the reverse direction.
      */
     fun reversed(): MapperDefinition = copy(
         source = target,
         target = source,
+        isReverse = true,
         reversible = false,
         defaultValues = emptyList(),
         propertyMappings = propertyMappings.map { mapping ->
