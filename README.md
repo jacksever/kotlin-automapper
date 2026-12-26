@@ -12,66 +12,134 @@
 [![Kotlin Multiplatform](https://img.shields.io/badge/Kotlin-Multiplatform-7F52FF?logo=kotlin)](https://kotlinlang.org/multiplatform/)
 [![License](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
 
-**Compile-time object and DTO mapping for Kotlin Multiplatform.**
+**Compile-time object and DTO mapping for Kotlin Multiplatform, Android and JVM.**
 
-Declare a mapping once and generate Kotlin extension functions in both directions. Kotlin AutoMapper is a Kotlin object mapper powered by Kotlin Symbol Processing (KSP), built for mapping DTOs, domain models, and entities. Mapping rules stay separate from your models, and the generated code is yours to inspect and debug. No reflection or runtime mapping library is required.
+Declare a mapping once. Use it both ways.
 
-[Documentation](https://jacksever.github.io/kotlin-automapper/) · [Installation](#installation) · [Mapping guides](#mapping-capabilities) · [Releases](https://github.com/jacksever/kotlin-automapper/releases)
+Kotlin AutoMapper uses Kotlin Symbol Processing (KSP) to generate ordinary Kotlin extension functions for DTOs, domain models, and entities. Mapping rules stay separate from your models, and the generated code is yours to inspect and debug. No model annotations, reflection, or runtime mapping library are required.
 
-## See It in Action
+[Quick start](#one-rename-four-functions) · [Installation](#installation) · [Mapping guides](#mapping-guides) · [Documentation](https://jacksever.github.io/kotlin-automapper/) · [Releases](https://github.com/jacksever/kotlin-automapper/releases)
 
-Declare your models and a mapper module:
+## One rename, four functions
+
+Your API calls it `qty`. Your app calls it `quantity`. Every item in an order needs that translation when you load the order and when you save it.
+
+After [installation](#installation), put these models and mapping rules in `src/main/kotlin/example/Orders.kt`:
 
 ```kotlin
 package example
 
 import io.github.jacksever.automapper.annotation.AutoMapper
 import io.github.jacksever.automapper.annotation.AutoMapperModule
+import io.github.jacksever.automapper.annotation.PropertyMapping
 
-data class User(val id: Long, val name: String)
-data class UserDto(val id: Long, val name: String)
+data class Item(
+    val sku: String,
+    val quantity: Int,
+)
+
+data class ItemDto(
+    val qty: Int,
+    val sku: String,
+)
+
+data class Order(
+    val id: Long,
+    val note: String?,
+    val items: List<Item>,
+)
+
+data class OrderDto(
+    val id: Long,
+    val note: String?,
+    val items: List<ItemDto>,
+)
 
 @AutoMapperModule
-internal interface UserMapperModule {
+internal interface OrderMapperModule {
 
     @AutoMapper
-    fun map(source: UserDto): User
+    fun orderMapper(source: OrderDto): Order
+
+    @AutoMapper(
+        propertyMappings = [PropertyMapping(from = "qty", to = "quantity")],
+    )
+    fun itemMapper(source: ItemDto): Item
 }
 ```
 
-KSP generates both directions by default:
-
-```kotlin
-internal fun UserDto.asUser(): User = User(
-    id = id,
-    name = name,
-)
-
-internal fun User.asUserDto(): UserDto = UserDto(
-    id = id,
-    name = name,
-)
-```
-
-Build the project and call the generated extensions:
+Append this `main` function to the same file. Double the quantities for a repeat order: your application uses `quantity`, and the outgoing DTO uses `qty` again.
 
 ```kotlin
 fun main() {
-    val dto = UserDto(id = 1L, name = "Kotlin")
-    val user = dto.asUser()
-    val roundTrip = user.asUserDto()
+    val dto = OrderDto(
+        id = 42L,
+        note = null,
+        items = listOf(ItemDto(qty = 2, sku = "A7")),
+    )
+    val order = dto.asOrder()
 
-    check(roundTrip == dto)
+    val edited = order.copy(
+        items = order.items.map { item ->
+            item.copy(quantity = item.quantity * 2)
+        },
+    )
+
+    val body = edited.asOrderDto()
+
+    check(value = body.items.single().qty == 4)
+    check(value = order.items.single().quantity == 2)
+
+    println(body)
 }
 ```
 
-Generated extensions use the mapper module's package. Their visibility is `internal` for an internal module and `public` otherwise. The interface declares the mappings; no mapper instance is needed.
+Build with `./gradlew build`, then run `main()` from your IDE:
+
+```text
+OrderDto(id=42, note=null, items=[ItemDto(qty=4, sku=A7)])
+```
+
+KSP generates an extension for each direction of each pair. The order functions call the item functions for every element in the list. There is no mapper instance to create.
+
+<details>
+<summary><strong>See all four generated functions</strong></summary>
+
+File headers and KDoc are omitted here.
+
+```kotlin
+internal fun OrderDto.asOrder(): Order = Order(
+    id = id,
+    note = note,
+    items = items.map { value -> value.asItem() },
+)
+
+internal fun Order.asOrderDto(): OrderDto = OrderDto(
+    id = id,
+    note = note,
+    items = items.map { value -> value.asItemDto() },
+)
+
+internal fun ItemDto.asItem(): Item = Item(
+    sku = sku,
+    quantity = qty,
+)
+
+internal fun Item.asItemDto(): ItemDto = ItemDto(
+    qty = quantity,
+    sku = sku,
+)
+```
+
+</details>
+
+**What if the API changes?** If the backend renames `qty` to `units`, update `ItemDto` and change `from = "qty"` to `from = "units"`. Both directions pick up the change. Your domain model and its callers still use `quantity`.
+
+Generated extensions live in the mapper module's package (`example` here). Import them when calling from another package. An `internal` mapper module generates `internal` extensions.
 
 ## Installation
 
-For a Kotlin/JVM project, use a Gradle version catalog.
-
-Add these entries to `gradle/libs.versions.toml`:
+For Kotlin/JVM, use a Gradle version catalog. Add these entries to `gradle/libs.versions.toml`, keeping any existing Kotlin or KSP aliases:
 
 ```toml
 [versions]
@@ -106,54 +174,42 @@ dependencies {
 }
 ```
 
-Place the example above in `src/main/kotlin/Example.kt`, then run `./gradlew build`.
+For Android, keep your existing Android and Kotlin plugin setup and follow the [Android installation instructions](https://jacksever.github.io/kotlin-automapper/setup/#2-configure-the-module). Check the [processor's build-JVM requirement](https://jacksever.github.io/kotlin-automapper/setup/#2-configure-the-module) separately from your application's JVM bytecode target.
 
-For **Android** or **Kotlin Multiplatform**, follow the [installation guide](https://jacksever.github.io/kotlin-automapper/setup/). KMP projects add the annotation dependency to their source sets and configure the processor for each required KSP target, such as `kspJvm` or `kspIosArm64`. Generated extensions are available according to that compilation's KSP source configuration.
+### Kotlin Multiplatform
 
-## Mapping Capabilities
+**Where will you call the extensions?** You can declare the models and mapper interface in `commonMain` with either setup.
 
-| Capability                                  | What it provides                                                                                   | Guide                                                                                                                       |
-|---------------------------------------------|----------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------|
-| Data classes, enums, and sealed hierarchies | Constructor-based object mapping and generated `when` branches                                     | [Basic usage](https://jacksever.github.io/kotlin-automapper/how-to-use/)                                                    |
-| Bidirectional mappings                      | Forward and reverse extensions, with `reversible = false` for one direction                        | [Mapping directions](https://jacksever.github.io/kotlin-automapper/advanced/unidirectional-mapping/)                        |
-| Property renaming                           | Match differently named properties or enum/sealed members                                          | [Property mapping](https://jacksever.github.io/kotlin-automapper/advanced/property-mapping/)                                |
-| Defaults and nullability                    | Inline defaults or runtime parameters for missing values and nullable-to-required mappings         | [Default values](https://jacksever.github.io/kotlin-automapper/advanced/default-values/)                                    |
-| Custom converters                           | Property and collection-element conversions, including generic converter functions                 | [Converters](https://jacksever.github.io/kotlin-automapper/advanced/custom-type-conversion/)                                |
-| Context parameters                          | Caller-supplied dependencies retained on mapping extensions and available to registered converters | [Context parameters](https://jacksever.github.io/kotlin-automapper/advanced/context-parameters/)                            |
-| Nested objects and delegated properties     | Construct nested targets from flat source properties and read properties exposed through `by`      | [Nested object mapping](https://jacksever.github.io/kotlin-automapper/advanced/nested-object-mapping/)                      |
-| Generic types                               | Concrete and open arguments, upper bounds, inherited members, aliases, and supported projections   | [Generic mapping](https://jacksever.github.io/kotlin-automapper/advanced/generic-mapping/)                                  |
-| Collections                                 | Convert elements and construct the requested supported mutable or read-only collection             | [Collections](https://jacksever.github.io/kotlin-automapper/guides/collections/)                                            |
-| Maps and mutable maps                       | Independent key/value conversion, nullable entries, generics, and custom converters                | [Map mapping](https://jacksever.github.io/kotlin-automapper/guides/maps/)                                                   |
+- **From shared code** — use [shared generation](https://jacksever.github.io/kotlin-automapper/platforms/kotlin-multiplatform/#generate-shared-mappers-for-commonmain) with `kspCommonMainMetadata`. Wire the generated directory and its producer into `commonMain`.
+- **From platform code only** — configure [KSP per target](https://jacksever.github.io/kotlin-automapper/platforms/kotlin-multiplatform/#configure-the-targets-you-use), for example `kspJvm` or `kspIosArm64`. Target output alone is invisible to `commonMain`.
+
+Choose one setup for the same declarations to avoid duplicate functions. See the [sample project](sample/README.md) for a shared order mapper used from JVM, JS, iOS and macOS.
+
+The repository's [version catalog](gradle/libs.versions.toml) and [Gradle wrapper](gradle/wrapper/gradle-wrapper.properties) record its current toolchain. Check the [release notes](https://github.com/jacksever/kotlin-automapper/releases) for changes in published versions.
+
+## Mapping guides
+
+| I want to…                                                   | Start here                                                                                                                                                                                             |
+| ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Read an API response without generating a write path         | [One-way mapping](https://jacksever.github.io/kotlin-automapper/advanced/unidirectional-mapping/)                                                                                                      |
+| Rename a field or supply a fallback for `null`               | [Property mapping](https://jacksever.github.io/kotlin-automapper/advanced/property-mapping/) · [Defaults](https://jacksever.github.io/kotlin-automapper/advanced/default-values/)                      |
+| Parse an ID or pass in a currency                            | [Custom converters](https://jacksever.github.io/kotlin-automapper/advanced/custom-type-conversion/) · [Context parameters](https://jacksever.github.io/kotlin-automapper/advanced/context-parameters/) |
+| Convert list elements, map keys or values                    | [Collections](https://jacksever.github.io/kotlin-automapper/guides/collections/) · [Maps](https://jacksever.github.io/kotlin-automapper/guides/maps/)                                                  |
+| Map enum entries or sealed variants                          | [Enums and sealed hierarchies](https://jacksever.github.io/kotlin-automapper/guides/enums-and-sealed/)                                                                                                 |
+| Build a nested object from flat fields or map a generic page | [Nested objects](https://jacksever.github.io/kotlin-automapper/advanced/nested-object-mapping/) · [Generics](https://jacksever.github.io/kotlin-automapper/advanced/generic-mapping/)                  |
 
 Custom converters take precedence over built-in conversions. Required `@OptIn` markers from the converters actually used are propagated to generated functions.
 
-## Why Kotlin AutoMapper?
+## When to go one way
 
-- **Keep mapping rules separate from your models.** Mapper modules hold property mappings, defaults, and converter registration.
-- **Use regular Kotlin functions.** Generated extensions work with normal imports, code navigation, and debugging.
-- **Catch mapping problems during the build.** The processor reports unsupported definitions and missing required conversions.
-- **Keep runtime mapping infrastructure out of your application.** Generated code uses constructor calls, property access, and configured conversions.
+A simple rename can work in both directions. A fallback like `null → "Guest"` loses information. Use `@AutoMapper(reversible = false)` when the reverse transformation would need to guess.
 
-Generated code keeps Kotlin's runtime behavior: `String.toInt()` can fail, a nullable-to-required mapping without a configured fallback uses `!!`, and custom converters can throw. Configure defaults and converters to match your data.
+A nullable source mapped to a required value without a fallback can generate `!!`. Parsing and custom converters can also throw. [Check the mapping limits](https://jacksever.github.io/kotlin-automapper/reference/limitations/) before choosing defaults for untrusted input.
 
-## Platforms and Toolchain
+## Have a mapping we missed?
 
-The annotation module declares JVM, JavaScript, Wasm JS/WASI, iOS, macOS, watchOS, tvOS, and Linux targets. Kotlin Android projects consume the JVM artifact. The KSP processor runs on the JVM during the build; configure KSP for the target compilations where you need generated mappings.
+[Share a small example](https://github.com/jacksever/kotlin-automapper/issues/new) with your two model types, the result you expect and your target platform. If the generated Kotlin surprised you, include that snippet too. Please remove private data.
 
-The repository's [version catalog](gradle/libs.versions.toml) records the Kotlin and KSP versions used by this branch. The [Gradle wrapper](gradle/wrapper/gradle-wrapper.properties) defines its Gradle version. See the [installation guide](https://jacksever.github.io/kotlin-automapper/setup/#2-configure-the-module) for the published processor's build-JVM requirement. Generated mapping functions are compiled with your application's JVM target.
+Explore the [sample module](sample) and its [behavior tests](sample/README.md#find-a-test-case) for more complete mapping scenarios.
 
-See the [release notes](https://github.com/jacksever/kotlin-automapper/releases) for the toolchain changes in published versions.
-
-## Examples and Contributing
-
-Explore the [sample module](sample) for API-to-domain mappings, nested collections, and context-aware converters. The [behavior tests](sample/README.md#find-a-test-case) cover mapping results, including generics, collections, nullability, and custom converters.
-
-```shell
-./gradlew :sample:jvmTest :automapper:processor:test
-```
-
-[Report a bug or request a feature](https://github.com/jacksever/kotlin-automapper/issues) or read the [contributing guide](CONTRIBUTING.md).
-
-## License
-
-Kotlin AutoMapper is licensed under [Apache License 2.0](LICENSE).
+[Contributing](CONTRIBUTING.md) · [Apache License 2.0](LICENSE)
