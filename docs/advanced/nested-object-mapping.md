@@ -122,7 +122,21 @@ This happens when the target's required `details` parameter has no matching sour
 
     The reverse direction cannot automatically read `details.id` as a top-level `id`. Use `reversible = false`, expose readable delegated properties, or define a converter for the reverse transformation. String paths such as `"details.id"` are not supported property rules.
 
-Outer `propertyMappings` and `defaultValues` are not automatically forwarded to this nested constructor step. Use constructor defaults or explicit nested conversion when a nested object needs its own policy. Registered converters and declared context dependencies remain available during construction. Recursive or otherwise unconstructible graphs should use explicit converters.
+Outer `propertyMappings` and `defaultValues` are not automatically forwarded to this nested constructor step. Use constructor defaults or explicit nested conversion when a nested object needs its own policy. Registered converters and declared context dependencies remain available during construction.
+
+### Recursive constructor paths
+
+A recursive model works when the mapper can supply a value that ends the chain. For example, mapping a flat source with only an `id` to the following target sets `next` to `null`:
+
+```kotlin
+data class Node(val id: Int, val next: Node?)
+```
+
+If `next` is required and has type `Node`, the mapper would have to construct another `Node` indefinitely. KSP reports `Recursive nested construction` at `Node.next`. Supply the missing value through a source property, a constructor default or a [runtime parameter](default-values.md).
+
+The check applies to each constructor path separately. Two sibling properties can use the same type. A finite chain such as `Box<Box<Node>>` also works because each step has different type arguments.
+
+Automatic construction allows **32 nested constructors per path**, excluding the root. This stops growing types such as `Chain<T>(val next: Chain<List<T>>)` even when no exact type repeats. For deeper models, supply a prebuilt nested value or split the mapping into smaller steps.
 
 ## Pass context to a nested mapper
 
