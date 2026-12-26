@@ -125,6 +125,8 @@ Identical copies of a rule are duplicates too. The processor does not use first-
 
 For sealed mappings, a shared property rule must apply to at least one actual source/target leaf pair. It need not apply to every leaf: a rename used by a data-class leaf can coexist with object leaves and unrelated class leaves. A source name in one pair and a target name found only in another pair do not make a valid rule. Variant and property rules retain the [shared namespace](../guides/enums-and-sealed.md#rename-a-variant-or-a-leaf-property) described in the sealed guide.
 
+The processor rejects a [shared rename](../guides/enums-and-sealed.md#shared-property-renames) when a leaf lacks the requested source property but already has a property matching the target parameter. A default value or a nullable target could otherwise hide the lost value.
+
 Rules are names, not property-path expressions: `from = "address.city"` does not traverse nested objects. Use [nested mapping](nested-object-mapping.md) or a converter for structural transformations.
 
 ### One source property can populate several targets

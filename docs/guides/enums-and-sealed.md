@@ -200,6 +200,18 @@ The reverse extension flips both kinds of name rules and selects conversions for
 
 Explicit variant and property rules are [validated before generation](../advanced/property-mapping.md#validation-of-explicit-rules). A shared property rule must match at least one mapped leaf pair, but does not need to apply to every leaf. Each source variant may have one rename; each target constructor property may have one explicit source assignment.
 
+### Shared property renames
+
+Suppose you declare `PropertyMapping(from = "old", to = "name")` for a sealed hierarchy. The processor checks how the rule affects each matched pair in each generated direction.
+
+| Source leaf             | Target constructor                       | Result                                                   |
+|-------------------------|------------------------------------------|----------------------------------------------------------|
+| `Legacy(old = "Ada")`   | `Legacy(name: String)`                   | Copies `"Ada"` from `old`.                               |
+| `Current(name = "Bob")` | `Current(name: String? = null)`          | Processing fails because the rule would discard `"Bob"`. |
+| `Pending(id = 7)`       | `Pending(id: Int, name: String? = null)` | Copies `id` and uses the constructor default for `name`. |
+
+If you control the models, expose a consistent property name on both source variants and remove the shared rename. Otherwise, declare separate leaf mappers and dispatch with a Kotlin `when` expression. If the conflict occurs only in the reverse direction, use `reversible = false` when you only need the forward mapping.
+
 ### Missing variants
 
 A source leaf without a matching target leaf causes a **processing error**, unlike a missing enum entry. Extra target leaves are only a problem for a direction that needs to map them. Disable reverse generation if only the forward subset mapping is meaningful.

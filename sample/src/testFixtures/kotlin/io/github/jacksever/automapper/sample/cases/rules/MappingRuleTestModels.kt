@@ -115,6 +115,11 @@ internal sealed interface RuleSealedSource {
      * Maps without consuming the class leaf's property rules or defaults.
      */
     data object Idle : RuleSealedSource
+
+    /**
+     * Supplies only an identifier so the shared fallback can provide the name.
+     */
+    data class Pending(val id: Int) : RuleSealedSource
 }
 
 /**
@@ -134,6 +139,11 @@ internal sealed interface RuleSealedTarget {
      * Matches by name without consuming unrelated property rules.
      */
     data object Idle : RuleSealedTarget
+
+    /**
+     * Receives the default name when the source has neither label nor name.
+     */
+    data class Pending(val id: Int, val name: String) : RuleSealedTarget
 }
 
 /**

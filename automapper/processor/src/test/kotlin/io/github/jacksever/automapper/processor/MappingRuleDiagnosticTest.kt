@@ -668,6 +668,147 @@ class MappingRuleDiagnosticTest {
     }
 
     @Test
+    fun `test sealed rename cannot hide a matching property behind a constructor default`() {
+        // Given
+        val source = """
+            package example
+
+            import io.github.jacksever.automapper.annotation.AutoMapper
+            import io.github.jacksever.automapper.annotation.AutoMapperModule
+            import io.github.jacksever.automapper.annotation.PropertyMapping
+
+            sealed interface Source {
+                data class First(val old: String) : Source
+                data class Second(val name: String) : Source
+            }
+
+            sealed interface Target {
+                data class First(val name: String) : Target
+                data class Second(val name: String? = null) : Target
+            }
+
+            @AutoMapperModule
+            internal interface MapperModule {
+
+                @AutoMapper(
+                    reversible = false,
+                    propertyMappings = [PropertyMapping(from = "old", to = "name")],
+                )
+                fun map(source: Source): Target
+            }
+            """
+
+        // When
+        val result = processSource(workingDirectory = workingDirectory, source = source)
+
+        // Then
+        assertEquals(expected = KotlinSymbolProcessing.ExitCode.PROCESSING_ERROR, actual = result.exitCode)
+        assertEquals(expected = emptyList(), actual = result.warnings)
+
+        val error = result.errors.single()
+        assertContains(charSequence = error, other = "PropertyMapping(from = 'old', to = 'name')")
+        assertContains(charSequence = error, other = "would ignore source property 'name'")
+        assertContains(charSequence = error, other = "example.Source.Second -> example.Target.Second")
+        assertContains(charSequence = error, other = "example.MapperModule.map")
+        assertFalse(actual = workingDirectory.resolve("output/kotlin/example/SourceMapper.kt").exists())
+    }
+
+    @Test
+    fun `test sealed rename cannot hide a matching property behind implicit null`() {
+        // Given
+        val source = """
+            package example
+
+            import io.github.jacksever.automapper.annotation.AutoMapper
+            import io.github.jacksever.automapper.annotation.AutoMapperModule
+            import io.github.jacksever.automapper.annotation.PropertyMapping
+
+            sealed interface Source {
+                data class First(val old: String) : Source
+                data class Second(val name: String) : Source
+            }
+
+            sealed interface Target {
+                data class First(val name: String) : Target
+                data class Current(val name: String?) : Target
+            }
+
+            @AutoMapperModule
+            internal interface MapperModule {
+
+                @AutoMapper(
+                    reversible = false,
+                    propertyMappings = [
+                        PropertyMapping(from = "Second", to = "Current"),
+                        PropertyMapping(from = "old", to = "name"),
+                    ],
+                )
+                fun map(source: Source): Target
+            }
+            """
+
+        // When
+        val result = processSource(workingDirectory = workingDirectory, source = source)
+
+        // Then
+        assertEquals(expected = KotlinSymbolProcessing.ExitCode.PROCESSING_ERROR, actual = result.exitCode)
+        assertEquals(expected = emptyList(), actual = result.warnings)
+
+        val error = result.errors.single()
+        assertContains(charSequence = error, other = "PropertyMapping(from = 'old', to = 'name')")
+        assertContains(charSequence = error, other = "would ignore source property 'name'")
+        assertContains(charSequence = error, other = "example.Source.Second -> example.Target.Current")
+        assertContains(charSequence = error, other = "example.MapperModule.map")
+        assertFalse(actual = workingDirectory.resolve("output/kotlin/example/SourceMapper.kt").exists())
+    }
+
+    @Test
+    fun `test reverse sealed rename cannot hide a matching property`() {
+        // Given
+        val source = """
+            package example
+
+            import io.github.jacksever.automapper.annotation.AutoMapper
+            import io.github.jacksever.automapper.annotation.AutoMapperModule
+            import io.github.jacksever.automapper.annotation.PropertyMapping
+
+            sealed interface Source {
+                data class First(val old: String) : Source
+                data class Second(val old: String? = null) : Source
+            }
+
+            sealed interface Target {
+                data class First(val name: String) : Target
+                data class Second(val old: String) : Target
+            }
+
+            @AutoMapperModule
+            internal interface MapperModule {
+
+                @AutoMapper(
+                    reversible = true,
+                    propertyMappings = [PropertyMapping(from = "old", to = "name")],
+                )
+                fun map(source: Source): Target
+            }
+            """
+
+        // When
+        val result = processSource(workingDirectory = workingDirectory, source = source)
+
+        // Then
+        assertEquals(expected = KotlinSymbolProcessing.ExitCode.PROCESSING_ERROR, actual = result.exitCode)
+        assertEquals(expected = emptyList(), actual = result.warnings)
+
+        val error = result.errors.single()
+        assertContains(charSequence = error, other = "PropertyMapping(from = 'name', to = 'old')")
+        assertContains(charSequence = error, other = "would ignore source property 'old'")
+        assertContains(charSequence = error, other = "example.Target.Second -> example.Source.Second")
+        assertContains(charSequence = error, other = "example.MapperModule.map")
+        assertFalse(actual = workingDirectory.resolve("output/kotlin/example/SourceMapper.kt").exists())
+    }
+
+    @Test
     fun `test automatic reverse mapping rejects conflicting property assignments`() {
         // Given
         val source = """
