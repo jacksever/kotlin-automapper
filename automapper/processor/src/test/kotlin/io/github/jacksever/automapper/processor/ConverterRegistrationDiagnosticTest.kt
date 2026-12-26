@@ -352,23 +352,7 @@ class ConverterRegistrationDiagnosticTest {
         // Given
         val dependency =
             createConverterJar(converterType = BinaryOverloadedAmountConverter::class.java)
-        val source = """
-            package example
-
-            import io.github.jacksever.automapper.annotation.AutoMapper
-            import io.github.jacksever.automapper.annotation.AutoMapperModule
-            import io.github.jacksever.automapper.processor.BinaryOverloadedAmountConverter
-
-            data class Source(val amount: Int)
-            data class Target(val amount: Long)
-
-            @AutoMapperModule(converters = [BinaryOverloadedAmountConverter::class])
-            internal interface MapperModule {
-
-                @AutoMapper(reversible = false)
-                fun map(source: Source): Target
-            }
-            """
+        val source = compiledOverloadSource(owner = "BinaryOverloadedAmountConverter")
 
         // When
         val result = processSource(
@@ -385,6 +369,52 @@ class ConverterRegistrationDiagnosticTest {
 
         assertContains(charSequence = generated, other = "amount = BinaryOverloadedAmountConverter.toCents(amount as Number)")
     }
+
+    @Test
+    fun `test compiled override with inherited default preserves the annotated converter`() {
+        // Given
+        val dependency = createConverterJar(
+            converterType = BinaryInheritedDefaultConverter::class.java,
+            baseType = BinaryBaseRates::class.java,
+        )
+        val source = compiledOverloadSource(owner = "BinaryInheritedDefaultConverter")
+
+        // When
+        val result = processSource(
+            source = source,
+            workingDirectory = workingDirectory,
+            additionalLibraries = listOf(dependency.toFile()),
+        )
+
+        // Then
+        assertEquals(expected = KotlinSymbolProcessing.ExitCode.OK, actual = result.exitCode)
+        assertEquals(expected = emptyList(), actual = result.warnings)
+
+        val generated = workingDirectory.resolve("output/kotlin/example/SourceMapper.kt").readText()
+
+        assertContains(charSequence = generated, other = "amount = BinaryInheritedDefaultConverter.scale(amount as Number)")
+    }
+
+    /**
+     * Maps an integer through a converter loaded from the test JAR.
+     */
+    private fun compiledOverloadSource(owner: String): String = """
+            package example
+
+            import io.github.jacksever.automapper.annotation.AutoMapper
+            import io.github.jacksever.automapper.annotation.AutoMapperModule
+            import io.github.jacksever.automapper.processor.$owner
+
+            data class Source(val amount: Int)
+            data class Target(val amount: Long)
+
+            @AutoMapperModule(converters = [$owner::class])
+            internal interface MapperModule {
+
+                @AutoMapper(reversible = false)
+                fun map(source: Source): Target
+            }
+            """
 
     /**
      * Varies only the registration scope while keeping both converter signatures identical.
@@ -420,20 +450,22 @@ class ConverterRegistrationDiagnosticTest {
         """.trimIndent()
 
     /**
-     * Packages the already compiled fixture so KSP only reads its binary declaration
+     * Packages the converter and its optional base class as binary declarations for KSP.
      */
-    private fun createConverterJar(converterType: Class<*>): Path {
-        val entryName = converterType.name.replace('.', '/') + ".class"
+    private fun createConverterJar(converterType: Class<*>, baseType: Class<*>? = null): Path {
         val dependency = workingDirectory.resolve("shared-converter.jar")
 
         JarOutputStream(dependency.outputStream()).use { jar ->
-            jar.putNextEntry(JarEntry(entryName))
+            listOfNotNull(converterType, baseType).forEach { type ->
+                val entryName = type.name.replace('.', '/') + ".class"
+                jar.putNextEntry(JarEntry(entryName))
 
-            checkNotNull(converterType.getResourceAsStream("/$entryName")).use { input ->
-                input.copyTo(jar)
+                checkNotNull(type.getResourceAsStream("/$entryName")).use { input ->
+                    input.copyTo(jar)
+                }
+
+                jar.closeEntry()
             }
-
-            jar.closeEntry()
         }
 
         return dependency
@@ -466,4 +498,23 @@ object BinaryOverloadedAmountConverter {
     fun toCents(amount: Number): Long = amount.toLong() * 100L
 
     fun toCents(amount: Int): Long = amount * 7L
+}
+
+/**
+ * Declares the default argument in a compiled dependency.
+ */
+open class BinaryBaseRates {
+
+    open fun scale(amount: Int, multiplier: Int = 7): Long = amount.toLong() * multiplier
+}
+
+/**
+ * Inherits the default while exposing a wider annotated converter.
+ */
+object BinaryInheritedDefaultConverter : BinaryBaseRates() {
+
+    override fun scale(amount: Int, multiplier: Int): Long = amount.toLong() * multiplier
+
+    @AutoConverter
+    fun scale(amount: Number): Long = amount.toLong() * 100L
 }

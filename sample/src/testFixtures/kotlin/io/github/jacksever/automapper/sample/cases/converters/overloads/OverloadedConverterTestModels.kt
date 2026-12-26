@@ -236,3 +236,8 @@ internal data class NestedPriceSource(
  * Receives the result of the nested converter.
  */
 internal data class NestedPriceTarget(val amount: Long)
+
+/**
+ * Supplies an integer accepted by both the converter and its narrower overload.
+ */
+internal data class InheritedDefaultSource(val amount: Int)

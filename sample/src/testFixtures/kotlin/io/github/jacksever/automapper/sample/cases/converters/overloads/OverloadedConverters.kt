@@ -174,3 +174,22 @@ internal object PriceRules {
         fun scale(amount: Int): Long = amount * 100L
     }
 }
+
+/**
+ * Supplies a default multiplier that overrides inherit from the base declaration.
+ */
+internal open class BaseRates {
+
+    open fun scale(amount: Int, multiplier: Int = 7): Long = amount.toLong() * multiplier
+}
+
+/**
+ * Competes with an override that Kotlin can still call with one argument.
+ */
+internal object InheritedDefaultConverter : BaseRates() {
+
+    override fun scale(amount: Int, multiplier: Int): Long = amount.toLong() * multiplier
+
+    @AutoConverter
+    fun scale(amount: Number): Long = amount.toLong() * 100L
+}
