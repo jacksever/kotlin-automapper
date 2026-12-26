@@ -72,7 +72,7 @@ internal class MappingRuleValidator(private val logger: KSPLogger) {
                     definition = definition,
                     rules = definition.propertyMappings,
                     scopes = listOf(
-                        propertyScope(source = definition.source, target = definition.target)
+                        PropertyScope(source = definition.source, target = definition.target)
                     ),
                 )
             }
@@ -105,10 +105,40 @@ internal class MappingRuleValidator(private val logger: KSPLogger) {
             val targetName = renames[sourceName] ?: sourceName
 
             targetsByName[targetName].orEmpty()
-                .map { target -> propertyScope(source = source, target = target) }
+                .map { target -> PropertyScope(source = source, target = target) }
         }
 
         validateProperties(definition = definition, rules = properties, scopes = scopes)
+
+        if (properties.isEmpty()) return
+
+        scopes.forEach { scope ->
+            val targetName = scope.target.declaration.simpleName.asString()
+
+            if (targetsByName.getValue(key = targetName).size == 1) {
+                validateSharedRenames(definition = definition, scope = scope, rules = properties)
+            }
+        }
+    }
+
+    /**
+     * Rejects silent loss of a matching source property before any fallback can replace it.
+     */
+    private fun validateSharedRenames(
+        scope: PropertyScope,
+        definition: MapperDefinition,
+        rules: List<PropertyMapping>,
+    ) {
+        val rule = rules.firstOrNull(predicate = scope::hidesProperty) ?: return
+        val source = scope.source.declaration.qualifiedName?.asString()
+        val target = scope.target.declaration.qualifiedName?.asString()
+
+        reportInvalidRule(
+            definition = definition,
+            problem = "PropertyMapping(from = '${rule.from}', to = '${rule.to}') would ignore source property " +
+                    "'${rule.to}' in $source -> $target because '${rule.from}' is missing. " +
+                    "Use consistent source property names or map the variants separately.",
+        )
     }
 
     /**
@@ -241,18 +271,6 @@ internal class MappingRuleValidator(private val logger: KSPLogger) {
     }
 
     /**
-     * Reads inherited source properties and the target's primary-constructor parameter names.
-     */
-    private fun propertyScope(source: MappingType, target: MappingType): PropertyScope =
-        PropertyScope(
-            sourceNames = source.declaration.getAllProperties()
-                .map { property -> property.simpleName.asString() }.toSet(),
-            targetNames = target.declaration.primaryConstructor?.parameters.orEmpty()
-                .mapNotNull { parameter -> parameter.name?.asString() }
-                .toSet(),
-        )
-
-    /**
      * Reads enum entries without including body properties or companion declarations.
      */
     private fun MappingType.enumEntryNames(): Set<String> = declaration.declarations
@@ -278,8 +296,19 @@ internal class MappingRuleValidator(private val logger: KSPLogger) {
     /**
      * Describes names visible to constructor mapping for one actual source/target pair.
      */
-    private data class PropertyScope(
-        val sourceNames: Set<String>,
-        val targetNames: Set<String>,
-    )
+    private class PropertyScope(val source: MappingType, val target: MappingType) {
+        val sourceNames = source.declaration.getAllProperties()
+            .map { property -> property.simpleName.asString() }
+            .toSet()
+
+        val targetNames = target.declaration.primaryConstructor?.parameters.orEmpty()
+            .mapNotNull { parameter -> parameter.name?.asString() }
+            .toSet()
+
+        /**
+         * Detects a shared rename that would suppress a direct property match on this leaf.
+         */
+        fun hidesProperty(rule: PropertyMapping): Boolean =
+            rule.to in targetNames && rule.to in sourceNames && rule.from !in sourceNames
+    }
 }

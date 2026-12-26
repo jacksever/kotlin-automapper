@@ -167,6 +167,20 @@ class MappingRuleTest {
     }
 
     @Test
+    fun `test shared rename allows a fallback when neither source property exists`() {
+        // Given
+        val source: RuleSealedSource = RuleSealedSource.Pending(id = 7)
+
+        // When
+        val target = source.asRuleSealedTarget()
+        val restored = target.asRuleSealedSource()
+
+        // Then
+        assertEquals(expected = RuleSealedTarget.Pending(id = 7, name = "Guest"), actual = target)
+        assertEquals(expected = source, actual = restored)
+    }
+
+    @Test
     fun `test root property rules preserve recursive nested construction`() {
         // Given
         val source = NestedRuleSource(city = "Oslo", sourceId = 7)
