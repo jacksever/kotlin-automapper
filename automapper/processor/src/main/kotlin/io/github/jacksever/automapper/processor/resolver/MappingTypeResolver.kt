@@ -176,6 +176,33 @@ internal class MappingTypeResolver(private val resolver: Resolver) {
     }
 
     /**
+     * Resolves the element type supplied to a named vararg argument.
+     *
+     * @param type array type used as an ordinary runtime argument
+     * @return the reference or primitive array element type, or null for a non-array type
+     */
+    fun arrayElementType(type: KSType): KSType? {
+        val expanded = expand(type = type)
+
+        return when (val name = expanded.declaration.qualifiedName?.asString()) {
+            "kotlin.Array" -> expanded.arguments.singleOrNull()?.type?.resolve()
+                ?.let { element -> expand(type = element) }
+
+            "kotlin.BooleanArray", "kotlin.ByteArray", "kotlin.ShortArray", "kotlin.IntArray",
+            "kotlin.LongArray", "kotlin.CharArray", "kotlin.FloatArray", "kotlin.DoubleArray",
+            "kotlin.UByteArray", "kotlin.UShortArray", "kotlin.UIntArray", "kotlin.ULongArray" -> {
+                val elementName =
+                    resolver.getKSNameFromString(name = name.removeSuffix(suffix = "Array"))
+
+                resolver.getClassDeclarationByName(name = elementName)
+                    ?.asType(typeArguments = emptyList())
+            }
+
+            else -> null
+        }
+    }
+
+    /**
      * Infers parameter bindings by matching a generic pattern against an actual type
      *
      * Existing bindings are preserved. Callers validate the substituted signature and its bounds

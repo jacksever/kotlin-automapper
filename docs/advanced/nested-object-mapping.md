@@ -70,6 +70,10 @@ Each declaration and usage pair is independent. Put its declarations in one pack
 
 The nested mapper is declared explicitly; the processor does not invent every required mapper declaration. Keep the extension accessible from the generated file. Declaring both mappings in the same package is the simplest arrangement. Otherwise, use a registered converter that can call the desired mapping. The object conversion path assumes the conventional `asTarget()` extension exists; Kotlin compilation detects missing calls.
 
+!!! warning "Model members can intercept nested mapping calls"
+
+    If `Address` already declares an applicable `asAddressDto()` member, Kotlin can select it instead of the generated extension. A shadowing warning on the address mapper does not rewrite the outer mapping. Use a registered converter that imports the generated extension with an alias; see the [complete nested selection example](../reference/generated-code.md#model-members-shadowing-extensions).
+
 Compatible nested property types are assigned directly and may share references. See [object identity](../guides/data-classes.md#object-identity-and-copying). A nullable nested source uses a safe call for a nullable target; see the [nullable nested-object example](../guides/nullability.md#map-a-nullable-nested-object).
 
 ## Construct a missing nested target from flat properties

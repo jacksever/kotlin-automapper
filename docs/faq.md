@@ -53,6 +53,10 @@ Use a [runtime default parameter](advanced/default-values.md#required-runtime-va
 
 There is no annotation option for arbitrary extension names. Names follow the target class, including joined nested names. Declaration method names are used for provenance and JVM overload naming. See [generated names](reference/generated-code.md#extension-names-and-visibility).
 
+## Why does a call use my model method instead of the generated mapper?
+
+Kotlin selects an accessible applicable member before a same-named extension. The processor warns about potential shadowing and keeps generation unchanged. Rename the model method or import the generated extension with an alias. For nested mapping, select that alias from a registered converter; an alias in your calling file does not affect generated files. See [member priority and complete examples](reference/generated-code.md#model-members-shadowing-extensions).
+
 ## Does every invalid mapping fail during KSP processing?
 
 No. Some problems receive KSP errors, missing enum counterparts receive warnings with throwing runtime branches, and missing nested extensions can be detected by Kotlin compilation. Runtime data can also fail conversion or validation. Use [troubleshooting](troubleshooting.md) to identify the stage that failed.

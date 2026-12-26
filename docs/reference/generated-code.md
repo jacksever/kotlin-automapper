@@ -61,6 +61,93 @@ The processor includes declared context types when checking generated signatures
 
 The processor reports duplicate generated signatures within the file. Return types, context parameter names, and context declaration order do not provide a way to resolve the same call. Renaming the mapper method alone does not rename its Kotlin extension. Keep receiver/ordinary parameter signatures distinguishable, or separate conflicting extensions into packages and import them with explicit aliases.
 
+### Model members shadowing extensions
+
+Kotlin gives an accessible, applicable member function priority over an extension. A model method can therefore intercept a mapping call even though the generated extension compiles successfully. The processor reports `Generated mapping extension ... may be shadowed` on the mapper declaration, identifying the generated name and the model members, including inherited declarations.
+
+The warning does not rename, remove, or change the generated function. Generation continues unless your build treats warnings as errors. Rename the model method, or import the generated extension with an alias to select it explicitly.
+
+=== "Model and mapper"
+
+    ```kotlin title="example/MapperModule.kt"
+    package example
+
+    import io.github.jacksever.automapper.annotation.AutoMapper
+    import io.github.jacksever.automapper.annotation.AutoMapperModule
+
+    data class Source(val id: Int) {
+
+        fun asTarget(): Target = Target(id = id + 100)
+    }
+
+    data class Target(val id: Int)
+
+    @AutoMapperModule
+    internal interface MapperModule {
+
+        @AutoMapper(reversible = false)
+        fun map(source: Source): Target
+    }
+    ```
+
+=== "Call the intended function"
+
+    ```kotlin title="example/usage/MappingCalls.kt"
+    package example.usage
+
+    import example.Source
+    import example.Target
+    import example.asTarget
+    import example.asTarget as generatedAsTarget
+
+    fun main() {
+        val source = Source(id = 1)
+
+        val memberTarget = source.asTarget()
+        val generatedTarget = source.generatedAsTarget()
+
+        check(value = memberTarget == Target(id = 101))
+        check(value = generatedTarget == Target(id = 1))
+    }
+    ```
+
+    Both imports are intentional here: they expose the original extension name and the alias for comparison. An application can import just the alias and consistently use that name to select the generated function.
+
+=== "Select a nested mapping"
+
+    ```kotlin title="example/WrapperMapperModule.kt"
+    package example
+
+    import io.github.jacksever.automapper.annotation.AutoConverter
+    import io.github.jacksever.automapper.annotation.AutoMapper
+    import io.github.jacksever.automapper.annotation.AutoMapperModule
+    import example.asTarget as generatedAsTarget
+
+    data class WrapperSource(val item: Source)
+    data class WrapperTarget(val item: Target)
+
+    object GeneratedSourceConverter {
+
+        @AutoConverter
+        fun convert(source: Source): Target = source.generatedAsTarget()
+    }
+
+    @AutoMapperModule
+    internal interface WrapperMapperModule {
+
+        @AutoMapper(reversible = false, converters = [GeneratedSourceConverter::class])
+        fun map(source: WrapperSource): WrapperTarget
+    }
+    ```
+
+    The nested `item` is mapped through the registered converter, which selects the generated extension explicitly. Without this converter, an ordinary generated `item.asTarget()` call follows the same member-priority rule and can use the model method. An alias in a caller's file does not change calls in generated files.
+
+The check considers declared and inherited methods with substituted receiver type arguments. It accounts for required/optional runtime fallbacks, member defaults (including inherited defaults), positional/named arguments, varargs, and compatible generic arguments and bounds. Private/protected methods, hidden deprecated methods, companion-only methods, and incompatible ordinary overloads do not trigger this warning.
+
+!!! note "The warning describes a potential call-site conflict"
+
+    A zero-argument member can intercept `source.asTarget()` while `source.asTarget(value = 7)` still selects an extension requiring that argument. Context requirements, suspend-call legality, expected return types, and additional call-site inference remain Kotlin compiler decisions. The warning does not promise that every call selects the member, nor replace compiler overload resolution. Changing `@JvmName` or renaming the mapper interface method does not change Kotlin member priority.
+
 ### Generated file collisions
 
 The pair **generated package + source-derived file name** must have one owner: one mapper module and one source declaration. Before writing files, the processor checks all source groups in the affected packages. A conflict produces a `Conflicting generated mapper file` error naming the path and every conflicting module/source pair. Conflicting files from that round are not written; an existing file from an earlier round is not overwritten.
