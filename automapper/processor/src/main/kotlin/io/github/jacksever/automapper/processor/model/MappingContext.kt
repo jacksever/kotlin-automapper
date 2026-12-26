@@ -80,6 +80,11 @@ internal class MappingContext(
         (runtimeParameterNames + contextParameters.map { parameter -> parameter.name }).toSet()
 
     /**
+     * Collects receiver properties in scope, including smart-cast sealed branches.
+     */
+    val receiverPropertyNames = mutableSetOf<String>()
+
+    /**
      * Declarations of converters actually used by this function.
      */
     val usedConverters = linkedSetOf<ConverterDefinition>()

@@ -274,4 +274,85 @@ internal class OverloadedConverterMappingTest {
         // Then
         assertEquals(expected = listOf(200L, 700L), actual = target.items)
     }
+
+    @Test
+    fun `test model property cannot shadow the converter object for a scalar`() {
+        // Given
+        val source = ShadowedPriceSource(amount = 7, items = emptyList(), CentsConverter = WeeklyRates())
+
+        // When
+        val target = source.asPriceTarget()
+
+        // Then
+        assertEquals(expected = 700L, actual = target.amount)
+    }
+
+    @Test
+    fun `test model property cannot shadow the converter object for collection elements`() {
+        // Given
+        val source = ShadowedPriceSource(amount = 0, items = listOf(2, 7), CentsConverter = WeeklyRates())
+
+        // When
+        val target = source.asPriceTarget()
+
+        // Then
+        assertEquals(expected = listOf(200L, 700L), actual = target.items)
+    }
+
+    @Test
+    fun `test inherited property and occupied aliases preserve both converters`() {
+        // Given
+        val source = InheritedPriceSource(
+            amount = 7,
+            label = "Total",
+            MappingCentsConverter2 = WeeklyRates(),
+        )
+
+        // When
+        val target = source.asLabeledPriceTarget()
+
+        // Then
+        assertEquals(expected = 700L, actual = target.amount)
+        assertEquals(expected = "Total (cents)", actual = target.label)
+    }
+
+    @Test
+    fun `test runtime parameter cannot shadow the converter object`() {
+        // Given
+        val rates = WeeklyRates()
+        val source = RuntimePriceSource(amount = 7)
+
+        // When
+        val target = source.asRuntimePriceTarget(CentsConverter = rates)
+
+        // Then
+        assertEquals(expected = 700L, actual = target.amount)
+        assertEquals(expected = rates, actual = target.CentsConverter)
+    }
+
+    @Test
+    fun `test context parameter cannot shadow the converter object`() {
+        // Given
+        val rates = WeeklyRates()
+        val source = ContextPriceSource(amount = 7, items = listOf(2))
+
+        // When
+        val target = with(rates) { source.asPriceTarget() }
+
+        // Then
+        assertEquals(expected = 700L, actual = target.amount)
+        assertEquals(expected = listOf(200L), actual = target.items)
+    }
+
+    @Test
+    fun `test model property cannot shadow the outer qualifier of a nested converter`() {
+        // Given
+        val source = NestedPriceSource(amount = 7, PriceRules = WeeklyRates())
+
+        // When
+        val target = source.asNestedPriceTarget()
+
+        // Then
+        assertEquals(expected = 700L, actual = target.amount)
+    }
 }

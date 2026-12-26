@@ -83,6 +83,8 @@ Provide a function for each direction you need. A forward converter is not autom
 
 Registering an owner makes its annotated methods available; an `object` is the straightforward choice for callable converter functions. AutoMapper does not instantiate an ordinary converter class or integrate with a DI container. Generated calls include the converter object name so a method on the source model with the same name cannot intercept the conversion.
 
+If a source property, runtime parameter or context parameter has the same name as the converter object, AutoMapper imports the object under an unused alias. For example, a property named `Rates` can coexist with a converter call such as `MappingRates.scale(amount)`. You can keep the original model and mapper declarations.
+
 Use `reversible = false` when only one direction is meaningful or the reverse conversion is not available. Reverse mapping considers the registered functions again for the swapped types; it does not promise a lossless round trip.
 
 ## Reuse a converter from a compiled dependency

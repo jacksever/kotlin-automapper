@@ -68,4 +68,24 @@ internal interface OverloadedConverterTestMapperModule {
 
     @AutoMapper(reversible = false, converters = [CentsConverter::class])
     fun priceMapper(source: PriceSource): PriceTarget
+
+    @AutoMapper(reversible = false, converters = [CentsConverter::class])
+    fun shadowedPriceMapper(source: ShadowedPriceSource): PriceTarget
+
+    @AutoMapper(reversible = false, converters = [CentsConverter::class, MappingCentsConverter::class])
+    fun inheritedPriceMapper(source: InheritedPriceSource): LabeledPriceTarget
+
+    @AutoMapper(
+        reversible = false,
+        converters = [CentsConverter::class],
+        defaultValues = [DefaultValue(property = "CentsConverter", source = DefaultValueSource.PARAMETER)],
+    )
+    fun runtimePriceMapper(source: RuntimePriceSource): RuntimePriceTarget
+
+    @AutoMapper(reversible = false, converters = [CentsConverter::class])
+    context(CentsConverter: WeeklyRates)
+    fun contextPriceMapper(source: ContextPriceSource): PriceTarget
+
+    @AutoMapper(reversible = false, converters = [PriceRules.Cents::class])
+    fun nestedPriceMapper(source: NestedPriceSource): NestedPriceTarget
 }

@@ -134,6 +134,7 @@ class ConverterRegistrationDiagnosticTest {
         val generated = workingDirectory.resolve("output/kotlin/example/SourceMapper.kt").readText()
 
         assertContains(charSequence = generated, other = "id = Rates.exact(id)")
+        assertFalse(actual = "import example.Rates as " in generated)
     }
 
     @Test

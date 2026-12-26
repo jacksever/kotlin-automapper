@@ -84,6 +84,11 @@ internal object ParameterHelper {
 
         val sourceProperties = source.declaration.getAllProperties()
             .associateBy { property -> property.simpleName.asString() }
+
+        if (converters.isNotEmpty()) {
+            context.receiverPropertyNames += sourceProperties.keys
+        }
+
         val defaultValuesByName = defaultValues.associateBy { value -> value.property }
 
         return targetConstructor.parameters.mapNotNull { targetParameter ->
