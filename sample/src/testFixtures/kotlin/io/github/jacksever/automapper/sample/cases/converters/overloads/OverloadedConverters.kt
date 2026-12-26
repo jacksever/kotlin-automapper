@@ -138,3 +138,12 @@ internal object WiderContextOverloadedConverter {
 
     fun scale(amount: Any): Long = -1L
 }
+
+/**
+ * Converts whole units to cents using the same method name as the source model.
+ */
+internal object CentsConverter {
+
+    @AutoConverter
+    fun scale(amount: Int): Long = amount * 100L
+}

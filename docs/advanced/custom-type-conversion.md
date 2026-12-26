@@ -81,7 +81,7 @@ Provide a function for each direction you need. A forward converter is not autom
     check(value = restored == source)
     ```
 
-Registering an owner makes its annotated methods available; an `object` is the straightforward choice for callable converter functions. AutoMapper does not instantiate an ordinary converter class or integrate with a DI container. The generated file may import converter functions and call them without the owner qualifier shown above.
+Registering an owner makes its annotated methods available; an `object` is the straightforward choice for callable converter functions. AutoMapper does not instantiate an ordinary converter class or integrate with a DI container. Generated calls include the converter object name so a method on the source model with the same name cannot intercept the conversion.
 
 Use `reversible = false` when only one direction is meaningful or the reverse conversion is not available. Reverse mapping considers the registered functions again for the swapped types; it does not promise a lossless round trip.
 
@@ -257,7 +257,7 @@ object AmountConverters {
 }
 ```
 
-For an `Int` property with value `7`, an ordinary `scale(amount)` could call the unannotated method and produce `49`. The generated call `scale(amount as Number)` invokes the annotated conversion and produces `700`. Generic calls can similarly include inferred arguments, such as `scale<Int>(amount)`, when needed to preserve the selected declaration. This adaptation applies to properties, list/set elements, and map keys/values, including nullable inputs and inherited methods.
+For an `Int` property with value `7`, an ordinary `scale(amount)` could call the unannotated method and produce `49`. The generated call `AmountConverters.scale(amount as Number)` invokes the annotated conversion and produces `700`. Generic calls can similarly include inferred arguments, such as `GenericConverters.scale<Int>(amount)`, when needed to preserve the selected declaration. This adaptation applies to properties, list/set elements, and map keys/values, including nullable inputs and inherited methods.
 
 If overlapping generic or contextual signatures prevent AutoMapper from guaranteeing that call, processing fails with `Cannot safely invoke selected converter`. Give those converter functions distinct names. Registering an owner does not hide its unannotated overloads from the Kotlin compiler. Context parameters do not make an overload more specific; methods that differ only by context requirements are not a supported way to distinguish converter calls.
 

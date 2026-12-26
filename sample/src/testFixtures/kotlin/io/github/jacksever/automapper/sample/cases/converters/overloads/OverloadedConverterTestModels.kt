@@ -135,3 +135,25 @@ internal data class UnavailableContextOverloadTarget(val amount: Long)
  * Receives the result from a contextual overload with a more specific ordinary input.
  */
 internal data class WiderContextOverloadTarget(val amount: Long)
+
+/**
+ * Exposes a model method that competes with the imported converter.
+ */
+internal data class PriceSource(
+    val amount: Int,
+    val items: List<Int>,
+) {
+
+    /**
+     * Calculates a weekly amount from a daily rate.
+     */
+    fun scale(amount: Int): Long = amount * 7L
+}
+
+/**
+ * Receives prices in cents for both the total and individual items.
+ */
+internal data class PriceTarget(
+    val amount: Long,
+    val items: List<Long>,
+)

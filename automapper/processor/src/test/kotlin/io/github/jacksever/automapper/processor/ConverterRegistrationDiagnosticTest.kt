@@ -78,7 +78,7 @@ class ConverterRegistrationDiagnosticTest {
 
         val generated = workingDirectory.resolve("output/kotlin/example/SourceMapper.kt").readText()
 
-        assertContains(charSequence = generated, other = "amount = convertAmount(amount)")
+        assertContains(charSequence = generated, other = "amount = MarkedConverter.convertAmount(amount)")
     }
 
     @Test
@@ -116,7 +116,7 @@ class ConverterRegistrationDiagnosticTest {
 
         val generated = workingDirectory.resolve("output/kotlin/example/SourceMapper.kt").readText()
 
-        assertContains(charSequence = generated, other = "amount = toCents(amount)")
+        assertContains(charSequence = generated, other = "amount = BinaryAmountConverter.toCents(amount)")
     }
 
     @Test
@@ -172,7 +172,7 @@ class ConverterRegistrationDiagnosticTest {
         val generated = workingDirectory.resolve("output/kotlin/example/SourceMapper.kt").readText()
 
         assertContains(charSequence = generated, other = "amount = amount.toLong()")
-        assertContains(charSequence = generated, other = "amount = convertAmount(amount)")
+        assertContains(charSequence = generated, other = "amount = Wrapper.convertAmount(amount)")
     }
 
     @Test
@@ -211,7 +211,7 @@ class ConverterRegistrationDiagnosticTest {
 
         val generated = workingDirectory.resolve("output/kotlin/example/SourceMapper.kt").readText()
 
-        assertContains(charSequence = generated, other = "amount = toCents(amount as Number)")
+        assertContains(charSequence = generated, other = "amount = BinaryOverloadedAmountConverter.toCents(amount as Number)")
     }
 
     /**
