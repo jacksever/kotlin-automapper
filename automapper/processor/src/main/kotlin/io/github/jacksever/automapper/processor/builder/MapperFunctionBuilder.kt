@@ -40,6 +40,7 @@ import io.github.jacksever.automapper.processor.helper.RuntimeParameterHelperImp
 import io.github.jacksever.automapper.processor.model.MapperDefinition
 import io.github.jacksever.automapper.processor.model.MappingContext
 import io.github.jacksever.automapper.processor.model.MappingFunction
+import io.github.jacksever.automapper.processor.resolver.ConverterImportResolver
 import io.github.jacksever.automapper.processor.resolver.MappingTypeResolver
 
 /**
@@ -60,12 +61,14 @@ internal class MapperFunctionBuilder(private val logger: KSPLogger) :
      * @param types shared type resolver for the current KSP round
      * @param mapping mapping direction and names resolved for the containing file
      * @param visibility visibility inherited from the mapper module
+     * @param imports converter imports shared by all directions in the file
      * @throws MappingException if the mapping direction cannot be generated
      */
     fun build(
         visibility: KModifier,
         mapping: MappingFunction,
         types: MappingTypeResolver,
+        imports: ConverterImportResolver,
     ): FunSpec {
         val definition = mapping.definition
         val typeParameters = definition.typeParameters.toTypeParameterResolver()
@@ -118,6 +121,8 @@ internal class MapperFunctionBuilder(private val logger: KSPLogger) :
         )?.let { annotation ->
             function.addAnnotation(annotationSpec = annotation)
         }
+
+        imports.register(context = context)
 
         return function.build()
     }

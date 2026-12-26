@@ -147,3 +147,30 @@ internal object CentsConverter {
     @AutoConverter
     fun scale(amount: Int): Long = amount * 100L
 }
+
+/**
+ * Occupies the first alias candidate for [CentsConverter].
+ */
+internal object MappingCentsConverter {
+
+    /**
+     * Adds the price unit to the display label.
+     */
+    @AutoConverter
+    fun label(value: String): String = "$value (cents)"
+}
+
+/**
+ * Groups price conversions under a shared qualifier.
+ */
+internal object PriceRules {
+
+    /**
+     * Converts a whole price to cents.
+     */
+    internal object Cents {
+
+        @AutoConverter
+        fun scale(amount: Int): Long = amount * 100L
+    }
+}

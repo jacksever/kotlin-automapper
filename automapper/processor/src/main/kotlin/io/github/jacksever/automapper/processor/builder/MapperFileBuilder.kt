@@ -24,6 +24,7 @@ import com.squareup.kotlinpoet.KModifier
 import io.github.jacksever.automapper.processor.exception.MappingException
 import io.github.jacksever.automapper.processor.exception.withMappingContext
 import io.github.jacksever.automapper.processor.model.MapperDefinition
+import io.github.jacksever.automapper.processor.resolver.ConverterImportResolver
 import io.github.jacksever.automapper.processor.resolver.MappingSignatureResolver
 import io.github.jacksever.automapper.processor.resolver.MappingTypeResolver
 import io.github.jacksever.automapper.processor.validator.AutomaticReverseValidator
@@ -107,10 +108,16 @@ internal class MapperFileBuilderImpl(logger: KSPLogger) : MapperFileBuilder {
         val mappings = signatureResolver.resolve(module = module, definitions = definitions)
         val visibility =
             if (Modifier.INTERNAL in module.modifiers) KModifier.INTERNAL else KModifier.PUBLIC
+
+        val imports = ConverterImportResolver()
         val functions = mappings.map { mapping ->
             mapping.definition.withMappingContext {
-                val function =
-                    functionBuilder.build(mapping = mapping, types = types, visibility = visibility)
+                val function = functionBuilder.build(
+                    types = types,
+                    imports = imports,
+                    mapping = mapping,
+                    visibility = visibility,
+                )
 
                 shadowingValidator.warn(mapping = mapping, types = types)
                 function
@@ -125,6 +132,7 @@ internal class MapperFileBuilderImpl(logger: KSPLogger) : MapperFileBuilder {
                 module.containingFile?.fileName ?: "Unknown",
             )
             .addFunctions(funSpecs = functions)
+            .apply { imports.applyTo(file = this) }
             .build()
     }
 }

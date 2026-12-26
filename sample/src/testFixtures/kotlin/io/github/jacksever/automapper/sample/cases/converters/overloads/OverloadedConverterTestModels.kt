@@ -157,3 +157,82 @@ internal data class PriceTarget(
     val amount: Long,
     val items: List<Long>,
 )
+
+/**
+ * Calculates weekly totals using the same signature as the registered converter.
+ */
+internal class WeeklyRates {
+
+    /**
+     * Converts a daily rate to a weekly total.
+     */
+    fun scale(amount: Int): Long = amount * 7L
+}
+
+/**
+ * Exposes a property whose name matches the registered converter object.
+ */
+internal data class ShadowedPriceSource(
+    val amount: Int,
+    val items: List<Int>,
+    val CentsConverter: WeeklyRates,
+)
+
+/**
+ * Supplies a rate through a property inherited by the mapping receiver.
+ */
+internal interface RateProvider {
+    val CentsConverter: WeeklyRates
+        get() = WeeklyRates()
+}
+
+/**
+ * Reserves the second alias while a second converter already owns the first.
+ */
+internal data class InheritedPriceSource(
+    val amount: Int,
+    val label: String,
+    val MappingCentsConverter2: WeeklyRates,
+) : RateProvider
+
+/**
+ * Receives values from two distinct converter objects.
+ */
+internal data class LabeledPriceTarget(
+    val amount: Long,
+    val label: String,
+)
+
+/**
+ * Supplies an amount while the caller provides the rate separately.
+ */
+internal data class RuntimePriceSource(val amount: Int)
+
+/**
+ * Keeps the caller's rate alongside the converted amount.
+ */
+internal data class RuntimePriceTarget(
+    val amount: Long,
+    val CentsConverter: WeeklyRates,
+)
+
+/**
+ * Supplies prices in a mapping with a named context parameter.
+ */
+internal data class ContextPriceSource(
+    val amount: Int,
+    val items: List<Int>,
+)
+
+/**
+ * Hides the outer qualifier of a nested converter.
+ */
+internal data class NestedPriceSource(
+    val amount: Int,
+    val PriceRules: WeeklyRates,
+)
+
+/**
+ * Receives the result of the nested converter.
+ */
+internal data class NestedPriceTarget(val amount: Long)
