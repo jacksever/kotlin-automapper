@@ -61,4 +61,16 @@ internal interface ConverterTestMapperModule {
 
     @AutoMapper(reversible = false, converters = [UnitTestConverter::class])
     fun unitCollectionMapper(from: UnitConverterSource): UnitCollectionTarget
+
+    @AutoMapper(
+        reversible = false,
+        converters = [AnyPriorityConverter::class, NumberPriorityConverter::class, ComparablePriorityConverter::class],
+    )
+    fun numberPriorityMapper(from: ConverterPrioritySource): NumberPriorityTarget
+
+    @AutoMapper(
+        reversible = false,
+        converters = [AnyPriorityConverter::class, ComparablePriorityConverter::class, NumberPriorityConverter::class],
+    )
+    fun comparablePriorityMapper(from: ConverterPrioritySource): ComparablePriorityTarget
 }

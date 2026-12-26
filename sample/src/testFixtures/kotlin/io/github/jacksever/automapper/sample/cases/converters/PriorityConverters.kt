@@ -36,3 +36,30 @@ internal object LocalPriorityConverter {
     @AutoConverter
     fun toInstant(value: Long): Instant = Instant.fromEpochMilliseconds(epochMilliseconds = 999L)
 }
+
+/**
+ * Matches every input but loses to either narrower signature.
+ */
+internal object AnyPriorityConverter {
+
+    @AutoConverter
+    fun convert(value: Any): Long = 1L
+}
+
+/**
+ * Matches numeric inputs independently of their comparison type.
+ */
+internal object NumberPriorityConverter {
+
+    @AutoConverter
+    fun convert(value: Number): Long = 2L
+}
+
+/**
+ * Matches values that can be compared with an integer.
+ */
+internal object ComparablePriorityConverter {
+
+    @AutoConverter
+    fun convert(value: Comparable<Int>): Long = 3L
+}

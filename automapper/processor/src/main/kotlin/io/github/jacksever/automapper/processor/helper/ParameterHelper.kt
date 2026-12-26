@@ -475,44 +475,17 @@ internal object ParameterHelper {
             .takeIf { list -> list.isNotEmpty() }
             ?: candidates
 
-        val comparator = Comparator<ResolvedConverter> { first, second ->
-            when {
-                first == second -> 0
-                first.isMoreSpecificThan(other = second, context = context) -> 1
-                second.isMoreSpecificThan(other = first, context = context) -> -1
-                else -> 0
-            }
-        }
-        val best = preferred.maxWith(comparator = comparator)
-        val ambiguous = preferred.any { definition ->
-            definition != best && !best.isMoreSpecificThan(other = definition, context = context)
-        }
+        val finalists = context.converterResolver.mostSpecific(candidates = preferred)
+        val selected = finalists.first()
 
-        val selected = if (ambiguous) {
-            val names = preferred.map { candidate ->
-                val definition = candidate.definition
-
-                "${definition.function.qualifiedName?.asString()}(${candidate.from}): ${candidate.to}"
-            }
-
-            logger.warn(
-                symbol = context.function,
-                message = DiagnosticFormatter.format(
-                    message = "Ambiguous converters found for mapping $from -> $to",
-                    mapper = context.function,
-                    target = context.targetType,
-                    source = context.receiverType,
-                    path = context.path.toString(),
-                    details = "Selected: ${names.first()}\nOther candidates: ${
-                        names.drop(n = 1).joinToString()
-                    }",
-                    hint = "Remove competing registrations or provide a more specific converter.",
-                ),
+        if (finalists.size > 1) {
+            warnAmbiguousConverters(
+                to = to,
+                from = from,
+                logger = logger,
+                context = context,
+                candidates = finalists,
             )
-
-            preferred.first()
-        } else {
-            best
         }
 
         context.usedConverters += selected.definition
@@ -521,18 +494,32 @@ internal object ParameterHelper {
     }
 
     /**
-     * Compares instantiated signatures, then their original generic constraints when types match
+     * Reports the selected converter and only the alternatives tied with it.
      */
-    private fun ResolvedConverter.isMoreSpecificThan(
+    private fun warnAmbiguousConverters(
+        to: KSType,
+        from: KSType,
+        logger: KSPLogger,
         context: MappingContext,
-        other: ResolvedConverter,
-    ): Boolean {
-        if (!other.from.isAssignableFrom(that = from) || !other.to.isAssignableFrom(that = to)) return false
-        if (from != other.from || to != other.to) return true
+        candidates: List<ResolvedConverter>,
+    ) {
+        val names = candidates.map { candidate ->
+            val function = candidate.definition.function.qualifiedName?.asString()
 
-        return context.converterResolver.isMoreSpecific(
-            first = definition,
-            second = other.definition,
+            "$function(${candidate.from}): ${candidate.to}"
+        }
+
+        logger.warn(
+            symbol = context.function,
+            message = DiagnosticFormatter.format(
+                message = "Ambiguous converters found for mapping $from -> $to",
+                mapper = context.function,
+                target = context.targetType,
+                source = context.receiverType,
+                path = context.path.toString(),
+                details = "Selected: ${names.first()}\nOther candidates: ${names.drop(n = 1).joinToString()}",
+                hint = "Remove competing registrations or provide a more specific converter.",
+            ),
         )
     }
 

@@ -245,7 +245,17 @@ If both registrations are on the same method or module, the first one encountere
 1. Find applicable converters, resolving generic arguments, checking their bounds, and ensuring every required context has one available argument.
 2. Prefer candidates whose input nullability matches the source property's nullability.
 3. Prefer more specific compatible input/output signatures; generic constraints also participate when instantiated signatures match.
-4. If candidates remain ambiguous, emit a warning and select the first candidate found.
+4. Discard each candidate for which a more specific candidate exists. If several remain, select the first of those candidates in discovery order and list only those tied candidates in the warning.
+
+For example, consider an `Int` property mapped to `Long` with three converters registered in this order.
+
+| Input             | Result | Selection                                                             |
+|-------------------|--------|-----------------------------------------------------------------------|
+| `Any`             | `Long` | Both other converters accept narrower inputs.                         |
+| `Number`          | `Long` | Selected because it appears first among the two remaining candidates. |
+| `Comparable<Int>` | `Long` | Equally applicable to this value. Listed in the warning.              |
+
+Reversing the last two registrations selects the `Comparable<Int>` converter. Adding an exact `Int` to `Long` converter resolves the ambiguity. The same rules apply to collection elements, map keys and map values.
 
 Avoid relying on discovery order for ambiguous conversions. Narrow the registered scope or signatures until the intended rule is unambiguous. Missing or ambiguous context dependencies have their own [diagnostics](context-parameters.md#dependency-resolution).
 
