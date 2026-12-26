@@ -18,6 +18,7 @@ package io.github.jacksever.automapper.sample.cases.sealedclasses
 
 import io.github.jacksever.automapper.annotation.AutoMapper
 import io.github.jacksever.automapper.annotation.AutoMapperModule
+import io.github.jacksever.automapper.annotation.PropertyMapping
 
 @AutoMapperModule
 internal interface SealedLeafTestMapperModule {
@@ -36,4 +37,12 @@ internal interface SealedLeafTestMapperModule {
 
     @AutoMapper
     fun textMapper(from: FilteredLeafSource<String>): FilteredLeafTarget<String>
+
+    @AutoMapper(
+        propertyMappings = [
+            PropertyMapping(from = "Loading", to = "Pending"),
+            PropertyMapping(from = "Loaded", to = "Ready"),
+        ],
+    )
+    fun requestMapper(from: RequestState): ResponseState
 }

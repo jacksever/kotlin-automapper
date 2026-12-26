@@ -107,4 +107,23 @@ class SealedLeafMappingTest {
         assertEquals(expected = FilteredLeafTarget.Text.Value(payload = "text"), actual = target)
         assertEquals(expected = source, actual = reversedSource)
     }
+
+    @Test
+    fun `test renamed object and class leaves preserve their kinds in both directions`() {
+        // Given
+        val loading: RequestState = RequestState.Loading
+        val loaded: RequestState = RequestState.Loaded(id = 7)
+
+        // When
+        val pending = loading.asResponseState()
+        val ready = loaded.asResponseState()
+        val restoredLoading = pending.asRequestState()
+        val restoredLoaded = ready.asRequestState()
+
+        // Then
+        assertSame(expected = ResponseState.Pending, actual = pending)
+        assertEquals(expected = ResponseState.Ready(id = 7L), actual = ready)
+        assertSame(expected = loading, actual = restoredLoading)
+        assertEquals(expected = loaded, actual = restoredLoaded)
+    }
 }

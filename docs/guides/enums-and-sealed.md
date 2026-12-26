@@ -119,7 +119,7 @@ Use `PropertyMapping(from = "ACTIVE", to = "Enabled")` when entry names differ. 
     check(value = pendingDto.asOutcome() == pending)
     ```
 
-Object leaves map directly; class leaves are constructed through their constructor arguments. The processor traverses nested sealed subclasses to their leaves. Leaf constructor arguments use data-property mapping rules, including supported conversions and inline defaults.
+Object leaves map directly to other objects. Class leaves map to classes through their constructors. The processor traverses nested sealed subclasses to their leaves. Leaf constructor arguments use data-property mapping rules, including supported conversions and inline defaults.
 
 ### Rename a variant or a leaf property
 
@@ -211,6 +211,18 @@ Suppose you declare `PropertyMapping(from = "old", to = "name")` for a sealed hi
 | `Pending(id = 7)`       | `Pending(id: Int, name: String? = null)` | Copies `id` and uses the constructor default for `name`. |
 
 If you control the models, expose a consistent property name on both source variants and remove the shared rename. Otherwise, declare separate leaf mappers and dispatch with a Kotlin `when` expression. If the conflict occurs only in the reverse direction, use `reversible = false` when you only need the forward mapping.
+
+### Incompatible leaf kinds
+
+The processor checks the selected pair after applying variant renames. Both `object` and `data object` represent singletons, so they can map to each other.
+
+| Source                             | Target                                 | Result                                                         |
+|------------------------------------|----------------------------------------|----------------------------------------------------------------|
+| `object Loading`                   | `data object Pending`                  | Rename `Loading` to `Pending` to return the target singleton.  |
+| `data object Empty`                | `data class Empty(val count: Int = 0)` | KSP rejects the pair even though every argument has a default. |
+| `data class Empty(val count: Int)` | `data object Empty`                    | KSP rejects the pair to avoid silently discarding `count`.     |
+
+If the variants represent different states, use `PropertyMapping` to select a compatible target. If the conversion intentionally creates or drops data, write the corresponding branches in a Kotlin `when` expression.
 
 ### Missing variants
 

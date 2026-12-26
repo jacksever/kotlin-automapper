@@ -206,3 +206,35 @@ internal sealed interface FilteredLeafTarget<T> {
         data class Value(val payload: Long) : Number
     }
 }
+
+/**
+ * Represents a request before and after a response arrives.
+ */
+internal sealed interface RequestState {
+
+    /**
+     * Marks a request in progress.
+     */
+    object Loading : RequestState
+
+    /**
+     * Carries the response payload.
+     */
+    data class Loaded(val id: Int) : RequestState
+}
+
+/**
+ * Uses different names for both request states.
+ */
+internal sealed interface ResponseState {
+
+    /**
+     * Represents the pending request as a singleton.
+     */
+    data object Pending : ResponseState
+
+    /**
+     * Keeps the response identifier in a wider numeric type.
+     */
+    data class Ready(val id: Long) : ResponseState
+}

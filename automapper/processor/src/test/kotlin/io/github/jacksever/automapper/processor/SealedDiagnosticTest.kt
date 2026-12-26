@@ -26,7 +26,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 
 /**
- * Verifies that sealed mappings reject ambiguous target leaves before writing generated code.
+ * Verifies that sealed mappings reject ambiguous or incompatible leaves before writing generated code.
  */
 class SealedDiagnosticTest {
 
@@ -322,6 +322,124 @@ class SealedDiagnosticTest {
         assertContains(charSequence = result.errors.single(), other = "example.Target")
         assertContains(charSequence = result.errors.single(), other = "matching 'Item'")
         assertContains(charSequence = result.errors.single(), other = expectedCandidates)
+        assertFalse(actual = workingDirectory.resolve("output/kotlin/example/SourceMapper.kt").exists())
+    }
+
+    @Test
+    fun `test sealed object cannot map to a class with constructor defaults`() {
+        // Given
+        val source = """
+            package example
+
+            import io.github.jacksever.automapper.annotation.AutoMapper
+            import io.github.jacksever.automapper.annotation.AutoMapperModule
+
+            sealed interface Source {
+                data object Empty : Source
+            }
+
+            sealed interface Target {
+                data class Empty(val id: Int = 0) : Target
+            }
+
+            @AutoMapperModule
+            internal interface MapperModule {
+
+                @AutoMapper(reversible = false)
+                fun map(source: Source): Target
+            }
+            """
+
+        // When
+        val result = processSource(workingDirectory = workingDirectory, source = source)
+
+        // Then
+        assertEquals(expected = KotlinSymbolProcessing.ExitCode.PROCESSING_ERROR, actual = result.exitCode)
+        assertEquals(expected = emptyList(), actual = result.warnings)
+        assertEquals(expected = 1, actual = result.errors.size, message = result.errors.joinToString(separator = "\n"))
+        assertContains(charSequence = result.errors.single(), other = "Incompatible sealed leaf mapping")
+        assertContains(charSequence = result.errors.single(), other = "object 'example.Source.Empty'")
+        assertContains(charSequence = result.errors.single(), other = "class 'example.Target.Empty'")
+        assertFalse(actual = workingDirectory.resolve("output/kotlin/example/SourceMapper.kt").exists())
+    }
+
+    @Test
+    fun `test sealed class cannot map to an object`() {
+        // Given
+        val source = """
+            package example
+
+            import io.github.jacksever.automapper.annotation.AutoMapper
+            import io.github.jacksever.automapper.annotation.AutoMapperModule
+
+            sealed interface Source {
+                data class Empty(val id: Int) : Source
+            }
+
+            sealed interface Target {
+                data object Empty : Target
+            }
+
+            @AutoMapperModule
+            internal interface MapperModule {
+
+                @AutoMapper(reversible = false)
+                fun map(source: Source): Target
+            }
+            """
+
+        // When
+        val result = processSource(workingDirectory = workingDirectory, source = source)
+
+        // Then
+        assertEquals(expected = KotlinSymbolProcessing.ExitCode.PROCESSING_ERROR, actual = result.exitCode)
+        assertEquals(expected = emptyList(), actual = result.warnings)
+        assertEquals(expected = 1, actual = result.errors.size, message = result.errors.joinToString(separator = "\n"))
+        assertContains(charSequence = result.errors.single(), other = "Incompatible sealed leaf mapping")
+        assertContains(charSequence = result.errors.single(), other = "class 'example.Source.Empty'")
+        assertContains(charSequence = result.errors.single(), other = "object 'example.Target.Empty'")
+        assertFalse(actual = workingDirectory.resolve("output/kotlin/example/SourceMapper.kt").exists())
+    }
+
+    @Test
+    fun `test renamed sealed object cannot map to a class`() {
+        // Given
+        val source = """
+            package example
+
+            import io.github.jacksever.automapper.annotation.AutoMapper
+            import io.github.jacksever.automapper.annotation.AutoMapperModule
+            import io.github.jacksever.automapper.annotation.PropertyMapping
+
+            sealed interface Source {
+                object Empty : Source
+            }
+
+            sealed interface Target {
+                data class Ready(val id: Int) : Target
+            }
+
+            @AutoMapperModule
+            internal interface MapperModule {
+
+                @AutoMapper(
+                    reversible = false,
+                    propertyMappings = [PropertyMapping(from = "Empty", to = "Ready")],
+                )
+                fun map(source: Source): Target
+            }
+            """
+
+        // When
+        val result = processSource(workingDirectory = workingDirectory, source = source)
+
+        // Then
+        assertEquals(expected = KotlinSymbolProcessing.ExitCode.PROCESSING_ERROR, actual = result.exitCode)
+        assertEquals(expected = emptyList(), actual = result.warnings)
+        assertEquals(expected = 1, actual = result.errors.size, message = result.errors.joinToString(separator = "\n"))
+        assertContains(charSequence = result.errors.single(), other = "Incompatible sealed leaf mapping")
+        assertContains(charSequence = result.errors.single(), other = "object 'example.Source.Empty'")
+        assertContains(charSequence = result.errors.single(), other = "class 'example.Target.Ready'")
         assertFalse(actual = workingDirectory.resolve("output/kotlin/example/SourceMapper.kt").exists())
     }
 }

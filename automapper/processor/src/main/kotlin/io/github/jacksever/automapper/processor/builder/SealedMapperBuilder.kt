@@ -40,6 +40,7 @@ import io.github.jacksever.automapper.processor.model.MappingType
  * If the hierarchies do not match, the build is failed with a clear error, preventing the generation
  * of a non-exhaustive `when` expression and ensuring compile-time safety.
  * Multiple target leaves matching the same name are rejected after generic filtering.
+ * Object leaves must map to objects and class leaves to classes.
  */
 internal class SealedMapperBuilder(
     private val logger: KSPLogger,
@@ -111,6 +112,8 @@ internal class SealedMapperBuilder(
                         candidates = candidates,
                     )
 
+                validateLeafKinds(source = source, target = target)
+
                 source to target
             }
 
@@ -159,6 +162,31 @@ internal class SealedMapperBuilder(
             }
             endControlFlow()
         }
+
+    /**
+     * Checks the resolved pair before emitting a singleton reference or a constructor call.
+     */
+    private fun validateLeafKinds(source: MappingType, target: MappingType) {
+        val sourceKind = source.declaration.classKind
+        val targetKind = target.declaration.classKind
+        val sourceIsObject = sourceKind == ClassKind.OBJECT
+        val targetIsObject = targetKind == ClassKind.OBJECT
+
+        if (sourceIsObject == targetIsObject) return
+
+        val sourceType = source.type.toTypeName(typeParamResolver = context.typeParameters)
+        val targetType = target.type.toTypeName(typeParamResolver = context.typeParameters)
+
+        val message = buildString {
+            append("Incompatible sealed leaf mapping from ${sourceKind.name.lowercase()} '$sourceType' ")
+            append("to ${targetKind.name.lowercase()} '$targetType'. ")
+            append("Map objects to objects and classes to classes, or write an explicit mapping function.")
+        }
+
+        logger.error(message = message, symbol = context.function)
+
+        throw MappingException(message = message)
+    }
 
     /**
      * Reports distinct compatible leaves that compete for the same target name.
