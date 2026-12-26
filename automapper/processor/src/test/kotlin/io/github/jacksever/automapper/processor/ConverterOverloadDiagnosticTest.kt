@@ -81,10 +81,10 @@ class ConverterOverloadDiagnosticTest {
             charSequence = result.errors.single(),
             other = "Cannot safely invoke selected converter"
         )
-        assertContains(charSequence = result.errors.single(), other = "example.Converters.scale(T)")
+        assertContains(charSequence = result.errors.single(), other = "Converters.scale(T)")
         assertContains(
             charSequence = result.errors.single(),
-            other = "context(Scale) example.Converters.scale(T)"
+            other = "context(Scale) Converters.scale(T)"
         )
     }
 
@@ -184,6 +184,6 @@ class ConverterOverloadDiagnosticTest {
         assertEquals(expected = emptyList(), actual = result.warnings)
         assertEquals(expected = 1, actual = result.errors.size, message = result.errors.joinToString(separator = "\n"))
         assertContains(charSequence = result.errors.single(), other = "Cannot safely invoke selected converter")
-        assertContains(charSequence = result.errors.single(), other = "context(Scale) example.Converters.scale(Number)")
+        assertContains(charSequence = result.errors.single(), other = "context(Scale) Converters.scale(Number)")
     }
 }

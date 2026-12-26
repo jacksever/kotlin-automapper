@@ -52,5 +52,13 @@ internal data class MapperFileDefinition(
     /**
      * Identifies ownership using strings that remain safe to retain across KSP rounds.
      */
-    val owner: String = "module '${module.qualifiedName?.asString()}', source '${source.qualifiedName?.asString()}'"
+    val owner = Owner(
+        module = module.qualifiedName?.asString() ?: module.simpleName.asString(),
+        source = source.qualifiedName?.asString() ?: source.simpleName.asString(),
+    )
+
+    /**
+     * Identifies both declarations without retaining symbols from earlier rounds.
+     */
+    data class Owner(val module: String, val source: String)
 }

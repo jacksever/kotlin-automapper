@@ -144,7 +144,8 @@ class CharDefaultDiagnosticTest {
         assertEquals(expected = 1, actual = result.errors.size, message = result.errors.joinToString(separator = "\n"))
         assertContains(charSequence = result.errors.single(), other = "Invalid Char default value for property 'marker'")
         assertContains(charSequence = result.errors.single(), other = "one UTF-16 code unit")
-        assertContains(charSequence = result.errors.single(), other = "example.MapperModule.map")
+        assertContains(charSequence = result.errors.single(), other = "Property: Target.marker")
+        assertContains(charSequence = result.errors.single(), other = "Mapper: MapperModule.map")
         assertFalse(actual = workingDirectory.resolve("output/kotlin/example/SourceMapper.kt").exists())
     }
 
@@ -184,7 +185,8 @@ class CharDefaultDiagnosticTest {
         assertEquals(expected = 1, actual = result.errors.size, message = result.errors.joinToString(separator = "\n"))
         assertContains(charSequence = result.errors.single(), other = "Invalid Char default value for property 'marker'")
         assertContains(charSequence = result.errors.single(), other = "one UTF-16 code unit")
-        assertContains(charSequence = result.errors.single(), other = "example.MapperModule.map")
+        assertContains(charSequence = result.errors.single(), other = "Property: Target.marker")
+        assertContains(charSequence = result.errors.single(), other = "Mapper: MapperModule.map")
         assertFalse(actual = workingDirectory.resolve("output/kotlin/example/SourceMapper.kt").exists())
     }
 
@@ -224,7 +226,8 @@ class CharDefaultDiagnosticTest {
         assertEquals(expected = 1, actual = result.errors.size, message = result.errors.joinToString(separator = "\n"))
         assertContains(charSequence = result.errors.single(), other = "Invalid Char default value for property 'marker'")
         assertContains(charSequence = result.errors.single(), other = "one UTF-16 code unit")
-        assertContains(charSequence = result.errors.single(), other = "example.MapperModule.map")
+        assertContains(charSequence = result.errors.single(), other = "Property: Target.marker")
+        assertContains(charSequence = result.errors.single(), other = "Mapper: MapperModule.map")
         assertFalse(actual = workingDirectory.resolve("output/kotlin/example/SourceMapper.kt").exists())
     }
 
@@ -264,7 +267,8 @@ class CharDefaultDiagnosticTest {
         assertEquals(expected = 1, actual = result.errors.size, message = result.errors.joinToString(separator = "\n"))
         assertContains(charSequence = result.errors.single(), other = "Invalid Char default value for property 'marker'")
         assertContains(charSequence = result.errors.single(), other = "one UTF-16 code unit")
-        assertContains(charSequence = result.errors.single(), other = "example.MapperModule.map")
+        assertContains(charSequence = result.errors.single(), other = "Property: Target.marker")
+        assertContains(charSequence = result.errors.single(), other = "Mapper: MapperModule.map")
         assertFalse(actual = workingDirectory.resolve("output/kotlin/example/SourceMapper.kt").exists())
     }
 
@@ -304,7 +308,8 @@ class CharDefaultDiagnosticTest {
         assertEquals(expected = 1, actual = result.errors.size, message = result.errors.joinToString(separator = "\n"))
         assertContains(charSequence = result.errors.single(), other = "Invalid Char default value for property 'marker'")
         assertContains(charSequence = result.errors.single(), other = "one UTF-16 code unit")
-        assertContains(charSequence = result.errors.single(), other = "example.MapperModule.map")
+        assertContains(charSequence = result.errors.single(), other = "Property: Target.marker")
+        assertContains(charSequence = result.errors.single(), other = "Mapper: MapperModule.map")
         assertFalse(actual = workingDirectory.resolve("output/kotlin/example/SourceMapper.kt").exists())
     }
 
@@ -344,7 +349,8 @@ class CharDefaultDiagnosticTest {
         assertEquals(expected = 1, actual = result.errors.size, message = result.errors.joinToString(separator = "\n"))
         assertContains(charSequence = result.errors.single(), other = "Invalid Char default value for property 'marker'")
         assertContains(charSequence = result.errors.single(), other = "one UTF-16 code unit")
-        assertContains(charSequence = result.errors.single(), other = "example.MapperModule.map")
+        assertContains(charSequence = result.errors.single(), other = "Property: Target.marker")
+        assertContains(charSequence = result.errors.single(), other = "Mapper: MapperModule.map")
         assertFalse(actual = workingDirectory.resolve("output/kotlin/example/SourceMapper.kt").exists())
     }
 
@@ -384,7 +390,8 @@ class CharDefaultDiagnosticTest {
         assertEquals(expected = 1, actual = result.errors.size, message = result.errors.joinToString(separator = "\n"))
         assertContains(charSequence = result.errors.single(), other = "Invalid Char default value for property 'marker'")
         assertContains(charSequence = result.errors.single(), other = "one UTF-16 code unit")
-        assertContains(charSequence = result.errors.single(), other = "example.MapperModule.map")
+        assertContains(charSequence = result.errors.single(), other = "Property: Target.marker")
+        assertContains(charSequence = result.errors.single(), other = "Mapper: MapperModule.map")
         assertFalse(actual = workingDirectory.resolve("output/kotlin/example/SourceMapper.kt").exists())
     }
 
@@ -424,7 +431,8 @@ class CharDefaultDiagnosticTest {
         assertEquals(expected = 1, actual = result.errors.size, message = result.errors.joinToString(separator = "\n"))
         assertContains(charSequence = result.errors.single(), other = "Invalid Char default value for property 'marker'")
         assertContains(charSequence = result.errors.single(), other = "one UTF-16 code unit")
-        assertContains(charSequence = result.errors.single(), other = "example.MapperModule.map")
+        assertContains(charSequence = result.errors.single(), other = "Property: Target.marker")
+        assertContains(charSequence = result.errors.single(), other = "Mapper: MapperModule.map")
         assertFalse(actual = workingDirectory.resolve("output/kotlin/example/SourceMapper.kt").exists())
     }
 
@@ -464,8 +472,10 @@ class CharDefaultDiagnosticTest {
         assertEquals(expected = 1, actual = result.errors.size, message = result.errors.joinToString(separator = "\n"))
         assertContains(charSequence = result.errors.single(), other = "Invalid Char default value for property 'marker'")
         assertContains(charSequence = result.errors.single(), other = "one UTF-16 code unit")
-        assertContains(charSequence = result.errors.single(), other = "example.MapperModule.map")
+        assertContains(charSequence = result.errors.single(), other = "Property: Target.marker")
+        assertContains(charSequence = result.errors.single(), other = "Mapper: MapperModule.map")
         assertFalse(actual = workingDirectory.resolve("output/kotlin/example/SourceMapper.kt").exists())
+        assertContains(charSequence = result.errors.single(), other = "emoji that need two UTF-16 units")
     }
 
     @Test
@@ -504,7 +514,8 @@ class CharDefaultDiagnosticTest {
         assertEquals(expected = 1, actual = result.errors.size, message = result.errors.joinToString(separator = "\n"))
         assertContains(charSequence = result.errors.single(), other = "Invalid Char default value for property 'marker'")
         assertContains(charSequence = result.errors.single(), other = "one UTF-16 code unit")
-        assertContains(charSequence = result.errors.single(), other = "example.MapperModule.map")
+        assertContains(charSequence = result.errors.single(), other = "Property: Target.marker")
+        assertContains(charSequence = result.errors.single(), other = "Mapper: MapperModule.map")
         assertFalse(actual = workingDirectory.resolve("output/kotlin/example/SourceMapper.kt").exists())
     }
 }

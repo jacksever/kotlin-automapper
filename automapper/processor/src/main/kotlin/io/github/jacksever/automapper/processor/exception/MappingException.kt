@@ -16,10 +16,41 @@
 
 package io.github.jacksever.automapper.processor.exception
 
+import com.google.devtools.ksp.symbol.KSNode
+import io.github.jacksever.automapper.processor.formatter.DiagnosticFormatter
+import io.github.jacksever.automapper.processor.model.MapperDefinition
+
 /**
- * An exception thrown to signal a critical, unrecoverable error during the mapping generation for a function
+ * Signals an expected mapping failure. The file generator reports it once before skipping the file.
+ *
+ * @property details competing declarations or other evidence for the failure
+ * @property hint suggested corrective action
+ * @property path target property path relative to the mapping root
+ * @property symbol declaration responsible for the failure
  */
 internal class MappingException(
-    message: String,
-    cause: Throwable? = null
-) : RuntimeException(message, cause)
+    override val message: String,
+    val symbol: KSNode? = null,
+    val path: String = "",
+    val details: String? = null,
+    val hint: String? = null,
+) : RuntimeException(message, null, false, false)
+
+/**
+ * Attaches the original method and the direction being validated or generated.
+ */
+internal inline fun <T> MapperDefinition.withMappingContext(build: () -> T): T = try {
+    build()
+} catch (failure: MappingException) {
+    if (failure.symbol != null) throw failure
+
+    val message = DiagnosticFormatter.mapping(
+        definition = this,
+        path = failure.path,
+        hint = failure.hint,
+        message = failure.message,
+        details = failure.details,
+    )
+
+    throw MappingException(message = message, symbol = function)
+}

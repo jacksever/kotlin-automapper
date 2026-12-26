@@ -20,14 +20,15 @@ import com.google.devtools.ksp.symbol.KSClassDeclaration
 import com.google.devtools.ksp.symbol.KSPropertyDeclaration
 import com.google.devtools.ksp.symbol.KSType
 import com.google.devtools.ksp.symbol.KSValueParameter
+import io.github.jacksever.automapper.processor.exception.MappingException
 import io.github.jacksever.automapper.processor.resolver.MappingTypeResolver
 
 /**
- * Represents a mapping type with its concrete arguments and resolved members
+ * Represents a mapping type with its concrete arguments and resolved members.
  *
  * A declaration such as `Box<T>` is shared by `Box<String>` and `Box<Int>`, while their
  * property and constructor parameter types differ. All member lookups use this instance's
- * containing type so builders and collectors observe the same substitutions
+ * containing type so builders and collectors observe the same substitutions.
  *
  * @property type full mapping type after expanding type aliases
  * @property resolver resolver owned by the current KSP round
@@ -38,33 +39,19 @@ internal class MappingType(
 ) {
 
     /**
-     * Class declaration used to select a mapping strategy and track source dependencies
+     * Class declaration used to select a mapping strategy and track source dependencies.
      */
-    val declaration: KSClassDeclaration =
-        requireNotNull(value = type.declaration as? KSClassDeclaration) {
-            "Mapping type '$type' must be a class"
-        }
+    val declaration: KSClassDeclaration = type.declaration as? KSClassDeclaration
+        ?: throw MappingException(
+            message = "Mapping type '$type' must be a class",
+            hint = "Use a concrete model or a generic model such as Box<T> for the mapping root.",
+        )
 
     /**
-     * Concrete type that can be used in a constructor call, without use-site projections
+     * Concrete type that can be used in a constructor call, without use-site projections.
      */
     val constructorType: KSType by lazy {
         resolver.constructorType(type = type)
-    }
-
-    private val constructorParameterTypes: Map<String, KSType> by lazy {
-        val constructor = declaration.primaryConstructor ?: return@lazy emptyMap()
-        val signature = constructor.asMemberOf(containing = constructorType)
-
-        check(value = !signature.isError) { "Cannot resolve constructor of '$type'" }
-
-        constructor.parameters.zip(other = signature.parameterTypes)
-            .associate { (parameter, resolvedType) ->
-                val name = requireNotNull(value = parameter.name).asString()
-                val resolved = requireNotNull(value = resolvedType)
-
-                name to resolver.expand(type = resolved)
-            }
     }
 
     /**
@@ -86,4 +73,28 @@ internal class MappingType(
         requireNotNull(value = constructorParameterTypes[parameter.name?.asString()]) {
             "Cannot resolve constructor parameter '${parameter.name}' of '$type'"
         }
+
+    private val constructorParameterTypes: Map<String, KSType> by lazy {
+        val constructor = declaration.primaryConstructor ?: return@lazy emptyMap()
+        val signature = constructor.asMemberOf(containing = constructorType)
+
+        if (signature.isError) {
+            throw MappingException(
+                message = "Cannot resolve constructor of '$type'",
+                hint = "Check the constructor parameter types, imports and generic arguments.",
+            )
+        }
+
+        constructor.parameters.zip(other = signature.parameterTypes)
+            .associate { (parameter, resolvedType) ->
+                val name = requireNotNull(value = parameter.name).asString()
+                val resolved = resolvedType
+                    ?: throw MappingException(
+                        message = "Cannot resolve constructor parameter '$name' of '$type'",
+                        hint = "Check the declared type of '$name' and its generic arguments.",
+                    )
+
+                name to resolver.expand(type = resolved)
+            }
+    }
 }

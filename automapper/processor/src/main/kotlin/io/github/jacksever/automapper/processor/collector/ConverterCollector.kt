@@ -26,6 +26,7 @@ import com.google.devtools.ksp.symbol.KSTypeAlias
 import io.github.jacksever.automapper.annotation.AutoConverter
 import io.github.jacksever.automapper.processor.extension.findAnnotation
 import io.github.jacksever.automapper.processor.extension.getArgument
+import io.github.jacksever.automapper.processor.formatter.DiagnosticFormatter
 import io.github.jacksever.automapper.processor.model.ConverterDefinition
 import io.github.jacksever.automapper.processor.resolver.MappingTypeResolver
 
@@ -96,10 +97,18 @@ internal class ConverterCollectorImpl(
             val ownerName =
                 converterClass.qualifiedName?.asString() ?: converterClass.simpleName.asString()
 
+            val hint = if (converterClass.containingFile == null) {
+                "If the dependency used SOURCE retention, rebuild it with BINARY retention " +
+                        "or register a local annotated wrapper."
+            } else {
+                "Annotate a callable function with @AutoConverter or remove this registration."
+            }
+
             logger.warn(
-                message = "No @AutoConverter functions found in registered converter owner '$ownerName'. " +
-                        "Annotate a callable converter function. If the dependency was compiled with SOURCE retention, " +
-                        "rebuild it with BINARY retention or register a local annotated wrapper.",
+                message = DiagnosticFormatter.format(
+                    message = "No @AutoConverter functions found in registered converter owner '$ownerName'",
+                    hint = hint,
+                ),
                 symbol = registration,
             )
         }
@@ -129,10 +138,15 @@ internal class ConverterCollectorImpl(
         types: MappingTypeResolver,
         function: KSFunctionDeclaration,
     ): ConverterDefinition? {
+        val name = DiagnosticFormatter.localName(declaration = function)
+
         if (function.parameters.size != 1) {
             logger.error(
-                message = "Invalid @AutoConverter function '${function.qualifiedName?.asString()}': must have exactly one parameter and a non-Unit return type",
-                symbol = function
+                symbol = function,
+                message = DiagnosticFormatter.format(
+                    message = "Invalid @AutoConverter function '$name': must have exactly one parameter. Found ${function.parameters.size}",
+                    hint = "Keep one input parameter and pass dependencies through context parameters.",
+                ),
             )
 
             return null
@@ -146,9 +160,27 @@ internal class ConverterCollectorImpl(
         if (signature.isError || fromType == null || returnType == null || fromType.isError ||
             returnType.isError || contextTypes.any { type -> type.isError }
         ) {
+            val problem = when {
+                contextTypes.any { type -> type.isError } -> "context parameter types"
+                fromType == null || fromType.isError -> "input type"
+                returnType == null || returnType.isError -> "return type"
+
+                else -> "inherited generic arguments"
+            }
+
+            val registration = if (function.parentDeclaration != owner) {
+                "Registered owner: ${owner.qualifiedName?.asString()}"
+            } else {
+                null
+            }
+
             logger.error(
-                message = "Cannot resolve signature of @AutoConverter function '${function.qualifiedName?.asString()}' in registered converter '${owner.qualifiedName?.asString()}'. Check the parameter and return types, including inherited generic arguments",
                 symbol = function,
+                message = DiagnosticFormatter.format(
+                    message = "Cannot resolve signature of @AutoConverter function '$name'",
+                    details = registration,
+                    hint = "Check the $problem and the corresponding imports.",
+                ),
             )
 
             return null
@@ -160,8 +192,11 @@ internal class ConverterCollectorImpl(
 
         if (actualReturnDeclaration.qualifiedName?.asString() == Unit::class.qualifiedName) {
             logger.error(
-                message = "Invalid @AutoConverter function '${function.qualifiedName?.asString()}': must have a non-Unit return type",
-                symbol = function
+                symbol = function,
+                message = DiagnosticFormatter.format(
+                    message = "Invalid @AutoConverter function '$name': must have a non-Unit return type. Found $returnType",
+                    hint = "Return the converted value and declare its result type.",
+                ),
             )
 
             return null

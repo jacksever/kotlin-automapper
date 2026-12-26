@@ -26,6 +26,7 @@ import com.google.devtools.ksp.validate
 import io.github.jacksever.automapper.annotation.AutoMapper
 import io.github.jacksever.automapper.annotation.AutoMapperModule
 import io.github.jacksever.automapper.processor.extension.findAnnotation
+import io.github.jacksever.automapper.processor.formatter.DiagnosticFormatter
 import io.github.jacksever.automapper.processor.model.ConverterDefinition
 import io.github.jacksever.automapper.processor.model.MapperFileDefinition
 import io.github.jacksever.automapper.processor.resolver.MappingTypeResolver
@@ -135,7 +136,8 @@ internal class MapperFileCollectorImpl(private val logger: KSPLogger) : MapperFi
                 val localConverters = collectConverters(annotation = annotation, types = types)
                 val converters = prioritizeConverters(
                     function = function,
-                    converters = localConverters + globalConverters,
+                    local = localConverters,
+                    global = globalConverters,
                 )
 
                 collectMapperDefinition(
@@ -156,22 +158,68 @@ internal class MapperFileCollectorImpl(private val logger: KSPLogger) : MapperFi
      */
     private fun prioritizeConverters(
         function: KSFunctionDeclaration,
-        converters: List<ConverterDefinition>,
-    ): List<ConverterDefinition> =
-        converters.groupBy { converter ->
-            Triple(
-                first = converter.from,
-                second = converter.to,
-                third = converter.contextTypes.toSet(),
-            )
-        }.map { (types, group) ->
-            if (group.size > 1) {
-                logger.warn(
-                    message = "Found multiple converters for ${types.first} -> ${types.second}. Prioritizing the one from @AutoMapper",
-                    symbol = function,
-                )
+        local: List<ConverterDefinition>,
+        global: List<ConverterDefinition>,
+    ): List<ConverterDefinition> {
+        if (local.isEmpty() && global.isEmpty()) return emptyList()
+
+        val registrations = buildList {
+            local.forEach { converter ->
+                add(Registration(converter = converter, scope = "@AutoMapper"))
             }
 
-            group.first()
+            global.forEach { converter ->
+                add(Registration(converter = converter, scope = "@AutoMapperModule"))
+            }
         }
+
+        return registrations
+            .groupBy { registration ->
+                val converter = registration.converter
+
+                Triple(
+                    first = converter.from,
+                    second = converter.to,
+                    third = converter.contextTypes.toSet()
+                )
+            }
+            .values
+            .map { group ->
+                if (group.size > 1) warnDuplicate(function = function, group = group)
+
+                group.first().converter
+            }
+    }
+
+    /**
+     * Describes the retained registration even when all candidates share one scope.
+     */
+    private fun warnDuplicate(function: KSFunctionDeclaration, group: List<Registration>) {
+        val selected = group.first()
+        val converter = selected.converter
+        val hint = if (group.last().scope != selected.scope) {
+            "Method registrations take priority. Remove redundant registrations if this override is unintended."
+        } else {
+            "Keep only one converter for this signature in ${selected.scope}."
+        }
+
+        logger.warn(
+            symbol = function,
+            message = DiagnosticFormatter.format(
+                mapper = function,
+                message = "Found multiple converters for ${converter.from} -> ${converter.to}",
+                details = "Selected: $selected\nIgnored: ${group.drop(n = 1).joinToString()}",
+                hint = hint,
+            ),
+        )
+    }
+
+    /**
+     * Retains registration provenance only during duplicate resolution.
+     */
+    private data class Registration(val converter: ConverterDefinition, val scope: String) {
+
+        override fun toString(): String =
+            "${converter.owner.simpleName.asString()}.${converter.function.simpleName.asString()} ($scope)"
+    }
 }

@@ -55,7 +55,7 @@ class ConverterDiagnosticTest {
                 fun map(source: Source): Target
             }
             """.trimIndent()
-        val expectedMessage = "Invalid @AutoConverter function 'example.InvalidConverter.convert': must have exactly one parameter and a non-Unit return type"
+        val expectedMessage = "Invalid @AutoConverter function 'InvalidConverter.convert': must have exactly one parameter. Found 2."
 
         // When
         val result = processSource(workingDirectory = workingDirectory, source = source)
@@ -95,7 +95,7 @@ class ConverterDiagnosticTest {
                 fun map(source: Source): Target
             }
             """.trimIndent()
-        val expectedMessage = "Cannot resolve signature of @AutoConverter function 'example.InvalidConverter.convert' in registered converter 'example.InvalidConverter'"
+        val expectedMessage = "Cannot resolve signature of @AutoConverter function 'InvalidConverter.convert'"
 
         // When
         val result = processSource(workingDirectory = workingDirectory, source = source)
@@ -106,6 +106,7 @@ class ConverterDiagnosticTest {
             actual = result.errors.any { message -> expectedMessage in message },
             message = "Expected diagnostic '$expectedMessage', got:\n${result.errors.joinToString(separator = "\n")}",
         )
+        assertTrue(actual = result.errors.any { message -> "Hint: Check the input type" in message })
     }
 
     @Test
@@ -134,7 +135,7 @@ class ConverterDiagnosticTest {
                 fun map(source: Source): Target
             }
             """.trimIndent()
-        val expectedMessage = "Cannot resolve signature of @AutoConverter function 'example.InvalidConverter.convert' in registered converter 'example.InvalidConverter'"
+        val expectedMessage = "Cannot resolve signature of @AutoConverter function 'InvalidConverter.convert'"
 
         // When
         val result = processSource(workingDirectory = workingDirectory, source = source)
@@ -173,7 +174,7 @@ class ConverterDiagnosticTest {
                 fun map(source: Source): Target
             }
             """.trimIndent()
-        val expectedMessage = "Invalid @AutoConverter function 'example.InvalidConverter.convert': must have a non-Unit return type"
+        val expectedMessage = "Invalid @AutoConverter function 'InvalidConverter.convert': must have a non-Unit return type"
 
         // When
         val result = processSource(workingDirectory = workingDirectory, source = source)
@@ -214,7 +215,7 @@ class ConverterDiagnosticTest {
                 fun map(source: Source): Target
             }
             """.trimIndent()
-        val expectedMessage = "Invalid @AutoConverter function 'example.InvalidConverter.convert': must have a non-Unit return type"
+        val expectedMessage = "Invalid @AutoConverter function 'InvalidConverter.convert': must have a non-Unit return type"
 
         // When
         val result = processSource(workingDirectory = workingDirectory, source = source)
@@ -253,7 +254,7 @@ class ConverterDiagnosticTest {
                 fun map(source: Source): Target
             }
             """.trimIndent()
-        val expectedMessage = "Invalid @AutoConverter function 'example.InvalidConverter.convert': must have a non-Unit return type"
+        val expectedMessage = "Invalid @AutoConverter function 'InvalidConverter.convert': must have a non-Unit return type"
 
         // When
         val result = processSource(workingDirectory = workingDirectory, source = source)
@@ -295,7 +296,7 @@ class ConverterDiagnosticTest {
                 fun map(source: Source): Target
             }
             """.trimIndent()
-        val expectedMessage = "Invalid @AutoConverter function 'example.InvalidConverter.convert': must have a non-Unit return type"
+        val expectedMessage = "Invalid @AutoConverter function 'InvalidConverter.convert': must have a non-Unit return type"
 
         // When
         val result = processSource(workingDirectory = workingDirectory, source = source)
@@ -336,7 +337,7 @@ class ConverterDiagnosticTest {
                 fun map(source: Source): Target
             }
             """.trimIndent()
-        val expectedMessage = "Invalid @AutoConverter function 'example.InvalidConverter.convert': must have a non-Unit return type"
+        val expectedMessage = "Invalid @AutoConverter function 'InvalidConverter.convert': must have a non-Unit return type"
 
         // When
         val result = processSource(workingDirectory = workingDirectory, source = source)

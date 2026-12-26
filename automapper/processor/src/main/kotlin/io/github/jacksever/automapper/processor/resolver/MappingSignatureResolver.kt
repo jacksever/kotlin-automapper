@@ -16,7 +16,7 @@
 
 package io.github.jacksever.automapper.processor.resolver
 
-import com.google.devtools.ksp.processing.KSPLogger
+import com.google.devtools.ksp.symbol.FileLocation
 import com.google.devtools.ksp.symbol.KSClassDeclaration
 import com.squareup.kotlinpoet.TypeVariableName
 import com.squareup.kotlinpoet.ksp.TypeParameterResolver
@@ -24,7 +24,9 @@ import com.squareup.kotlinpoet.ksp.toClassName
 import com.squareup.kotlinpoet.ksp.toTypeName
 import io.github.jacksever.automapper.annotation.DefaultValueSource.INLINE
 import io.github.jacksever.automapper.processor.exception.MappingException
+import io.github.jacksever.automapper.processor.exception.withMappingContext
 import io.github.jacksever.automapper.processor.extension.toJoinedSimpleName
+import io.github.jacksever.automapper.processor.formatter.DiagnosticFormatter
 import io.github.jacksever.automapper.processor.model.MapperDefinition
 import io.github.jacksever.automapper.processor.model.MappingFunction
 
@@ -34,10 +36,8 @@ import io.github.jacksever.automapper.processor.model.MappingFunction
  * Kotlin conflicts are checked before type erasure. Generic overloads that remain distinguishable
  * in Kotlin, including context overloads, receive separate JVM names while keeping their public
  * Kotlin extension names
- *
- * @property logger logger used to report conflicts against the mapper module
  */
-internal class MappingSignatureResolver(private val logger: KSPLogger) {
+internal class MappingSignatureResolver {
 
     /**
      * Resolves names for mappings whose forward and reverse directions have already been expanded
@@ -90,15 +90,29 @@ internal class MappingSignatureResolver(private val logger: KSPLogger) {
      * Rejects declarations that differ only by return type or type-variable names
      */
     private fun validateSignatures(module: KSClassDeclaration, functions: List<MappingFunction>) {
-        val conflicting = functions.groupBy { function -> kotlinSignature(function = function) }
-            .values.firstOrNull { overloads -> overloads.size > 1 }
+        val conflicting = functions
+            .groupBy { function ->
+                function.definition.withMappingContext { kotlinSignature(function = function) }
+            }
+            .entries
+            .firstOrNull { entry -> entry.value.size > 1 }
             ?: return
 
-        val methods = conflicting.joinToString { function -> function.definition.name }
-        val message = "Conflicting generated mapping signature for mapper methods: $methods"
+        val signature = conflicting.key.describe(packageName = module.packageName.asString())
+        val methods = conflicting.value.joinToString(separator = "\n") { function ->
+            val definition = function.definition
+            val location = definition.function.location as? FileLocation
+            val line = location?.let { position -> " (line ${position.lineNumber})" }.orEmpty()
 
-        logger.error(message = message, symbol = module)
-        throw MappingException(message = message)
+            "  - ${definition.name}: ${definition.source.type} -> ${definition.target.type}$line"
+        }
+        val message = DiagnosticFormatter.format(
+            message = "Conflicting generated mapping signature in ${module.simpleName.asString()}",
+            details = "Signature: $signature\nMapper methods:\n$methods",
+            hint = "Keep one mapping per signature. Return types and context parameter names cannot distinguish overloads.",
+        )
+
+        throw MappingException(message = message, symbol = module)
     }
 
     /**
@@ -176,5 +190,22 @@ internal class MappingSignatureResolver(private val logger: KSPLogger) {
         val contextTypes: List<String>,
         val parameterTypes: List<String>,
         val typeParameterBounds: List<List<String>>,
-    )
+    ) {
+        /**
+         * Keeps normalized type variables consistent across the receiver and parameters.
+         * Package shortening applies only to the rendered diagnostic.
+         */
+        fun describe(packageName: String): String = buildString {
+            if (contextTypes.isNotEmpty()) append("context(${contextTypes.joinToString()}) ")
+
+            val shortReceiver = receiver.removePrefix(prefix = "$packageName.")
+
+            append("$shortReceiver.$name(${parameterTypes.joinToString()})")
+        }.replace(regex = builtinPrefix, replacement = "")
+
+        private companion object {
+
+            val builtinPrefix = Regex(pattern = """(?<![\w.])kotlin\.(?:collections\.)?(?=[A-Z])""")
+        }
+    }
 }

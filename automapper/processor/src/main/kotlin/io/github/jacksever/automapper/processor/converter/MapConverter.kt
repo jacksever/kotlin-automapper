@@ -22,6 +22,7 @@ import com.squareup.kotlinpoet.CodeBlock
 import com.squareup.kotlinpoet.MemberName
 import com.squareup.kotlinpoet.buildCodeBlock
 import io.github.jacksever.automapper.processor.extension.isAssignableConsideringNullability
+import io.github.jacksever.automapper.processor.model.MappingPath
 
 /**
  * Builds map transformations using the shared rules for individual keys and values
@@ -40,6 +41,7 @@ internal object MapConverter {
      * an empty block means the entry component is already compatible
      */
     fun getConversion(
+        path: MappingPath,
         sourceType: KSType,
         targetType: KSType,
         useSafeCalls: Boolean,
@@ -62,8 +64,12 @@ internal object MapConverter {
         val key = CodeBlock.of(format = "key")
         val value = CodeBlock.of(format = "value")
 
-        val keyConversion = getInnerConversion(sourceKey, targetKey, key)
-        val valueConversion = getInnerConversion(sourceValue, targetValue, value)
+        val keyConversion = path.at(segment = "[key]") {
+            getInnerConversion(sourceKey, targetKey, key)
+        }
+        val valueConversion = path.at(segment = "[value]") {
+            getInnerConversion(sourceValue, targetValue, value)
+        }
         val mutableTarget = target.isMutableMap()
         val needsCopy = (mutableTarget && !source.isMutableMap()) ||
                 !targetType.isAssignableConsideringNullability(from = sourceType)

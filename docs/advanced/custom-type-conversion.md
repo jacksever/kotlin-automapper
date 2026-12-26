@@ -224,7 +224,17 @@ For the **same declared input/output types and context requirements**, the metho
 
 Both rules take precedence over the built-in `Int -> String` conversion, which would produce `"7"`. Local registration does not universally override a different, more specific signature: applicable signatures still go through the selection rules below.
 
-The processor reports this intentional override with `Found multiple converters for Int -> String. Prioritizing the one from @AutoMapper`. This is a scope-priority warning; it is different from an unresolved ambiguity between applicable signatures.
+The warning identifies the retained registration and the one it replaces.
+
+```text
+Found multiple converters for Int -> String.
+Mapper: CounterMapperModule.labelMapper
+Selected: LabelCounterConverter.encode (@AutoMapper)
+Ignored: SharedCounterConverter.encode (@AutoMapperModule)
+Hint: Method registrations take priority. Remove redundant registrations if this override is unintended.
+```
+
+If both registrations are on the same method or module, the first one encountered wins. Keep one converter per signature in each scope. A separate `Ambiguous converters` warning means different signatures remain equally applicable to a particular property. Check the property path and the selected call before removing a candidate.
 
 !!! note "Rules apply by type, not property name"
 

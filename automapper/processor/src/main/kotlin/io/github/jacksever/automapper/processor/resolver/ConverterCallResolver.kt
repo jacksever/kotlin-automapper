@@ -16,13 +16,13 @@
 
 package io.github.jacksever.automapper.processor.resolver
 
-import com.google.devtools.ksp.processing.KSPLogger
 import com.google.devtools.ksp.symbol.KSFunctionDeclaration
 import com.google.devtools.ksp.symbol.KSType
 import com.google.devtools.ksp.symbol.KSTypeParameter
 import com.google.devtools.ksp.symbol.Modifier
 import com.google.devtools.ksp.symbol.Origin
 import io.github.jacksever.automapper.processor.exception.MappingException
+import io.github.jacksever.automapper.processor.formatter.DiagnosticFormatter
 import io.github.jacksever.automapper.processor.model.ConverterCall
 import io.github.jacksever.automapper.processor.model.ConverterDefinition
 import io.github.jacksever.automapper.processor.model.MappingContext
@@ -49,7 +49,6 @@ internal class ConverterCallResolver(private val context: MappingContext) {
      * Keeps ordinary calls unchanged and checks overloaded calls before rendering.
      */
     fun resolve(
-        logger: KSPLogger,
         sourceType: KSType,
         converter: ResolvedConverter,
     ): ConverterCall {
@@ -62,7 +61,7 @@ internal class ConverterCallResolver(private val context: MappingContext) {
             .firstOrNull { function ->
                 canReplaceSelected(converter = converter, function = function)
             }?.let { conflict ->
-                reportConflict(converter = converter, overload = conflict, logger = logger)
+                reportConflict(converter = converter, overload = conflict)
             }
 
         val argumentType =
@@ -220,18 +219,16 @@ internal class ConverterCallResolver(private val context: MappingContext) {
      * Reports both declarations when the selected call cannot be guaranteed.
      */
     private fun reportConflict(
-        logger: KSPLogger,
         converter: ResolvedConverter,
         overload: KSFunctionDeclaration,
     ): Nothing {
         val selected = converter.definition.function.describe()
-        val message = "Cannot safely invoke selected converter '$selected'. " +
-                "Overload '${overload.describe()}' prevents guaranteeing the selected call with explicit types. " +
-                "Use distinct converter function names to make the intended call unambiguous"
 
-        logger.error(message = message, symbol = context.function)
-
-        throw MappingException(message = message)
+        throw MappingException(
+            message = "Cannot safely invoke selected converter '$selected'",
+            details = "Conflicting overload: ${overload.describe()}",
+            hint = "Use distinct converter function names to make the intended call unambiguous.",
+        )
     }
 
     /**
@@ -275,7 +272,7 @@ internal class ConverterCallResolver(private val context: MappingContext) {
             )
         }
 
-        append(qualifiedName?.asString() ?: simpleName.asString())
+        append(DiagnosticFormatter.localName(declaration = this@describe))
         append(parameters.joinToString(prefix = "(", postfix = ")") { parameter ->
             parameter.type.resolve().toString()
         })

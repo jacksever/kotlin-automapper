@@ -24,6 +24,8 @@ import com.squareup.kotlinpoet.CodeBlock
 import com.squareup.kotlinpoet.buildCodeBlock
 import com.squareup.kotlinpoet.ksp.toClassName
 import io.github.jacksever.automapper.annotation.PropertyMapping
+import io.github.jacksever.automapper.processor.formatter.DiagnosticFormatter
+import io.github.jacksever.automapper.processor.model.MappingContext
 import io.github.jacksever.automapper.processor.model.MappingType
 
 /**
@@ -36,6 +38,7 @@ import io.github.jacksever.automapper.processor.model.MappingType
  */
 internal class EnumMapperBuilder(
     private val logger: KSPLogger,
+    private val context: MappingContext,
     private val propertyMappings: List<PropertyMapping>,
 ) : MapperBuilder {
 
@@ -73,7 +76,18 @@ internal class EnumMapperBuilder(
                 } else {
                     val errorMessage =
                         "Enum constant ${from.declaration.simpleName.asString()}.$sourceEntryName has no matching constant in ${to.declaration.simpleName.asString()}"
-                    logger.warn(message = errorMessage, symbol = from.declaration)
+
+                    logger.warn(
+                        symbol = context.function,
+                        message = DiagnosticFormatter.format(
+                            target = to.type,
+                            source = from.type,
+                            message = errorMessage,
+                            mapper = context.function,
+                            hint = DiagnosticFormatter.renameHint(kind = "constant"),
+                            details = "Mapping this constant will throw IllegalArgumentException.",
+                        ),
+                    )
 
                     addStatement(
                         "%T.%N -> throw %T(%S)",

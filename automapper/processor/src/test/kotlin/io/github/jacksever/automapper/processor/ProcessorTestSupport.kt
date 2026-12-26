@@ -20,12 +20,17 @@ import com.google.devtools.ksp.impl.KotlinSymbolProcessing
 import com.google.devtools.ksp.processing.KSPJvmConfig
 import com.google.devtools.ksp.processing.KSPLogger
 import com.google.devtools.ksp.processing.SymbolProcessorProvider
+import com.google.devtools.ksp.symbol.FileLocation
 import com.google.devtools.ksp.symbol.KSNode
 import io.github.jacksever.automapper.annotation.AutoMapper
 import java.io.File
 import java.nio.file.Path
 import kotlin.io.path.createDirectories
+import kotlin.io.path.exists
 import kotlin.io.path.writeText
+import kotlin.test.assertContains
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 
 /**
  * Result of processing isolated Kotlin sources.
@@ -33,6 +38,8 @@ import kotlin.io.path.writeText
 internal data class ProcessingResult(
     val errors: List<String>,
     val warnings: List<String>,
+    val errorLocations: List<FileLocation?>,
+    val warningLocations: List<FileLocation?>,
     val exitCode: KotlinSymbolProcessing.ExitCode,
 )
 
@@ -95,15 +102,20 @@ internal fun processSource(
         exitCode = exitCode,
         errors = logger.errors.toList(),
         warnings = logger.warnings.toList(),
+        errorLocations = logger.errorLocations.toList(),
+        warningLocations = logger.warningLocations.toList(),
     )
 }
 
 private class DiagnosticLogger : KSPLogger {
     val errors = mutableListOf<String>()
     val warnings = mutableListOf<String>()
+    val errorLocations = mutableListOf<FileLocation?>()
+    val warningLocations = mutableListOf<FileLocation?>()
 
     override fun error(message: String, symbol: KSNode?) {
         errors += message
+        errorLocations += symbol?.location as? FileLocation
     }
 
     override fun exception(e: Throwable) {
@@ -114,5 +126,32 @@ private class DiagnosticLogger : KSPLogger {
     override fun info(message: String, symbol: KSNode?) = Unit
     override fun warn(message: String, symbol: KSNode?) {
         warnings += message
+        warningLocations += symbol?.location as? FileLocation
     }
+}
+
+/**
+ * Checks the diagnostic count, mapper location and output of a failed mapping.
+ *
+ * @param source isolated source containing a single mapper method
+ * @param workingDirectory directory supplied to the processor
+ * @param expectedMessage identifying part of the diagnostic
+ */
+internal fun ProcessingResult.assertMappingError(
+    source: String,
+    workingDirectory: Path,
+    expectedMessage: String,
+) {
+    val mapperLine = source.trimIndent().lines().indexOfFirst { line -> "fun map(" in line } + 1
+
+    assertEquals(expected = KotlinSymbolProcessing.ExitCode.PROCESSING_ERROR, actual = exitCode)
+    assertEquals(
+        expected = 1,
+        actual = errors.size,
+        message = errors.joinToString(separator = "\n")
+    )
+    assertContains(charSequence = errors.single(), other = expectedMessage)
+    assertContains(charSequence = errors.single(), other = "Mapper: MapperModule.map")
+    assertEquals(expected = mapperLine, actual = errorLocations.single()?.lineNumber)
+    assertFalse(actual = workingDirectory.resolve("output/kotlin/example/SourceMapper.kt").exists())
 }

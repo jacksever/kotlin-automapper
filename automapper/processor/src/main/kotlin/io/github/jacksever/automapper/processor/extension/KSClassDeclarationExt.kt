@@ -14,11 +14,19 @@
  * limitations under the License.
  */
 
-package io.github.jacksever.automapper.processor.exception
+package io.github.jacksever.automapper.processor.extension
 
-import io.github.jacksever.automapper.processor.logger.FailableMappingLogger
+import com.google.devtools.ksp.symbol.ClassKind
+import com.google.devtools.ksp.symbol.KSClassDeclaration
+import com.google.devtools.ksp.symbol.Modifier
 
 /**
- * An exception thrown by [FailableMappingLogger] to signal a failed recursive mapping attempt
+ * Names the model category used to select a builder.
  */
-internal class RecursiveMappingException(message: String) : RuntimeException(message)
+internal fun KSClassDeclaration.kind(): String = when {
+    classKind == ClassKind.ENUM_CLASS -> "enum"
+    Modifier.SEALED in modifiers -> "sealed hierarchy"
+    Modifier.DATA in modifiers -> "data class"
+
+    else -> classKind.name.lowercase()
+}

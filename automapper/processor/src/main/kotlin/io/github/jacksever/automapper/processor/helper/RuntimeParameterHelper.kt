@@ -16,7 +16,6 @@
 
 package io.github.jacksever.automapper.processor.helper
 
-import com.google.devtools.ksp.processing.KSPLogger
 import com.google.devtools.ksp.symbol.Modifier
 import com.squareup.kotlinpoet.FunSpec
 import com.squareup.kotlinpoet.ParameterSpec
@@ -24,8 +23,10 @@ import com.squareup.kotlinpoet.ksp.TypeParameterResolver
 import com.squareup.kotlinpoet.ksp.toTypeName
 import io.github.jacksever.automapper.annotation.DefaultValueSource.INLINE
 import io.github.jacksever.automapper.annotation.DefaultValueSource.PARAMETER_WITH_DEFAULT
+import io.github.jacksever.automapper.processor.exception.MappingException
 import io.github.jacksever.automapper.processor.formatter.DefaultValueFormatter.format
 import io.github.jacksever.automapper.processor.model.MapperDefinition
+import io.github.jacksever.automapper.processor.model.MappingPath
 
 /**
  * A helper that adds runtime parameters to a mapper function specification
@@ -49,9 +50,7 @@ internal interface RuntimeParameterHelper {
 /**
  * This class handles the logic for adding parameters to the generated mapper function
  */
-internal class RuntimeParameterHelperImpl(
-    private val logger: KSPLogger,
-) : RuntimeParameterHelper {
+internal class RuntimeParameterHelperImpl : RuntimeParameterHelper {
 
     override fun addRuntimeParameters(
         funSpecBuilder: FunSpec.Builder,
@@ -64,34 +63,29 @@ internal class RuntimeParameterHelperImpl(
         if (runtimeDefaults.isEmpty()) return
 
         if (Modifier.DATA !in definition.target.declaration.modifiers) {
-            logger.error(
+            throw MappingException(
                 message = "Runtime default values are only supported for data classes",
-                symbol = definition.target.declaration
+                details = "Runtime defaults: ${runtimeDefaults.joinToString { default -> default.property }}",
+                hint = "Use INLINE for a sealed leaf property or declare a separate data class mapper.",
             )
-            return
         }
 
         val constructorParams = definition.target.declaration.primaryConstructor?.parameters
             ?.associateBy { parameter -> parameter.name?.asString() }
-            ?: run {
-                logger.error(
-                    message = "Data class ${definition.target.declaration.simpleName.asString()} must have a primary constructor to use runtime default values",
-                    symbol = definition.target.declaration
-                )
-                return
-            }
+            ?: throw MappingException(
+                message = "Runtime defaults require a primary constructor",
+                hint = "Declare the fallback property as a primary constructor parameter on ${definition.target.type}.",
+            )
+
+        val path = MappingPath()
 
         runtimeDefaults.forEach { defaultValue ->
             val propertyName = defaultValue.property
             val targetParameter = constructorParams[propertyName]
-
-            if (targetParameter == null) {
-                logger.error(
-                    message = "DefaultValue specified for non-existent property '$propertyName' in ${definition.target.declaration.simpleName.asString()}",
-                    symbol = definition.target.declaration
+                ?: throw MappingException(
+                    message = "DefaultValue specified for non-existent property '$propertyName' in ${definition.target.type}",
+                    hint = "Use the name of a target constructor parameter.",
                 )
-                return@forEach
-            }
 
             val resolvedType = definition.target.parameterType(parameter = targetParameter)
             val parameterType = resolvedType.toTypeName(typeParamResolver = typeParameters)
@@ -100,10 +94,9 @@ internal class RuntimeParameterHelperImpl(
                 .apply {
                     if (defaultValue.source == PARAMETER_WITH_DEFAULT) {
                         defaultValue(
-                            codeBlock = format(
-                                targetType = resolvedType,
-                                defaultValue = defaultValue,
-                            )
+                            codeBlock = path.at(segment = ".$propertyName") {
+                                format(targetType = resolvedType, defaultValue = defaultValue)
+                            }
                         )
                     }
                 }

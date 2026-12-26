@@ -19,6 +19,7 @@ package io.github.jacksever.automapper.processor
 import com.google.devtools.ksp.impl.KotlinSymbolProcessing
 import java.nio.file.Path
 import kotlin.test.Test
+import kotlin.test.assertContains
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import org.junit.jupiter.api.io.TempDir
@@ -69,6 +70,7 @@ class ContextParameterDiagnosticTest {
             actual = result.errors.any { message -> expectedMessage in message },
             message = "Expected diagnostic '$expectedMessage', got:\n${result.errors.joinToString(separator = "\n")}",
         )
+        assertContains(charSequence = result.errors.single(), other = "Hint: Provide context(_: Settings)")
     }
 
     @Test
@@ -151,6 +153,8 @@ class ContextParameterDiagnosticTest {
 
         // Then
         assertEquals(expected = KotlinSymbolProcessing.ExitCode.PROCESSING_ERROR, actual = result.exitCode)
+        assertContains(charSequence = result.errors.single(), other = "Available: settings: Settings?, receiver: Source")
+        assertContains(charSequence = result.errors.single(), other = "change 'settings: Settings?' to 'settings: Settings'")
         assertTrue(
             actual = result.errors.any { message -> expectedMessage in message },
             message = "Expected diagnostic '$expectedMessage', got:\n${result.errors.joinToString(separator = "\n")}",
@@ -194,6 +198,8 @@ class ContextParameterDiagnosticTest {
 
         // Then
         assertEquals(expected = KotlinSymbolProcessing.ExitCode.PROCESSING_ERROR, actual = result.exitCode)
+        assertContains(charSequence = result.errors.single(), other = "Available: first: Settings, second: Settings, receiver: Source")
+        assertContains(charSequence = result.errors.single(), other = "Hint: Keep exactly one")
         assertTrue(
             actual = result.errors.any { message -> expectedMessage in message },
             message = "Expected diagnostic '$expectedMessage', got:\n${result.errors.joinToString(separator = "\n")}",
@@ -264,13 +270,16 @@ class ContextParameterDiagnosticTest {
                 fun second(from: Source): Target
             }
             """.trimIndent()
-        val expectedMessage = "Conflicting generated mapping signature for mapper methods: first, second"
+        val expectedMessage = "Conflicting generated mapping signature"
 
         // When
         val result = processSource(workingDirectory = workingDirectory, source = source)
 
         // Then
         assertEquals(expected = KotlinSymbolProcessing.ExitCode.PROCESSING_ERROR, actual = result.exitCode)
+        assertContains(charSequence = result.errors.single(), other = "Signature: ")
+        assertContains(charSequence = result.errors.single(), other = "  - first: ")
+        assertContains(charSequence = result.errors.single(), other = "  - second: ")
         assertTrue(
             actual = result.errors.any { message -> expectedMessage in message },
             message = "Expected diagnostic '$expectedMessage', got:\n${result.errors.joinToString(separator = "\n")}",
@@ -305,13 +314,16 @@ class ContextParameterDiagnosticTest {
                 fun second(from: Source): Target
             }
             """.trimIndent()
-        val expectedMessage = "Conflicting generated mapping signature for mapper methods: first, second"
+        val expectedMessage = "Conflicting generated mapping signature"
 
         // When
         val result = processSource(workingDirectory = workingDirectory, source = source)
 
         // Then
         assertEquals(expected = KotlinSymbolProcessing.ExitCode.PROCESSING_ERROR, actual = result.exitCode)
+        assertContains(charSequence = result.errors.single(), other = "Signature: ")
+        assertContains(charSequence = result.errors.single(), other = "  - first: ")
+        assertContains(charSequence = result.errors.single(), other = "  - second: ")
         assertTrue(
             actual = result.errors.any { message -> expectedMessage in message },
             message = "Expected diagnostic '$expectedMessage', got:\n${result.errors.joinToString(separator = "\n")}",
@@ -347,7 +359,7 @@ class ContextParameterDiagnosticTest {
                 fun map(from: Source): Target
             }
             """.trimIndent()
-        val expectedMessage = "Cannot resolve signature of @AutoConverter function 'example.Converter.convert'"
+        val expectedMessage = "Cannot resolve signature of @AutoConverter function 'Converter.convert'"
 
         // When
         val result = processSource(workingDirectory = workingDirectory, source = source)
@@ -389,7 +401,7 @@ class ContextParameterDiagnosticTest {
                 fun map(from: Source): Target
             }
             """.trimIndent()
-        val expectedMessage = "Ambiguous context type arguments for converter 'example.Converter.convert'"
+        val expectedMessage = "Ambiguous context type arguments for converter 'Converter.convert'"
 
         // When
         val result = processSource(workingDirectory = workingDirectory, source = source)
@@ -430,7 +442,7 @@ class ContextParameterDiagnosticTest {
                 fun map(from: Source): Target
             }
             """.trimIndent()
-        val expectedMessage = "Cannot infer context type arguments for converter 'example.Converter.convert'"
+        val expectedMessage = "Cannot infer context type arguments for converter 'Converter.convert'"
 
         // When
         val result = processSource(workingDirectory = workingDirectory, source = source)
@@ -555,13 +567,16 @@ class ContextParameterDiagnosticTest {
                 fun secondMapper(from: Source): Target
             }
             """.trimIndent()
-        val expectedMessage = "Conflicting generated mapping signature for mapper methods: firstMapper, secondMapper"
+        val expectedMessage = "Conflicting generated mapping signature"
 
         // When
         val result = processSource(workingDirectory = workingDirectory, source = source)
 
         // Then
         assertEquals(expected = KotlinSymbolProcessing.ExitCode.PROCESSING_ERROR, actual = result.exitCode)
+        assertContains(charSequence = result.errors.single(), other = "Signature: ")
+        assertContains(charSequence = result.errors.single(), other = "  - firstMapper: ")
+        assertContains(charSequence = result.errors.single(), other = "  - secondMapper: ")
         assertTrue(
             actual = result.errors.any { message -> expectedMessage in message },
             message = "Expected diagnostic '$expectedMessage', got:\n${result.errors.joinToString(separator = "\n")}",

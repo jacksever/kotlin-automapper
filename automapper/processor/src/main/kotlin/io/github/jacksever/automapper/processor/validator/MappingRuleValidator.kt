@@ -16,12 +16,12 @@
 
 package io.github.jacksever.automapper.processor.validator
 
-import com.google.devtools.ksp.processing.KSPLogger
 import com.google.devtools.ksp.symbol.ClassKind
 import com.google.devtools.ksp.symbol.KSClassDeclaration
 import com.google.devtools.ksp.symbol.Modifier
 import io.github.jacksever.automapper.annotation.PropertyMapping
 import io.github.jacksever.automapper.processor.exception.MappingException
+import io.github.jacksever.automapper.processor.formatter.DiagnosticFormatter
 import io.github.jacksever.automapper.processor.model.MapperDefinition
 import io.github.jacksever.automapper.processor.model.MappingType
 import io.github.jacksever.automapper.processor.resolver.MappingTypeResolver
@@ -31,10 +31,8 @@ import io.github.jacksever.automapper.processor.resolver.MappingTypeResolver
  *
  * Each generated direction is checked independently. Sealed property rules are shared across
  * compatible leaf pairs and need to apply to at least one pair, rather than every leaf.
- *
- * @property logger logger used to attach diagnostics to the mapper declaration
  */
-internal class MappingRuleValidator(private val logger: KSPLogger) {
+internal class MappingRuleValidator {
 
     /**
      * Rejects unknown names and duplicate assignments for the selected root strategy.
@@ -108,7 +106,12 @@ internal class MappingRuleValidator(private val logger: KSPLogger) {
                 .map { target -> PropertyScope(source = source, target = target) }
         }
 
-        validateProperties(definition = definition, rules = properties, scopes = scopes)
+        validateProperties(
+            scopes = scopes,
+            rules = properties,
+            definition = definition,
+            variantSuggestions = sourceNames,
+        )
 
         if (properties.isEmpty()) return
 
@@ -136,8 +139,8 @@ internal class MappingRuleValidator(private val logger: KSPLogger) {
         reportInvalidRule(
             definition = definition,
             problem = "PropertyMapping(from = '${rule.from}', to = '${rule.to}') would ignore source property " +
-                    "'${rule.to}' in $source -> $target because '${rule.from}' is missing. " +
-                    "Use consistent source property names or map the variants separately.",
+                    "'${rule.to}' in $source -> $target because '${rule.from}' is missing",
+            hint = "Use consistent source property names or map the variants separately.",
         )
     }
 
@@ -172,6 +175,7 @@ internal class MappingRuleValidator(private val logger: KSPLogger) {
         scopes: List<PropertyScope>,
         definition: MapperDefinition,
         rules: List<PropertyMapping>,
+        variantSuggestions: Set<String> = emptySet(),
     ) {
         validateUniqueMappings(
             rules = rules,
@@ -186,6 +190,7 @@ internal class MappingRuleValidator(private val logger: KSPLogger) {
             rules = rules,
             definition = definition,
             targetNames = targetNames,
+            variantSuggestions = variantSuggestions,
             sourceNames = scopes.flatMap { scope -> scope.sourceNames }.toSet(),
         )
 
@@ -194,6 +199,7 @@ internal class MappingRuleValidator(private val logger: KSPLogger) {
                 reportInvalidRule(
                     definition = definition,
                     problem = "PropertyMapping(from = '${rule.from}', to = '${rule.to}') does not apply to any mapped leaf pair",
+                    hint = "Choose names that occur together in the same source and target variant pair.",
                 )
             }
         }
@@ -217,6 +223,8 @@ internal class MappingRuleValidator(private val logger: KSPLogger) {
         reportInvalidRule(
             definition = definition,
             problem = "Duplicate PropertyMapping rules for $assignment '${duplicate.key}'",
+            details = duplicate.value.joinToString(separator = "\n") { rule -> "  - ${rule.from} -> ${rule.to}" },
+            hint = "Keep one rule for this $assignment.",
         )
     }
 
@@ -228,12 +236,18 @@ internal class MappingRuleValidator(private val logger: KSPLogger) {
         targetNames: Set<String>,
         definition: MapperDefinition,
         rules: List<PropertyMapping>,
+        variantSuggestions: Set<String> = emptySet(),
     ) {
         rules.forEach { rule ->
             if (rule.from !in sourceNames) {
                 reportInvalidRule(
                     definition = definition,
                     problem = "Unknown source name '${rule.from}' in PropertyMapping",
+                    // A misspelled sealed variant also reaches property validation.
+                    hint = (sourceNames + variantSuggestions).suggest(
+                        name = rule.from,
+                        fallback = "Check 'from' against the source names in this mapping direction.",
+                    ),
                 )
             }
 
@@ -241,6 +255,10 @@ internal class MappingRuleValidator(private val logger: KSPLogger) {
                 reportInvalidRule(
                     definition = definition,
                     problem = "Unknown target name '${rule.to}' in PropertyMapping",
+                    hint = targetNames.suggest(
+                        name = rule.to,
+                        fallback = "Check 'to' against the target names in this mapping direction.",
+                    ),
                 )
             }
         }
@@ -257,6 +275,8 @@ internal class MappingRuleValidator(private val logger: KSPLogger) {
             reportInvalidRule(
                 definition = definition,
                 problem = "Duplicate DefaultValue rules for property '${duplicate.key}'",
+                details = "Modes: ${duplicate.value.joinToString { default -> default.source.name }}",
+                hint = "Keep one default value for this property.",
             )
         }
 
@@ -265,6 +285,10 @@ internal class MappingRuleValidator(private val logger: KSPLogger) {
                 reportInvalidRule(
                     definition = definition,
                     problem = "DefaultValue specified for non-existent property '${default.property}' in ${definition.target.declaration.simpleName.asString()}",
+                    hint = targetNames.suggest(
+                        name = default.property,
+                        fallback = "Check 'property' against the target names in this mapping direction.",
+                    ),
                 )
             }
         }
@@ -282,15 +306,51 @@ internal class MappingRuleValidator(private val logger: KSPLogger) {
     /**
      * Reports the declaration and generated direction before aborting file generation.
      */
-    private fun reportInvalidRule(definition: MapperDefinition, problem: String): Nothing {
-        val source = definition.source.declaration.qualifiedName?.asString()
-        val target = definition.target.declaration.qualifiedName?.asString()
-        val mapper = definition.function.qualifiedName?.asString()
-        val message = "$problem (mapper '$mapper', $source -> $target)"
+    private fun reportInvalidRule(
+        definition: MapperDefinition,
+        problem: String,
+        details: String? = null,
+        hint: String,
+    ): Nothing {
+        val message = DiagnosticFormatter.mapping(
+            hint = hint,
+            message = problem,
+            details = details,
+            definition = definition,
+        )
 
-        logger.error(message = message, symbol = definition.function)
+        throw MappingException(message = message, symbol = definition.function)
+    }
 
-        throw MappingException(message = message)
+    /**
+     * Suggests only a unique correction in the current rule's namespace.
+     */
+    private fun Set<String>.suggest(name: String, fallback: String): String {
+        if (name.length < 3) return fallback
+
+        val match = singleOrNull { candidate ->
+            candidate.length >= 3 && differsByOneEdit(first = name, second = candidate)
+        } ?: return fallback
+
+        return "Did you mean '$match'?"
+    }
+
+    /**
+     * Allows one insertion, deletion, replacement or adjacent transposition.
+     */
+    private fun differsByOneEdit(first: String, second: String): Boolean {
+        val offset = first.commonPrefixWith(other = second).length
+        val left = first.drop(n = offset)
+        val right = second.drop(n = offset)
+
+        return when (left.length - right.length) {
+            -1 -> right.drop(n = 1) == left
+            1 -> left.drop(n = 1) == right
+            0 -> left.drop(n = 1) == right.drop(n = 1) ||
+                    left.take(n = 2).reversed() + left.drop(n = 2) == right
+
+            else -> false
+        }
     }
 
     /**

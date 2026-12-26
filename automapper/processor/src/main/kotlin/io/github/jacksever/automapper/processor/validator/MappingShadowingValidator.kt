@@ -24,6 +24,7 @@ import io.github.jacksever.automapper.annotation.DefaultValueSource.INLINE
 import io.github.jacksever.automapper.annotation.DefaultValueSource.PARAMETER_WITH_DEFAULT
 import io.github.jacksever.automapper.processor.extension.enumArg
 import io.github.jacksever.automapper.processor.extension.findAnnotation
+import io.github.jacksever.automapper.processor.formatter.DiagnosticFormatter
 import io.github.jacksever.automapper.processor.model.MapperDefinition
 import io.github.jacksever.automapper.processor.model.MappingFunction
 import io.github.jacksever.automapper.processor.resolver.MappingTypeResolver
@@ -102,16 +103,20 @@ internal class MappingShadowingValidator(private val logger: KSPLogger) {
     /**
      * Explains member priority and identifies the mapper and explicit selection alternatives.
      */
-    private fun buildWarning(mapping: MappingFunction, members: List<String>): String =
-        buildString {
-            val definition = mapping.definition
+    private fun buildWarning(mapping: MappingFunction, members: List<String>): String {
+        val definition = mapping.definition
+        val packageName = definition.function.packageName.asString()
+        val extension = listOf(packageName, mapping.name)
+            .filter(predicate = String::isNotEmpty)
+            .joinToString(separator = ".")
 
-            append("Generated mapping extension '${definition.source.type}.${mapping.name}' may be shadowed ")
-            append("by model member(s): ${members.joinToString()}. ")
-            append("Kotlin gives accessible applicable members priority over extensions; ")
-            append("some calls may select the member instead (mapper '${definition.function.qualifiedName?.asString()}'). ")
-            append("Rename the model method or use an import alias for the generated extension.")
-        }
+        return DiagnosticFormatter.mapping(
+            definition = definition,
+            message = "Generated mapping extension '${definition.source.type}.${mapping.name}' may be shadowed",
+            details = "Kotlin prefers applicable model methods: ${members.joinToString()}",
+            hint = "Rename the method or use an import alias: import $extension as ${mapping.name}Mapped",
+        )
+    }
 
     /**
      * Excludes methods unavailable to an ordinary external Kotlin caller.
