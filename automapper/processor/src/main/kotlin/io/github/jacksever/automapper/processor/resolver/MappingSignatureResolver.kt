@@ -27,20 +27,21 @@ import io.github.jacksever.automapper.processor.exception.MappingException
 import io.github.jacksever.automapper.processor.exception.withMappingContext
 import io.github.jacksever.automapper.processor.extension.toJoinedSimpleName
 import io.github.jacksever.automapper.processor.formatter.DiagnosticFormatter
+import io.github.jacksever.automapper.processor.model.KotlinSignature
 import io.github.jacksever.automapper.processor.model.MapperDefinition
 import io.github.jacksever.automapper.processor.model.MappingFunction
 
 /**
- * Validates generated Kotlin overloads and assigns JVM names for one mapper file
+ * Validates generated Kotlin overloads and assigns JVM names for one mapper file.
  *
  * Kotlin conflicts are checked before type erasure. Generic overloads that remain distinguishable
  * in Kotlin, including context overloads, receive separate JVM names while keeping their public
- * Kotlin extension names
+ * Kotlin extension names.
  */
 internal class MappingSignatureResolver {
 
     /**
-     * Resolves names for mappings whose forward and reverse directions have already been expanded
+     * Resolves names for mappings whose forward and reverse directions have already been expanded.
      *
      * @param module module to which signature diagnostics are attached
      * @param definitions mappings in their intended output order
@@ -52,10 +53,15 @@ internal class MappingSignatureResolver {
         definitions: List<MapperDefinition>
     ): List<MappingFunction> {
         val functions = definitions.map { definition ->
-            MappingFunction(
-                definition = definition,
-                name = "as${definition.target.declaration.toClassName().toJoinedSimpleName()}",
-            )
+            definition.withMappingContext {
+                MappingFunction(
+                    definition = definition,
+                    signature = kotlinSignature(
+                        definition = definition,
+                        packageName = module.packageName.asString(),
+                    ),
+                )
+            }
         }
 
         validateSignatures(module = module, functions = functions)
@@ -87,18 +93,16 @@ internal class MappingSignatureResolver {
     }
 
     /**
-     * Rejects declarations that differ only by return type or type-variable names
+     * Rejects declarations that differ only by return type or type-variable names.
      */
     private fun validateSignatures(module: KSClassDeclaration, functions: List<MappingFunction>) {
         val conflicting = functions
-            .groupBy { function ->
-                function.definition.withMappingContext { kotlinSignature(function = function) }
-            }
+            .groupBy(keySelector = MappingFunction::signature)
             .entries
             .firstOrNull { entry -> entry.value.size > 1 }
             ?: return
 
-        val signature = conflicting.key.describe(packageName = module.packageName.asString())
+        val signature = conflicting.key.describe()
         val methods = conflicting.value.joinToString(separator = "\n") { function ->
             val definition = function.definition
             val location = definition.function.location as? FileLocation
@@ -116,14 +120,13 @@ internal class MappingSignatureResolver {
     }
 
     /**
-     * Describes a Kotlin overload using canonical type-variable names and no return type
+     * Describes a Kotlin overload using canonical type-variable names and no return type.
      *
      * Context types, runtime parameter types, and upper bounds participate in overload resolution.
      * Their textual forms are compared separately instead of encoding the signature in one string.
-     * Context names and declaration order do not distinguish overloads
+     * Context names and declaration order do not distinguish overloads.
      */
-    private fun kotlinSignature(function: MappingFunction): KotlinSignature {
-        val definition = function.definition
+    private fun kotlinSignature(definition: MapperDefinition, packageName: String): KotlinSignature {
         val scope = canonicalTypeParameters(definition = definition)
         val bounds = definition.typeParameters.map { parameter ->
             parameter.bounds
@@ -133,7 +136,8 @@ internal class MappingSignatureResolver {
         }
 
         return KotlinSignature(
-            name = function.name,
+            packageName = packageName,
+            name = "as${definition.target.declaration.toClassName().toJoinedSimpleName()}",
             typeParameterBounds = bounds,
             parameterTypes = runtimeParameterTypes(definition = definition, scope = scope),
             receiver = definition.source.type.toTypeName(typeParamResolver = scope).toString(),
@@ -144,7 +148,7 @@ internal class MappingSignatureResolver {
     }
 
     /**
-     * Normalizes parameter names so `<T>` and `<R>` do not distinguish otherwise identical functions
+     * Normalizes parameter names so `<T>` and `<R>` do not distinguish otherwise identical functions.
      */
     private fun canonicalTypeParameters(definition: MapperDefinition): TypeParameterResolver {
         val variables = definition.typeParameters.mapIndexed { index, parameter ->
@@ -160,7 +164,7 @@ internal class MappingSignatureResolver {
     }
 
     /**
-     * Resolves runtime defaults using the same target constructor types as parameter generation
+     * Resolves runtime defaults using the same target constructor types as parameter generation.
      */
     private fun runtimeParameterTypes(
         definition: MapperDefinition,
@@ -179,33 +183,5 @@ internal class MappingSignatureResolver {
                         .toString()
                 } ?: "<missing:${default.property}>"
             }
-    }
-
-    /**
-     * Components that distinguish Kotlin overloads after normalizing type-variable names
-     */
-    private data class KotlinSignature(
-        val name: String,
-        val receiver: String,
-        val contextTypes: List<String>,
-        val parameterTypes: List<String>,
-        val typeParameterBounds: List<List<String>>,
-    ) {
-        /**
-         * Keeps normalized type variables consistent across the receiver and parameters.
-         * Package shortening applies only to the rendered diagnostic.
-         */
-        fun describe(packageName: String): String = buildString {
-            if (contextTypes.isNotEmpty()) append("context(${contextTypes.joinToString()}) ")
-
-            val shortReceiver = receiver.removePrefix(prefix = "$packageName.")
-
-            append("$shortReceiver.$name(${parameterTypes.joinToString()})")
-        }.replace(regex = builtinPrefix, replacement = "")
-
-        private companion object {
-
-            val builtinPrefix = Regex(pattern = """(?<![\w.])kotlin\.(?:collections\.)?(?=[A-Z])""")
-        }
     }
 }

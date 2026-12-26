@@ -59,7 +59,33 @@ Generic receivers such as `Source<String>` and `Source<Int>` can require differe
 
 The processor includes declared context types when checking generated signatures, and those parameters can require distinct JVM names. Context requirements do not, however, make a declaration more specific in Kotlin overload resolution. An otherwise matching contextual/context-free pair, or several applicable contextual overloads, can still produce an ambiguous call. `@JvmName` only distinguishes JVM methods; it does not select an overload for Kotlin callers. See [Kotlin's context overload changes](https://kotlinlang.org/docs/whatsnew2320.html#changes-to-overload-resolution-for-context-parameters).
 
-The processor reports duplicate generated signatures within the file. Return types, context parameter names, and context declaration order do not provide a way to resolve the same call. Renaming the mapper method alone does not rename its Kotlin extension. Keep receiver/ordinary parameter signatures distinguishable, or separate conflicting extensions into packages and import them with explicit aliases.
+The processor checks generated Kotlin signatures across all mapper files in the same package and compilation, including automatic reverse extensions. Return types, context parameter names, and context declaration order do not provide a way to resolve the same call. Renaming the mapper method alone does not rename its Kotlin extension. Keep receiver/ordinary parameter signatures distinguishable, or separate conflicting extensions into packages and import them with explicit aliases.
+
+### Duplicate directions across files
+
+Suppose you declare a bidirectional mapping and later add a custom reverse mapping:
+
+```kotlin
+data class A(val id: Int)
+data class B(val id: Int)
+
+@AutoMapperModule
+internal interface MapperModule {
+
+    @AutoMapper
+    fun forward(source: A): B
+
+    @AutoMapper(reversible = false)
+    fun backward(source: B): A
+}
+```
+
+The first method generates both `A.asB()` and `B.asA()` in `AMapper.kt`. The second generates another `B.asA()` in `BMapper.kt`. KSP reports `Conflicting generated mapping signature 'B.asA()'` and lists the methods, directions and output paths. The same check applies when the methods belong to different mapper modules in one package.
+
+- **Keep the automatic reverse** by removing `backward` if both directions use the same rules.
+- **Keep separate rules** by setting `@AutoMapper(reversible = false)` on both methods. See [independent directions](../advanced/unidirectional-mapping.md).
+
+A conflict skips the affected files in the current round. Other source groups can still generate their extensions. If a later KSP round introduces the duplicate, the earlier file stays in place and the new conflicting file is skipped.
 
 ### Model members shadowing extensions
 

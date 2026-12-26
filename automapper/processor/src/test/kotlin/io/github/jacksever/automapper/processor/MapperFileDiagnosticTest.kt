@@ -17,13 +17,6 @@
 package io.github.jacksever.automapper.processor
 
 import com.google.devtools.ksp.impl.KotlinSymbolProcessing
-import com.google.devtools.ksp.processing.Dependencies
-import com.google.devtools.ksp.processing.Resolver
-import com.google.devtools.ksp.processing.SymbolProcessor
-import com.google.devtools.ksp.processing.SymbolProcessorEnvironment
-import com.google.devtools.ksp.processing.SymbolProcessorProvider
-import com.google.devtools.ksp.symbol.KSAnnotated
-import com.google.devtools.ksp.symbol.KSClassDeclaration
 import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Path
 import kotlin.io.path.exists
@@ -1231,67 +1224,5 @@ class MapperFileDiagnosticTest {
         assertFalse(
             actual = workingDirectory.resolve("output/kotlin/example/SourceMapper.kt").exists()
         )
-    }
-
-    /**
-     * Simulates an annotation query that exposes only a dirty module while package lookup
-     * can still resolve the unchanged source declarations, as in incremental processing.
-     */
-    private class ActiveModuleProvider(private val moduleName: String) : SymbolProcessorProvider {
-
-        override fun create(environment: SymbolProcessorEnvironment): SymbolProcessor {
-            val processor = AutoMapperProcessor(
-                logger = environment.logger,
-                codeGenerator = environment.codeGenerator,
-            )
-
-            return object : SymbolProcessor by processor {
-
-                override fun process(resolver: Resolver): List<KSAnnotated> =
-                    processor.process(resolver = object : Resolver by resolver {
-
-                        override fun getSymbolsWithAnnotation(
-                            annotationName: String,
-                            inDepth: Boolean,
-                        ): Sequence<KSAnnotated> =
-                            resolver.getSymbolsWithAnnotation(
-                                annotationName = annotationName,
-                                inDepth = inDepth
-                            )
-                                .filter { symbol ->
-                                    symbol is KSClassDeclaration && symbol.qualifiedName?.asString() == moduleName
-                                }
-                    })
-            }
-        }
-    }
-
-    /**
-     * Introduces a mapper module after the first processing round.
-     */
-    private class AdditionalModuleProvider(private val source: String) : SymbolProcessorProvider {
-
-        override fun create(environment: SymbolProcessorEnvironment): SymbolProcessor =
-            object : SymbolProcessor {
-                private var generated = false
-
-                override fun process(resolver: Resolver): List<KSAnnotated> {
-                    if (!generated) {
-                        val files = resolver.getAllFiles().toList().toTypedArray()
-
-                        environment.codeGenerator.createNewFile(
-                            dependencies = Dependencies(aggregating = false, *files),
-                            packageName = "example",
-                            fileName = "AdditionalModule",
-                        ).bufferedWriter().use { writer ->
-                            writer.write(source)
-                        }
-
-                        generated = true
-                    }
-
-                    return emptyList()
-                }
-            }
     }
 }

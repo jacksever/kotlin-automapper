@@ -17,17 +17,24 @@
 package io.github.jacksever.automapper.processor.model
 
 /**
- * Describes one generated extension after overload validation
+ * Describes one generated extension after overload validation.
  *
  * The definition represents one mapping direction. Kotlin and JVM names are resolved together
- * so the function builder does not need to inspect other mappings in the file
+ * so the function builder does not need to inspect other mappings in the file.
  *
- * @property name Kotlin extension name
+ * @property signature normalized Kotlin signature shared by file and package validation
  * @property definition configuration for this mapping direction
  * @property jvmName distinct JVM name when generic overloads would otherwise share an erased signature
  */
 internal data class MappingFunction(
-    val name: String,
+    val signature: KotlinSignature,
     val definition: MapperDefinition,
     val jvmName: String? = null,
-)
+) {
+
+    /**
+     * Exposes the same name used during signature validation.
+     */
+    val name: String
+        get() = signature.name
+}
