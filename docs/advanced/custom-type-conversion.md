@@ -21,6 +21,7 @@ Each declaration and usage pair is independent. Put its declarations in one pack
 | Convert individual elements or filter a whole collection | [Elements and whole collections](#collection-elements-and-whole-collections)              |
 | Reuse a rule across type arguments                       | [Generic converters](#convert-generic-properties)                                         |
 | Combine a generic rule with a concrete override          | [Concrete and generic signatures](#prefer-a-concrete-signature)                           |
+| Check owner visibility and inline access                 | [Callable converter owners](#callable-converter-owners)                                   |
 | Use an annotated converter from a compiled dependency    | [Register a converter from another module](#reuse-a-converter-from-a-compiled-dependency) |
 | Inherit a converter with a fixed type argument           | [Inherited converters](#register-an-inherited-converter)                                  |
 | Supply caller-owned formatting settings                  | [Contextual converters](#contextual-converters)                                           |
@@ -86,6 +87,65 @@ Registering an owner makes its annotated methods available; an `object` is the s
 If a source property, runtime parameter or context parameter has the same name as the converter object, AutoMapper imports the object under an unused alias. For example, a property named `Rates` can coexist with a converter call such as `MappingRates.scale(amount)`. You can keep the original model and mapper declarations.
 
 Use `reversible = false` when only one direction is meaningful or the reverse conversion is not available. Reverse mapping considers the registered functions again for the swapped types; it does not promise a lossless round trip.
+
+## Callable converter owners
+
+AutoMapper emits a direct call such as `Parser.parse(source.amount)`. It checks every annotated method on a registered owner at the registration site, even when a particular mapping uses only one of them.
+
+| Declaration                   | How to register it                                              |
+|-------------------------------|-----------------------------------------------------------------|
+| Kotlin `object Parser`        | `converters = [Parser::class]`                                  |
+| Companion object of `Parser`  | `converters = [Parser.Companion::class]` or the named companion |
+| Inherited method              | Register the concrete object that inherits the method           |
+| Java static method on the JVM | Register the Java class declaring the static method             |
+
+A generated extension cannot construct an instance, supply a member extension receiver, or call a `suspend` method. Pass the input as one ordinary parameter. For asynchronous work, fetch the value before mapping and pass it through the source model or a [runtime parameter](default-values.md#required-runtime-values).
+
+The method, registered owner and enclosing declarations must be accessible from the generated file. A top-level `private object` is file-private even when declared beside the mapper. An `internal` converter can be used within the same Kotlin module, but a consumer of a compiled dependency needs an accessible API.
+
+### Public inline mappings
+
+A reified mapper method produces an inline extension. Its visibility comes from the mapper module. With a public module, callers in another module can receive the inlined body, so every converter selected for that body must be part of the public API.
+
+=== "Declaration"
+
+    ```kotlin
+    import io.github.jacksever.automapper.annotation.AutoConverter
+    import io.github.jacksever.automapper.annotation.AutoMapper
+    import io.github.jacksever.automapper.annotation.AutoMapperModule
+
+    data class Box<T>(val item: T, val amount: String)
+    data class View<T>(val item: T, val amount: Int)
+
+    @PublishedApi
+    internal object Parser {
+
+        @AutoConverter
+        fun parse(text: String): Int = text.toInt()
+    }
+
+    @AutoMapperModule(converters = [Parser::class])
+    interface MapperModule {
+
+        @AutoMapper(reversible = false)
+        private inline fun <reified T> map(source: Box<T>): View<T> =
+            error(message = "This method only declares a mapping")
+    }
+    ```
+
+=== "Usage"
+
+    ```kotlin
+    val source = Box(item = "book", amount = "3")
+    val target = source.asView()
+
+    check(value = target == View(item = "book", amount = 3))
+    ```
+
+!!! warning "Choose the API boundary deliberately"
+    `@PublishedApi` makes an internal declaration part of the binary API. In the example, `parse` is public inside an internal object. If the method is also internal, mark it separately. The same rule applies to enclosing internal owners. Alternatively, expose a public wrapper or make the mapper module internal if the extension is only for local use.
+
+An ordinary public function can call a same-module internal converter. An unused internal converter also does not restrict a public inline mapping. The processor checks inline visibility only after selecting the converter, including inside collections and maps.
 
 ## Reuse a converter from a compiled dependency
 

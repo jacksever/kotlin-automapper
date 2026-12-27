@@ -20,13 +20,14 @@ import com.google.devtools.ksp.symbol.KSFunctionDeclaration
 import com.google.devtools.ksp.symbol.KSType
 import com.google.devtools.ksp.symbol.KSTypeParameter
 import com.google.devtools.ksp.symbol.Modifier
-import com.google.devtools.ksp.symbol.Origin
 import io.github.jacksever.automapper.processor.exception.MappingException
+import io.github.jacksever.automapper.processor.extension.converterFunctions
 import io.github.jacksever.automapper.processor.formatter.DiagnosticFormatter
 import io.github.jacksever.automapper.processor.model.ConverterCall
 import io.github.jacksever.automapper.processor.model.ConverterDefinition
 import io.github.jacksever.automapper.processor.model.MappingContext
 import io.github.jacksever.automapper.processor.model.ResolvedConverter
+import io.github.jacksever.automapper.processor.validator.ConverterCallValidator
 
 /**
  * Preserves a selected converter when its owner exposes overloaded functions.
@@ -52,6 +53,13 @@ internal class ConverterCallResolver(private val context: MappingContext) {
         sourceType: KSType,
         converter: ResolvedConverter,
     ): ConverterCall {
+        if (context.isPublicInline) {
+            ConverterCallValidator.validatePublicInline(
+                converter = converter.definition,
+                path = context.path.toString(),
+            )
+        }
+
         val overloads = findOverloads(converter = converter)
 
         if (overloads.isEmpty()) return ConverterCall()
@@ -80,8 +88,9 @@ internal class ConverterCallResolver(private val context: MappingContext) {
         overloadsByConverter.getOrPut(key = converter.definition) {
             val selected = converter.definition.function
 
-            converter.definition.owner.getAllFunctions()
+            converter.definition.owner.converterFunctions()
                 .filter { function -> function != selected && function.simpleName == selected.simpleName }
+                .filter { function -> Modifier.JAVA_STATIC !in selected.modifiers || Modifier.JAVA_STATIC in function.modifiers }
                 .filter { function -> function.isAccessible() && function.acceptsSingleArgument() }
                 .toList()
         }
@@ -234,12 +243,11 @@ internal class ConverterCallResolver(private val context: MappingContext) {
     /**
      * Excludes methods that cannot be called from the generated consumer source.
      */
-    private fun KSFunctionDeclaration.isAccessible(): Boolean = when {
-        Modifier.PRIVATE in modifiers || Modifier.PROTECTED in modifiers -> false
-        origin == Origin.KOTLIN_LIB -> Modifier.INTERNAL !in modifiers
-
-        else -> true
-    }
+    private fun KSFunctionDeclaration.isAccessible(): Boolean =
+        ConverterCallValidator.isAccessible(
+            declaration = this,
+            packageName = context.function.packageName.asString(),
+        )
 
     /**
      * Checks whether one positional value can satisfy all ordinary parameters.

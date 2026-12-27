@@ -34,6 +34,7 @@ import io.github.jacksever.automapper.processor.resolver.MappingTypeResolver
  * @property types shared resolver for the current round
  * @property targetType destination of the generated function
  * @property receiverType implicit extension receiver available during conversion
+ * @property isPublicInline whether the generated body must use public API declarations
  * @property function original mapper declaration used for diagnostics and opt-in propagation
  * @property runtimeParameterNames names of the runtime parameters in the generated declaration
  * @property typeParameters KotlinPoet scope for the generated function's type variables and bounds
@@ -43,6 +44,7 @@ internal class MappingContext(
     val types: MappingTypeResolver,
     val targetType: KSType,
     val receiverType: KSType,
+    val isPublicInline: Boolean,
     val function: KSFunctionDeclaration,
     val runtimeParameterNames: List<String>,
     val typeParameters: TypeParameterResolver,

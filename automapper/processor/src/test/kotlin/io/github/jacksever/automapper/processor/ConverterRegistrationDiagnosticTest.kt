@@ -395,6 +395,45 @@ class ConverterRegistrationDiagnosticTest {
         assertContains(charSequence = generated, other = "amount = BinaryInheritedDefaultConverter.scale(amount as Number)")
     }
 
+    @Test
+    fun `test compiled Java static converter is callable without an instance`() {
+        // Given
+        val dependency = createConverterJar(converterType = BinaryStaticConverter::class.java)
+        val source = compiledOverloadSource(owner = "BinaryStaticConverter")
+
+        // When
+        val result = processSource(
+            source = source,
+            workingDirectory = workingDirectory,
+            additionalLibraries = listOf(dependency.toFile()),
+        )
+
+        // Then
+        assertEquals(expected = KotlinSymbolProcessing.ExitCode.OK, actual = result.exitCode)
+        val generated = workingDirectory.resolve("output/kotlin/example/SourceMapper.kt").readText()
+
+        assertEquals(expected = emptyList(), actual = result.warnings)
+        assertContains(charSequence = generated, other = "BinaryStaticConverter.toCents(amount)")
+    }
+
+    @Test
+    fun `test internal method from another module is inaccessible`() {
+        // Given
+        val dependency = createConverterJar(converterType = BinaryInternalConverter::class.java)
+        val source = compiledOverloadSource(owner = "BinaryInternalConverter")
+
+        // When
+        val result = processSource(
+            source = source,
+            workingDirectory = workingDirectory,
+            additionalLibraries = listOf(dependency.toFile()),
+        )
+
+        // Then
+        assertEquals(expected = KotlinSymbolProcessing.ExitCode.PROCESSING_ERROR, actual = result.exitCode)
+        assertContains(charSequence = result.errors.single(), other = "internal")
+    }
+
     /**
      * Maps an integer through a converter loaded from the test JAR.
      */
@@ -517,4 +556,13 @@ object BinaryInheritedDefaultConverter : BinaryBaseRates() {
 
     @AutoConverter
     fun scale(amount: Number): Long = amount.toLong() * 100L
+}
+
+/**
+ * Exposes a public owner with a method restricted to its own module.
+ */
+object BinaryInternalConverter {
+
+    @AutoConverter
+    internal fun toCents(amount: Int): Long = amount * 100L
 }

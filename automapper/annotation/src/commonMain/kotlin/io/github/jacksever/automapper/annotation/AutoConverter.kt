@@ -17,14 +17,19 @@
 package io.github.jacksever.automapper.annotation
 
 /**
- * Marks a function as a type converter
+ * Marks a function as a type converter.
+ *
+ * Register an accessible object, companion object, or Java owner with a static method.
+ * The generated call cannot supply a class instance, an extension receiver or a coroutine.
+ * Public inline mappings require a public converter API, including its enclosing owners.
+ * Internal declarations used by such mappings must be marked with [PublishedApi].
  *
  * The function must have exactly one ordinary parameter and a return type other than `Unit` or `Unit?`.
  * It may also declare context parameters, resolved from the generated mapping's explicit contexts
  * and extension receiver. Generic context requirements participate in converter type inference.
  * These converters are collected by the AutoMapper processor and used to
  * automatically convert between types when generating mappers. The marker is retained in
- * compiled libraries so a consumer can register the converter owner in another compilation
+ * compiled libraries so a consumer can register the converter owner in another compilation.
  *
  * Example:
  * ```

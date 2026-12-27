@@ -24,11 +24,13 @@ import com.google.devtools.ksp.symbol.KSFunctionDeclaration
 import com.google.devtools.ksp.symbol.KSType
 import com.google.devtools.ksp.symbol.KSTypeAlias
 import io.github.jacksever.automapper.annotation.AutoConverter
+import io.github.jacksever.automapper.processor.extension.converterFunctions
 import io.github.jacksever.automapper.processor.extension.findAnnotation
 import io.github.jacksever.automapper.processor.extension.getArgument
 import io.github.jacksever.automapper.processor.formatter.DiagnosticFormatter
 import io.github.jacksever.automapper.processor.model.ConverterDefinition
 import io.github.jacksever.automapper.processor.resolver.MappingTypeResolver
+import io.github.jacksever.automapper.processor.validator.ConverterCallValidator
 
 /**
  * A common interface for collecting converters from annotations
@@ -36,16 +38,18 @@ import io.github.jacksever.automapper.processor.resolver.MappingTypeResolver
 internal interface ConverterCollector {
 
     /**
-     * Parses a list of converter classes from an `@AutoMapperModule` or `@AutoMapper` annotation
+     * Parses a list of converter classes from an `@AutoMapperModule` or `@AutoMapper` annotation.
      *
+     * @param packageName package containing the generated mapper file
      * @param annotation annotation instance to process
      * @param types shared resolver for context types and inherited owner arguments
-     * @return List of [ConverterDefinition]s
+     * @return registered converters or null if the registration cannot be called
      */
     fun collectConverters(
+        packageName: String,
         annotation: KSAnnotation,
         types: MappingTypeResolver,
-    ): List<ConverterDefinition>
+    ): List<ConverterDefinition>?
 }
 
 /**
@@ -56,9 +60,10 @@ internal class ConverterCollectorImpl(
 ) : ConverterCollector {
 
     override fun collectConverters(
+        packageName: String,
         annotation: KSAnnotation,
         types: MappingTypeResolver,
-    ): List<ConverterDefinition> {
+    ): List<ConverterDefinition>? {
         val converterTypes = (annotation.getArgument(name = "converters") as? List<*>)
             ?.filterIsInstance<KSType>()
             .orEmpty()
@@ -67,7 +72,7 @@ internal class ConverterCollectorImpl(
 
         logger.info(message = "Found ${converterTypes.size} converter classes in annotation")
 
-        return converterTypes
+        val converters = converterTypes
             .asSequence()
             .map(transform = KSType::declaration)
             .filterIsInstance<KSClassDeclaration>()
@@ -79,6 +84,17 @@ internal class ConverterCollectorImpl(
                 )
             }
             .toList()
+
+        val errors = converters.mapNotNull { converter ->
+            ConverterCallValidator.registrationError(
+                converter = converter,
+                packageName = packageName,
+            )
+        }
+
+        errors.forEach { message -> logger.error(message = message, symbol = annotation) }
+
+        return converters.takeIf { errors.isEmpty() }
     }
 
     /**
@@ -89,7 +105,7 @@ internal class ConverterCollectorImpl(
         converterClass: KSClassDeclaration,
         registration: KSAnnotation,
     ): List<ConverterDefinition> {
-        val functions = converterClass.getAllFunctions()
+        val functions = converterClass.converterFunctions()
             .filter { function -> function.findAnnotation<AutoConverter>() != null }
             .toList()
 
