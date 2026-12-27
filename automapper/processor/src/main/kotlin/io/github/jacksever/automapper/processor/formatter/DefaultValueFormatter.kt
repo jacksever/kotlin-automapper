@@ -28,8 +28,8 @@ import io.github.jacksever.automapper.processor.extension.isSealed
 /**
  * Formats default value strings into typed [CodeBlock]s.
  *
- * This object inspects the target type and formats the provided string value accordingly
- * e.g. adding quotes for strings, or resolving enum/sealed class members.
+ * Validates defaults only when the generated code needs an expression.
+ * Required runtime parameters and unused inline fallbacks bypass this formatter.
  */
 internal object DefaultValueFormatter {
 
@@ -38,7 +38,7 @@ internal object DefaultValueFormatter {
      *
      * @param targetType resolved target property type
      * @param defaultValue annotation supplying the value and property name for diagnostics
-     * @throws MappingException if a Char value does not contain one UTF-16 code unit
+     * @throws MappingException for missing expressions, blank member names or invalid Char literals
      */
     fun format(targetType: KSType, defaultValue: DefaultValue): CodeBlock =
         when {
@@ -48,15 +48,38 @@ internal object DefaultValueFormatter {
 
             targetType.isKotlinChar() -> formatChar(defaultValue = defaultValue)
 
-            targetType.isEnum() || targetType.isSealed() -> {
-                val entry = defaultValue.value.substringAfterLast(delimiter = '.')
-                val className = (targetType.declaration as KSClassDeclaration).toClassName()
+            targetType.isEnum() || targetType.isSealed() ->
+                formatMember(targetType = targetType, value = defaultValue.value)
 
-                CodeBlock.of("%T.%N", className, entry)
-            }
+            defaultValue.value.isBlank() -> throw MappingException(
+                message = "Empty default value for type '$targetType'",
+                hint = "Provide a non-blank Kotlin expression. For a data class target, " +
+                        "use DefaultValueSource.PARAMETER if the caller supplies the value.",
+            )
 
             else -> CodeBlock.of("%L", defaultValue.value)
         }
+
+    /**
+     * Accepts a simple or qualified member name and emits it on the resolved target type.
+     * Only the final segment becomes the enum entry or sealed object reference.
+     */
+    private fun formatMember(targetType: KSType, value: String): CodeBlock {
+        val member = value.substringAfterLast(delimiter = '.')
+
+        if (member.isBlank()) {
+            val kind = if (targetType.isEnum()) "enum entry" else "sealed object"
+
+            throw MappingException(
+                message = "Missing $kind name for default value of type '$targetType'",
+                hint = "Specify the $kind name on its own or after the final dot.",
+            )
+        }
+
+        val className = (targetType.declaration as KSClassDeclaration).toClassName()
+
+        return CodeBlock.of("%T.%N", className, member)
+    }
 
     /**
      * Accepts one raw character or one character enclosed in a single pair of quotes.

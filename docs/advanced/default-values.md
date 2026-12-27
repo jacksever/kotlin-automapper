@@ -95,6 +95,45 @@ The source has no `role`, so the rule supplies `Role.GUEST`. Its `address` prope
 
 Values are not an arbitrary expression language with automatic imports. Referenced symbols must resolve in the generated file. Prefer runtime parameters or converters for computed objects and complex expressions.
 
+### Empty and blank defaults
+
+Omitting `value` is equivalent to passing `value = ""`. For a missing `count: Int`, the rule `DefaultValue(property = "count")` leaves the generated assignment without an expression. KSP reports `Empty default value for type 'Int'` at the mapper declaration and identifies the target property.
+
+Choose who supplies the value:
+
+=== "Fixed fallback"
+
+    ```kotlin
+    DefaultValue(property = "count", value = "0")
+    ```
+
+    The constructor receives `count = 0`.
+
+=== "Caller must supply it"
+
+    ```kotlin
+    DefaultValue(property = "count", source = DefaultValueSource.PARAMETER)
+    ```
+
+    The extension requires `count: Int`. The processor ignores the annotation's `value`.
+
+=== "Caller can override it"
+
+    ```kotlin
+    DefaultValue(
+        property = "count",
+        value = "0",
+        source = DefaultValueSource.PARAMETER_WITH_DEFAULT,
+    )
+    ```
+
+    The extension declares `count: Int = 0`.
+
+An inline fallback is formatted only when the generated body uses it. For example, mapping `Int` directly to `Int` needs no fallback, while mapping `Int?` to `Int` with an explicit fallback needs a valid expression after `?:`. An optional runtime parameter always needs its default expression, even when the source property is non-null.
+
+!!! note "Whitespace can be data"
+    A `String` preserves empty text and spaces. A single space is a valid `Char`. Enum and sealed references need a non-blank member name after the final dot, so use `"Role.GUEST"` instead of `"Role."`. Other expressions must contain at least one non-whitespace character. The Kotlin compiler checks expression syntax and resolves referenced names.
+
 ## Character defaults
 
 `Char` values are read from the annotation's Kotlin string and emitted as escaped character literals. Both `INLINE` and `PARAMETER_WITH_DEFAULT` use this formatting. You can provide one raw character or surround that character with one pair of single quotes:
