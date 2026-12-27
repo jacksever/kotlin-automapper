@@ -286,17 +286,41 @@ For the **same declared input/output types and context requirements**, the metho
 
 Both rules take precedence over the built-in `Int -> String` conversion, which would produce `"7"`. Local registration does not universally override a different, more specific signature: applicable signatures still go through the selection rules below.
 
-The warning identifies the retained registration and the one it replaces.
+### Reading registration warnings
+
+For the example above, the processor keeps the method registration for this signature.
 
 ```text
 Found multiple converters for Int -> String.
 Mapper: CounterMapperModule.labelMapper
 Selected: LabelCounterConverter.encode (@AutoMapper)
 Ignored: SharedCounterConverter.encode (@AutoMapperModule)
-Hint: Method registrations take priority. Remove redundant registrations if this override is unintended.
+Hint: Method registrations take priority.
 ```
 
-If both registrations are on the same method or module, the first one encountered wins. Keep one converter per signature in each scope. A separate `Ambiguous converters` warning means different signatures remain equally applicable to a particular property. Check the property path and the selected call before removing a candidate.
+If several distinct converters share the same signature in the winning scope, the first one encountered wins. For example, suppose the module registers `Shared` and the method registers `Compact` followed by `Verbose`, all with an `Int -> String` converter.
+
+```text
+Found multiple converters for Int -> String.
+Mapper: CounterMapperModule.labelMapper
+Selected: Compact.encode (@AutoMapper)
+Ignored: Verbose.encode (@AutoMapper), Shared.encode (@AutoMapperModule)
+Hint: Method registrations take priority. The first registration wins within @AutoMapper. Keep only one converter for this signature in @AutoMapper.
+```
+
+Keep the intended method converter and remove the competing method registration. The module converter can still serve other mappings.
+
+A `Repeated` line identifies another registration of the **same method on the same owner**. For example, listing `Shared::class` twice on the module produces this warning.
+
+```text
+Repeated converter registration for Int -> String.
+Mapper: CounterMapperModule.labelMapper
+Selected: Shared.encode (@AutoMapperModule)
+Repeated: Shared.encode (@AutoMapperModule)
+Hint: Remove repeated registrations of the same converter.
+```
+
+A warning can contain both `Ignored` and `Repeated` lines. Each registration warning describes one declared signature. A separate `Ambiguous converters` warning means different signatures remain equally applicable to a particular property. Check the property path and the selected call before removing a candidate.
 
 !!! note "Rules apply by type, not property name"
 

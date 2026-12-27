@@ -26,7 +26,8 @@ import com.google.devtools.ksp.validate
 import io.github.jacksever.automapper.annotation.AutoMapper
 import io.github.jacksever.automapper.annotation.AutoMapperModule
 import io.github.jacksever.automapper.processor.extension.findAnnotation
-import io.github.jacksever.automapper.processor.formatter.DiagnosticFormatter
+import io.github.jacksever.automapper.processor.formatter.ConverterRegistrationDiagnostic
+import io.github.jacksever.automapper.processor.formatter.ConverterRegistrationDiagnostic.Registration
 import io.github.jacksever.automapper.processor.model.ConverterDefinition
 import io.github.jacksever.automapper.processor.model.MapperFileDefinition
 import io.github.jacksever.automapper.processor.resolver.MappingTypeResolver
@@ -165,7 +166,7 @@ internal class MapperFileCollectorImpl(private val logger: KSPLogger) : MapperFi
     }
 
     /**
-     * Preserves local-before-module converter priority and the existing duplicate warnings.
+     * Keeps the first registration per signature, visiting method registrations before module registrations.
      */
     private fun prioritizeConverters(
         function: KSFunctionDeclaration,
@@ -196,41 +197,17 @@ internal class MapperFileCollectorImpl(private val logger: KSPLogger) : MapperFi
             }
             .values
             .map { group ->
-                if (group.size > 1) warnDuplicate(function = function, group = group)
+                if (group.size > 1) {
+                    logger.warn(
+                        symbol = function,
+                        message = ConverterRegistrationDiagnostic.format(
+                            group = group,
+                            mapper = function,
+                        ),
+                    )
+                }
 
                 group.first().converter
             }
-    }
-
-    /**
-     * Describes the retained registration even when all candidates share one scope.
-     */
-    private fun warnDuplicate(function: KSFunctionDeclaration, group: List<Registration>) {
-        val selected = group.first()
-        val converter = selected.converter
-        val hint = if (group.last().scope != selected.scope) {
-            "Method registrations take priority. Remove redundant registrations if this override is unintended."
-        } else {
-            "Keep only one converter for this signature in ${selected.scope}."
-        }
-
-        logger.warn(
-            symbol = function,
-            message = DiagnosticFormatter.format(
-                mapper = function,
-                message = "Found multiple converters for ${converter.from} -> ${converter.to}",
-                details = "Selected: $selected\nIgnored: ${group.drop(n = 1).joinToString()}",
-                hint = hint,
-            ),
-        )
-    }
-
-    /**
-     * Retains registration provenance only during duplicate resolution.
-     */
-    private data class Registration(val converter: ConverterDefinition, val scope: String) {
-
-        override fun toString(): String =
-            "${converter.owner.simpleName.asString()}.${converter.function.simpleName.asString()} ($scope)"
     }
 }
