@@ -30,6 +30,7 @@ import io.github.jacksever.automapper.processor.helper.ParameterHelper.buildCons
 import io.github.jacksever.automapper.processor.model.ConverterDefinition
 import io.github.jacksever.automapper.processor.model.MappingContext
 import io.github.jacksever.automapper.processor.model.MappingType
+import io.github.jacksever.automapper.processor.validator.SealedLeafValidator
 
 /**
  * Generates mapping code for sealed classes and interfaces.
@@ -41,7 +42,7 @@ import io.github.jacksever.automapper.processor.model.MappingType
  * If the hierarchies do not match, the build is failed with a clear error, preventing the generation
  * of a non-exhaustive `when` expression and ensuring compile-time safety.
  * Multiple target leaves matching the same name are rejected after generic filtering.
- * Object leaves must map to objects and class leaves to classes.
+ * [SealedLeafValidator] checks each singleton reference or constructor call before rendering.
  */
 internal class SealedMapperBuilder(
     private val logger: KSPLogger,
@@ -110,7 +111,7 @@ internal class SealedMapperBuilder(
                         candidates = candidates,
                     )
 
-                validateLeafKinds(source = source, target = target)
+                SealedLeafValidator(source = source, target = target, context = context).validate()
 
                 source to target
             }
@@ -124,17 +125,18 @@ internal class SealedMapperBuilder(
                         targetSub.constructorType.toTypeName(typeParamResolver = context.typeParameters),
                     )
                 } else {
-                    val params = context.path.at(segment = ".${targetSub.declaration.simpleName.asString()}") {
-                        buildConstructorParameters(
-                            source = source,
-                            logger = logger,
-                            context = context,
-                            target = targetSub,
-                            converters = converters,
-                            defaultValues = defaultValues,
-                            propertyMappings = fieldMappings,
-                        )
-                    }
+                    val params =
+                        context.path.at(segment = ".${targetSub.declaration.simpleName.asString()}") {
+                            buildConstructorParameters(
+                                source = source,
+                                logger = logger,
+                                context = context,
+                                target = targetSub,
+                                converters = converters,
+                                defaultValues = defaultValues,
+                                propertyMappings = fieldMappings,
+                            )
+                        }
 
                     add(
                         "is %T -> %T(\n",
@@ -162,27 +164,6 @@ internal class SealedMapperBuilder(
             }
             endControlFlow()
         }
-
-    /**
-     * Checks the resolved pair before emitting a singleton reference or a constructor call.
-     */
-    private fun validateLeafKinds(source: MappingType, target: MappingType) {
-        val sourceKind = source.declaration.classKind
-        val targetKind = target.declaration.classKind
-        val sourceIsObject = sourceKind == ClassKind.OBJECT
-        val targetIsObject = targetKind == ClassKind.OBJECT
-
-        if (sourceIsObject == targetIsObject) return
-
-        val sourceType = source.type.toTypeName(typeParamResolver = context.typeParameters)
-        val targetType = target.type.toTypeName(typeParamResolver = context.typeParameters)
-
-        throw MappingException(
-            message = "Incompatible sealed leaf mapping from ${sourceKind.name.lowercase()} '$sourceType' " +
-                    "to ${targetKind.name.lowercase()} '$targetType'",
-            hint = "Map objects to objects and classes to classes, or write an explicit mapping function.",
-        )
-    }
 
     /**
      * Reports distinct compatible leaves that compete for the same target name.

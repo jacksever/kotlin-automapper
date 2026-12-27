@@ -20,10 +20,9 @@ import com.google.devtools.ksp.getVisibility
 import com.google.devtools.ksp.symbol.ClassKind
 import com.google.devtools.ksp.symbol.KSDeclaration
 import com.google.devtools.ksp.symbol.Modifier
-import com.google.devtools.ksp.symbol.Origin
-import com.google.devtools.ksp.symbol.Visibility
 import io.github.jacksever.automapper.processor.exception.MappingException
-import io.github.jacksever.automapper.processor.extension.findAnnotation
+import io.github.jacksever.automapper.processor.extension.isAccessibleFrom
+import io.github.jacksever.automapper.processor.extension.isPublicApi
 import io.github.jacksever.automapper.processor.formatter.DiagnosticFormatter
 import io.github.jacksever.automapper.processor.model.ConverterDefinition
 
@@ -69,7 +68,7 @@ internal object ConverterCallValidator {
         }
 
         val inaccessible = converter.callDeclarations().firstOrNull { declaration ->
-            !isAccessible(declaration = declaration, packageName = packageName)
+            !declaration.isAccessibleFrom(packageName = packageName)
         } ?: return null
 
         return invalid(
@@ -79,27 +78,12 @@ internal object ConverterCallValidator {
     }
 
     /**
-     * Checks visibility from the generated file, including Java package access and library boundaries.
-     */
-    fun isAccessible(declaration: KSDeclaration, packageName: String): Boolean =
-        when (declaration.getVisibility()) {
-            Visibility.PUBLIC -> true
-            Visibility.INTERNAL -> declaration.origin != Origin.KOTLIN_LIB
-            Visibility.JAVA_PACKAGE -> declaration.packageName.asString() == packageName
-            Visibility.PROTECTED -> (declaration.origin == Origin.JAVA || declaration.origin == Origin.JAVA_LIB) &&
-                    declaration.packageName.asString() == packageName
-
-            else -> false
-        }
-
-    /**
      * Checks only converters actually selected for a public inline body.
      * Publishing an internal method does not publish an enclosing internal owner.
      */
     fun validatePublicInline(converter: ConverterDefinition, path: String) {
         val hidden = converter.callDeclarations().firstOrNull { declaration ->
-            declaration.getVisibility() != Visibility.PUBLIC &&
-                    declaration.findAnnotation<PublishedApi>() == null
+            !declaration.isPublicApi()
         } ?: return
 
         throw MappingException(
