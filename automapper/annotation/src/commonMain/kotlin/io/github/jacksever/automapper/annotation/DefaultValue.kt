@@ -39,13 +39,17 @@ enum class DefaultValueSource {
 }
 
 /**
- * Provides a default value for a property in the target class
+ * Supplies a fallback for a missing source property or a nullable result mapped to a required value.
  *
- * This is used within the `@AutoMapper` annotation to provide fallback values for properties
- * that cannot be mapped from the source object or are null
+ * [DefaultValueSource.INLINE] formats the value when the generated body uses the fallback.
+ * [DefaultValueSource.PARAMETER_WITH_DEFAULT] always formats the parameter's default expression.
+ * [DefaultValueSource.PARAMETER] takes the value from the caller and ignores [value].
  *
- * Example:
- * ```
+ * An omitted [value] represents an empty string for a [String] target. A [Char] requires one
+ * character, which can be a space. Enum and sealed references need a non-blank member name.
+ * Other target types require a non-blank Kotlin expression.
+ *
+ * ```kotlin
  * @AutoMapper(
  *     defaultValues = [
  *         DefaultValue(property = "status", value = "DEFAULT")
@@ -55,7 +59,7 @@ enum class DefaultValueSource {
  * ```
  *
  * @property property the name of the property in the target class
- * @property value the string representation of the default value. Required for INLINE and PARAMETER_WITH_DEFAULT modes
+ * @property value text formatted according to the resolved target property type
  * @property source the source determining how the default value is resolved
  */
 @Target

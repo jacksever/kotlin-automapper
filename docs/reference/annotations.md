@@ -88,7 +88,7 @@ Nested configuration used inside `AutoMapper.defaultValues`.
 | `value`    | `String`             | `""`     | Text formatted as a target-typed inline/default expression |
 | `source`   | `DefaultValueSource` | `INLINE` | How the value is supplied                                  |
 
-Use an explicit suitable `value` for `INLINE` and `PARAMETER_WITH_DEFAULT`; `PARAMETER` takes its value at the call site. Default rules are not copied to the reverse direction.
+An omitted `value` gives a `String` target an empty string. Other types require a valid character, member name or expression when the default is emitted. See [empty and blank defaults](../advanced/default-values.md#empty-and-blank-defaults). `PARAMETER` ignores `value` and takes its argument at the call site. Default rules are not copied to the reverse direction.
 
 ## `DefaultValueSource`
 
