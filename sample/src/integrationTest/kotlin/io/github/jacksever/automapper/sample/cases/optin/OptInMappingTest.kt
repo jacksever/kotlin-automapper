@@ -28,9 +28,21 @@ import kotlin.test.assertIs
 import kotlin.test.assertSame
 
 /**
- * Verifies opt-in propagation from model declarations, properties, and converters
+ * Verifies opt-in propagation from model types, constructors, properties, and converters.
  */
 class OptInMappingTest {
+
+    @Test
+    fun `test mapper calls an experimental primary constructor`() {
+        // Given
+        val source = ConstructorOptInSource(id = 42)
+
+        // When
+        val target = source.asConstructorOptInTarget()
+
+        // Then
+        assertEquals(expected = source.id, actual = target.id)
+    }
 
     @Test
     fun `test unrelated class annotation before opt-in does not prevent mapping`() {

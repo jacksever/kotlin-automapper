@@ -118,6 +118,9 @@ internal class SealedMapperBuilder(
 
             beginControlFlow(controlFlow = "return when (this)")
             leafMappings.forEach { (source, targetSub) ->
+                context.usedModelDeclarations += source.declaration
+                context.usedModelDeclarations += targetSub.declaration
+
                 if (source.declaration.classKind == ClassKind.OBJECT) {
                     addStatement(
                         "%T -> %T",

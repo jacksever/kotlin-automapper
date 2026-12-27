@@ -28,16 +28,16 @@ import io.github.jacksever.automapper.processor.model.MappingContext
 import io.github.jacksever.automapper.processor.model.MappingType
 
 /**
- * A common interface for collecting OptIn annotations
+ * Collects opt-in requirements for a generated mapping function.
  */
 internal interface OptInAnnotationCollector {
 
     /**
-     * Collects all required opt-in markers and builds a single [AnnotationSpec] for the `@OptIn` annotation
+     * Collects all required opt-in markers and builds a single [AnnotationSpec] for the `@OptIn` annotation.
      *
      * @param source resolved source type
      * @param target resolved target type
-     * @param context converters recorded during expression generation
+     * @param context model declarations and converters used in this direction
      * @return [AnnotationSpec] for the `@OptIn` annotation or null if no opt-in markers are found
      */
     fun collectOptInAnnotations(
@@ -48,9 +48,8 @@ internal interface OptInAnnotationCollector {
 }
 
 /**
- * This class encapsulates the logic for finding all necessary OptIn annotations for a given mapping.
- * It recursively scans sealed hierarchies and combines all found markers into a single, valid
- * `@OptIn` annotation
+ * Combines markers from the mapping signature and declarations used by the generated body.
+ * Each direction collects its own markers after expression generation.
  */
 internal class OptInAnnotationCollectorImpl(
     private val logger: KSPLogger,
@@ -61,13 +60,11 @@ internal class OptInAnnotationCollectorImpl(
         target: MappingType,
         context: MappingContext,
     ): AnnotationSpec? {
-        val declarations = (listOf(source, target) + context.types.leaves(root = source) +
-                context.types.leaves(root = target))
-            .map { type -> type.declaration }
-            .distinct()
-
         val annotatedSymbols = sequence {
             yield(value = context.function)
+            yield(value = source.declaration)
+            yield(value = target.declaration)
+            yieldAll(elements = context.usedModelDeclarations)
 
             val contextTypes = context.contextParameters.map { parameter -> parameter.type } +
                     context.usedConverters.flatMap { converter -> converter.contextTypes }
@@ -75,10 +72,6 @@ internal class OptInAnnotationCollectorImpl(
 
             contextTypes.forEach { type ->
                 yieldAll(sequence = type.contextSymbols(visited = visited))
-            }
-            declarations.forEach { declaration ->
-                yield(value = declaration)
-                yieldAll(sequence = declaration.getAllProperties())
             }
 
             context.usedConverters.forEach { converter ->

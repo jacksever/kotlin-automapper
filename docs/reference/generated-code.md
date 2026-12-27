@@ -49,6 +49,41 @@ The header identifies the declaration that caused generation. KDoc links back to
 
 Generated source can contain escaped identifiers such as `` `value` ``. KotlinPoet emits these to keep names valid; the quoting does not change which property is read.
 
+## Experimental APIs and opt-in
+
+A model can have a stable public type and an experimental primary constructor. In this example, only creating a `Receipt` requires opt-in.
+
+```kotlin
+@RequiresOptIn
+@Target(AnnotationTarget.CONSTRUCTOR)
+annotation class ExperimentalCreation
+
+data class ReceiptDto(val id: Long)
+data class Receipt @ExperimentalCreation constructor(val id: Long)
+
+@AutoMapperModule
+internal interface ReceiptMapperModule {
+
+    @AutoMapper
+    fun map(from: ReceiptDto): Receipt
+}
+```
+
+The generated extensions have different requirements. The forward mapping calls the experimental constructor. The reverse mapping only reads `Receipt.id`.
+
+```kotlin
+@OptIn(ExperimentalCreation::class)
+internal fun ReceiptDto.asReceipt(): Receipt = Receipt(id = id)
+
+internal fun Receipt.asReceiptDto(): ReceiptDto = ReceiptDto(id = id)
+```
+
+The processor collects markers separately for each direction. It includes the primary constructors it calls, the source properties it reads (including computed properties), and the sealed variants it references. The same rules apply when building a nested target from flat properties. Unused properties and extra target variants contribute no markers.
+
+An `@OptIn` inside a getter stays local to that getter. If the property itself is experimental, put the requirement marker on the property. Callers still need their own opt-in when they use an experimental type directly.
+
+See [converter opt-ins](../advanced/custom-type-conversion.md#experimental-api-opt-ins) for requirements introduced by converter calls.
+
 ## Context-aware signatures
 
 Context parameters declared on a mapper method are retained on its generated forward and reverse extensions, together with their names, generic arguments, and bounds. Registered converters can consume those dependencies. See [context parameters](../advanced/context-parameters.md) for declaration and call-site examples.

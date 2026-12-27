@@ -820,7 +820,9 @@ When a selected converter requires an opt-in, AutoMapper adds the required `@Opt
 
 The generated annotation opts its own body into `ExperimentalCodeFormat`; a direct call to `OrderCodeConverter.encode` in your application still needs the appropriate opt-in. A converter whose implementation calls another experimental API must also declare the necessary opt-in for its own body.
 
-Propagation also covers applicable markers from source/target types, mapper methods, context types and bounds, collection/map entry converters, and inherited converter methods. Keep your declarations and call sites valid for your Kotlin version; an annotation on a generated function does not opt unrelated application code into experimental APIs.
+The processor also checks inherited converter methods and converters used for collection elements, map keys, and map values. It combines their markers with those from the mapper method, source and target types, context types and bounds, and the [constructors and properties used in each direction](../reference/generated-code.md#experimental-apis-and-opt-in).
+
+An opt-in on a generated function applies only to that function. Your own calls to experimental APIs still require opt-in.
 
 ## Converter boundaries
 
