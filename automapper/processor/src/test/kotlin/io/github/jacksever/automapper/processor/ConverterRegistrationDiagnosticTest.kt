@@ -154,6 +154,12 @@ class ConverterRegistrationDiagnosticTest {
         assertEquals(expected = mapperLine, actual = result.warningLocations.single()?.lineNumber)
         assertContains(charSequence = result.warnings.single(), other = "Selected: First.convert (@AutoMapperModule)")
         assertContains(charSequence = result.warnings.single(), other = "Ignored: Second.convert (@AutoMapperModule)")
+        assertFalse(actual = "Method registrations take priority" in result.warnings.single())
+        assertContains(charSequence = result.warnings.single(), other = "The first registration wins within @AutoMapperModule.")
+        assertContains(
+            charSequence = result.warnings.single(),
+            other = "Keep only one converter for this signature in @AutoMapperModule.",
+        )
 
         val generated = workingDirectory.resolve("output/kotlin/example/SourceMapper.kt").readText()
 
@@ -177,6 +183,12 @@ class ConverterRegistrationDiagnosticTest {
         assertEquals(expected = mapperLine, actual = result.warningLocations.single()?.lineNumber)
         assertContains(charSequence = result.warnings.single(), other = "Selected: First.convert (@AutoMapper)")
         assertContains(charSequence = result.warnings.single(), other = "Ignored: Second.convert (@AutoMapper)")
+        assertFalse(actual = "Method registrations take priority" in result.warnings.single())
+        assertContains(charSequence = result.warnings.single(), other = "The first registration wins within @AutoMapper.")
+        assertContains(
+            charSequence = result.warnings.single(),
+            other = "Keep only one converter for this signature in @AutoMapper.",
+        )
 
         val generated = workingDirectory.resolve("output/kotlin/example/SourceMapper.kt").readText()
 
@@ -200,10 +212,116 @@ class ConverterRegistrationDiagnosticTest {
         assertEquals(expected = mapperLine, actual = result.warningLocations.single()?.lineNumber)
         assertContains(charSequence = result.warnings.single(), other = "Selected: First.convert (@AutoMapper)")
         assertContains(charSequence = result.warnings.single(), other = "Ignored: Second.convert (@AutoMapperModule)")
+        assertContains(
+            charSequence = result.warnings.single(),
+            other = "Hint: Method registrations take priority.",
+        )
 
         val generated = workingDirectory.resolve("output/kotlin/example/SourceMapper.kt").readText()
 
         assertContains(charSequence = generated, other = "id = First.convert(id)")
+    }
+
+    @Test
+    fun `test repeated module registration keeps the same converter without claiming a local override`() {
+        // Given
+        val source = converterSource(
+            module = "@AutoMapperModule(converters = [First::class, First::class])",
+            mapper = "@AutoMapper(reversible = false)",
+        )
+
+        // When
+        val result = processSource(workingDirectory = workingDirectory, source = source)
+
+        // Then
+        assertEquals(expected = KotlinSymbolProcessing.ExitCode.OK, actual = result.exitCode)
+        val warning = result.warnings.single()
+        val generated = workingDirectory.resolve("output/kotlin/example/SourceMapper.kt").readText()
+
+        assertContains(charSequence = warning, other = "Selected: First.convert (@AutoMapperModule)")
+        assertContains(charSequence = warning, other = "Repeated converter registration for Int -> Long.")
+        assertContains(charSequence = warning, other = "Repeated: First.convert (@AutoMapperModule)")
+        assertFalse(actual = "Ignored:" in warning)
+        assertFalse(actual = "Method registrations take priority" in warning)
+        assertContains(charSequence = generated, other = "id = First.convert(id)")
+    }
+
+    @Test
+    fun `test local duplicates and a module override explain both selection rules`() {
+        // Given
+        val source = converterSource(
+            module = "@AutoMapperModule(converters = [Third::class])",
+            mapper = "@AutoMapper(reversible = false, converters = [Second::class, First::class])",
+        )
+
+        // When
+        val result = processSource(workingDirectory = workingDirectory, source = source)
+
+        // Then
+        assertEquals(expected = KotlinSymbolProcessing.ExitCode.OK, actual = result.exitCode)
+        val warning = result.warnings.single()
+        val generated = workingDirectory.resolve("output/kotlin/example/SourceMapper.kt").readText()
+
+        assertContains(charSequence = generated, other = "id = Second.convert(id)")
+        assertContains(charSequence = warning, other = "Selected: Second.convert (@AutoMapper)")
+        assertContains(
+            charSequence = warning,
+            other = "Ignored: First.convert (@AutoMapper), Third.convert (@AutoMapperModule)",
+        )
+        assertContains(charSequence = warning, other = "The first registration wins within @AutoMapper.")
+        assertContains(charSequence = warning, other = "Method registrations take priority.")
+        assertContains(charSequence = warning, other = "Keep only one converter for this signature in @AutoMapper.")
+    }
+
+    @Test
+    fun `test the same converter registered in both scopes is reported once`() {
+        // Given
+        val source = converterSource(
+            module = "@AutoMapperModule(converters = [First::class])",
+            mapper = "@AutoMapper(reversible = false, converters = [First::class])",
+        )
+
+        // When
+        val result = processSource(workingDirectory = workingDirectory, source = source)
+
+        // Then
+        assertEquals(expected = KotlinSymbolProcessing.ExitCode.OK, actual = result.exitCode)
+        val warning = result.warnings.single()
+        val generated = workingDirectory.resolve("output/kotlin/example/SourceMapper.kt").readText()
+
+        assertContains(charSequence = warning, other = "Selected: First.convert (@AutoMapper)")
+        assertContains(charSequence = warning, other = "Repeated converter registration for Int -> Long.")
+        assertContains(charSequence = warning, other = "Repeated: First.convert (@AutoMapperModule)")
+        assertFalse(actual = "Ignored:" in warning)
+        assertContains(charSequence = generated, other = "id = First.convert(id)")
+    }
+
+    @Test
+    fun `test module duplicates remain visible when a method overrides them`() {
+        // Given
+        val source = converterSource(
+            module = "@AutoMapperModule(converters = [First::class, Second::class, Second::class])",
+            mapper = "@AutoMapper(reversible = false, converters = [Third::class])",
+        )
+
+        // When
+        val result = processSource(workingDirectory = workingDirectory, source = source)
+
+        // Then
+        assertEquals(expected = KotlinSymbolProcessing.ExitCode.OK, actual = result.exitCode)
+        val warning = result.warnings.single()
+        val generated = workingDirectory.resolve("output/kotlin/example/SourceMapper.kt").readText()
+
+        assertContains(charSequence = warning, other = "Selected: Third.convert (@AutoMapper)")
+        assertContains(
+            charSequence = warning,
+            other = "Ignored: First.convert (@AutoMapperModule), Second.convert (@AutoMapperModule)\nRepeated:",
+        )
+        assertContains(charSequence = warning, other = "Repeated: Second.convert (@AutoMapperModule)")
+        assertContains(charSequence = warning, other = "Method registrations take priority.")
+        assertContains(charSequence = warning, other = "Keep only one converter for this signature in @AutoMapperModule.")
+        assertFalse(actual = "first registration wins" in warning)
+        assertContains(charSequence = generated, other = "id = Third.convert(id)")
     }
 
     @Test
@@ -456,7 +574,7 @@ class ConverterRegistrationDiagnosticTest {
             """
 
     /**
-     * Varies only the registration scope while keeping both converter signatures identical.
+     * Varies only the registration scope while keeping the converter signatures identical.
      */
     private fun converterSource(module: String, mapper: String): String = """
         package example
@@ -478,6 +596,12 @@ class ConverterRegistrationDiagnosticTest {
 
             @AutoConverter
             fun convert(id: Int): Long = -id.toLong()
+        }
+
+        object Third {
+
+            @AutoConverter
+            fun convert(id: Int): Long = id.toLong() * 2
         }
 
         $module
