@@ -173,3 +173,13 @@ sealed interface ConverterOptInTarget {
      */
     data class Value(val id: String, val flag: String) : ConverterOptInTarget
 }
+
+/**
+ * Provides an identifier without requiring callers to opt in.
+ */
+data class ConstructorOptInSource(val id: Int)
+
+/**
+ * Requires opt-in only when the generated mapper constructs the target.
+ */
+data class ConstructorOptInTarget @ExperimentalMappingApi constructor(val id: Int)

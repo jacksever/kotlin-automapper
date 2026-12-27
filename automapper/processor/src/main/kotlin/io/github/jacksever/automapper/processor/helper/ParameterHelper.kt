@@ -82,6 +82,9 @@ internal object ParameterHelper {
                 hint = "Declare a primary constructor with named parameters or map this type explicitly.",
             )
 
+        context.usedModelDeclarations += target.declaration
+        context.usedModelDeclarations += targetConstructor
+
         val sourceProperties = source.declaration.getAllProperties()
             .associateBy { property -> property.simpleName.asString() }
 
@@ -106,6 +109,8 @@ internal object ParameterHelper {
 
                 when {
                     sourceProperty != null -> {
+                        context.usedModelDeclarations += sourceProperty
+
                         val value = buildPropertyValue(
                             logger = logger,
                             context = context,

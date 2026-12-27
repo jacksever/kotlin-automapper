@@ -16,6 +16,7 @@
 
 package io.github.jacksever.automapper.processor.model
 
+import com.google.devtools.ksp.symbol.KSDeclaration
 import com.google.devtools.ksp.symbol.KSFunctionDeclaration
 import com.google.devtools.ksp.symbol.KSType
 import com.squareup.kotlinpoet.ksp.TypeParameterResolver
@@ -90,6 +91,11 @@ internal class MappingContext(
      * Collects receiver properties in scope, including smart-cast sealed branches.
      */
     val receiverPropertyNames = mutableSetOf<String>()
+
+    /**
+     * Tracks model types, constructor calls and property reads for opt-in collection in this direction.
+     */
+    val usedModelDeclarations = linkedSetOf<KSDeclaration>()
 
     /**
      * Declarations of converters actually used by this function.

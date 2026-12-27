@@ -28,6 +28,9 @@ import io.github.jacksever.automapper.annotation.AutoMapperModule
 )
 internal interface OptInTestMapperModule {
 
+    @AutoMapper(reversible = false)
+    fun constructorMapper(from: ConstructorOptInSource): ConstructorOptInTarget
+
     @AutoMapper
     fun annotationOrderMapper(from: AnnotationOrderSource): AnnotationOrderTarget
 
