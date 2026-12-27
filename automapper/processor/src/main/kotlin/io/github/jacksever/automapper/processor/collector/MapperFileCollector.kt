@@ -127,13 +127,24 @@ internal class MapperFileCollectorImpl(private val logger: KSPLogger) : MapperFi
         module: KSClassDeclaration,
     ): List<MapperFileDefinition> {
         val moduleAnnotation = module.findAnnotation<AutoMapperModule>() ?: return emptyList()
-        val globalConverters = collectConverters(annotation = moduleAnnotation, types = types)
+        val packageName = module.packageName.asString()
+
+        val globalConverters = collectConverters(
+            types = types,
+            packageName = packageName,
+            annotation = moduleAnnotation,
+        ) ?: return emptyList()
 
         return module.declarations
             .filterIsInstance<KSFunctionDeclaration>()
             .mapNotNull { function ->
                 val annotation = function.findAnnotation<AutoMapper>() ?: return@mapNotNull null
-                val localConverters = collectConverters(annotation = annotation, types = types)
+                val localConverters = collectConverters(
+                    types = types,
+                    annotation = annotation,
+                    packageName = packageName,
+                ) ?: return@mapNotNull null
+
                 val converters = prioritizeConverters(
                     function = function,
                     local = localConverters,

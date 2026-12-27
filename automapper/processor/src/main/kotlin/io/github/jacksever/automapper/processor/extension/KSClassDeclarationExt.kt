@@ -16,9 +16,12 @@
 
 package io.github.jacksever.automapper.processor.extension
 
+import com.google.devtools.ksp.getDeclaredFunctions
 import com.google.devtools.ksp.symbol.ClassKind
 import com.google.devtools.ksp.symbol.KSClassDeclaration
+import com.google.devtools.ksp.symbol.KSFunctionDeclaration
 import com.google.devtools.ksp.symbol.Modifier
+import com.google.devtools.ksp.symbol.Origin
 
 /**
  * Names the model category used to select a builder.
@@ -29,4 +32,18 @@ internal fun KSClassDeclaration.kind(): String = when {
     Modifier.DATA in modifiers -> "data class"
 
     else -> classKind.name.lowercase()
+}
+
+/**
+ * Includes Java static declarations omitted by KSP's inherited member lookup.
+ */
+internal fun KSClassDeclaration.converterFunctions(): Sequence<KSFunctionDeclaration> {
+    val members = getAllFunctions()
+
+    if (origin != Origin.JAVA && origin != Origin.JAVA_LIB) return members
+
+    val staticMethods = getDeclaredFunctions()
+        .filter { function -> Modifier.JAVA_STATIC in function.modifiers }
+
+    return (members + staticMethods).distinct()
 }

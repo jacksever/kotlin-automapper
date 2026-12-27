@@ -92,6 +92,7 @@ internal class MapperFunctionBuilder(private val logger: KSPLogger) :
             receiverType = definition.source.type,
             contextParameters = definition.contextParameters,
             runtimeParameterNames = function.parameters.map { parameter -> parameter.name },
+            isPublicInline = visibility == KModifier.PUBLIC && KModifier.INLINE in function.modifiers,
         )
         function.addKdoc(
             block = buildKdoc(definition = definition, parameters = function.parameters)

@@ -57,7 +57,7 @@ object CodeConverter {
 
 Use one ordinary input parameter and a result type other than `Unit` or `Unit?`. Aliases of these types and inherited generic results resolved to `Unit` are rejected too.
 
-Context parameters are supported as implicit dependencies, including generic requirements; the generated mapping must provide one unambiguous value for each required type. The generated file must be able to call the function. Registration does not create converter instances; prefer callable functions on an `object`. Generic and inherited converter functions are supported within the resolver's constraints.
+Context parameters are supported as implicit dependencies, including generic requirements; the generated mapping must provide one unambiguous value for each required type. Register a non-suspending method on an accessible object, companion object, or a Java static method on the JVM. See [callable converter owners](../advanced/custom-type-conversion.md#callable-converter-owners) for receiver and public inline visibility rules. Generic and inherited converter functions are supported within the resolver's constraints.
 
 [Registration and selection](../advanced/custom-type-conversion.md) · [Compiled converter dependencies](../advanced/custom-type-conversion.md#reuse-a-converter-from-a-compiled-dependency) · [Generic converters](../advanced/generic-mapping.md#generic-converters) · [Context parameters](../advanced/context-parameters.md)
 
