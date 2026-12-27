@@ -2,3 +2,22 @@
 .md-typeset table:not([class]) code {
   white-space: nowrap;
 }
+
+/* Group example links inside Zensical's collapsible navigation. */
+.md-typeset .example-index details > ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
+  gap: 0.8rem 1rem;
+  margin: 0.8rem 0;
+}
+
+.md-typeset .example-index :is(ul, li) {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.md-typeset .example-index li a {
+  display: block;
+  padding-block: 0.15rem;
+}

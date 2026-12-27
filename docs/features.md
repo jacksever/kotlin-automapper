@@ -5,7 +5,7 @@ description: Choose the right Kotlin AutoMapper feature for DTO mapping, propert
 
 # Object mapping capabilities
 
-Start with name-based constructor mapping, then add rules only where your models differ. This page links each capability to a working example and its important constraints.
+Start with the difference between your models. If `userId` becomes `id`, rename the property. If a `Long` becomes a `UserId`, convert the value. If both change, [combine the two rules](recipes.md).
 
 ## Choose a mapping feature
 
@@ -26,9 +26,7 @@ Start with name-based constructor mapping, then add rules only where your models
 
 ## What happens at build time
 
-KSP reads annotated module interfaces and produces Kotlin source. Kotlin then compiles those extensions along with your application. You can open the generated files and test them like hand-written functions.
-
-The generated mapping calls constructors, conversion functions, or your converters directly. There is no runtime mapper registry or reflective property lookup. Allocations and exceptions still depend on that generated code: new objects and transformed collections allocate, converters can throw, and nullable-to-required assignments can fail if no fallback is provided.
+KSP generates [Kotlin extensions](reference/generated-code.md) that compile alongside your code. They call constructors and converters directly, without reflection. Test any conversion that can throw, lose data, or share mutable state.
 
 ## What to check before adopting it
 

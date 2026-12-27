@@ -5,7 +5,7 @@ description: Create your first Kotlin DTO mapper with a complete module, generat
 
 # Your first Kotlin DTO mapper
 
-This tutorial maps a domain `User` to a transport `UserDto` and back. Complete [installation](setup.md) first. For a JVM module, place the files below in `src/main/kotlin`.
+Map a `User` to a `UserDto` and back. After [installation](setup.md), create the following files under `src/main/kotlin` in your Kotlin/JVM module.
 
 ## 1. Define the models
 
@@ -36,7 +36,7 @@ internal interface UserMapperModule {
 }
 ```
 
-The method describes the source and target types. **Do not implement or instantiate the interface.** KSP uses it to generate standalone extensions. `internal` on the module makes those extensions internal too.
+KSP reads the interface and generates two `internal` extensions. You don’t need to implement the interface.
 
 ## 3. Build the project
 
@@ -44,21 +44,23 @@ The method describes the source and target types. **Do not implement or instanti
 ./gradlew build
 ```
 
-Open the generated `example/mapper/UserMapper.kt` under `build/generated/ksp/`. Its functions include:
+Import both functions from `example.mapper`, the package of your mapper interface.
 
-```kotlin title="Generated extensions (body excerpt)"
-internal fun User.asUserDto(): UserDto = UserDto(
-    id = id.toLong(),
-    name = name,
-)
+??? example "Inspect the generated extensions"
 
-internal fun UserDto.asUser(): User = User(
-    id = id.toInt(),
-    name = name,
-)
-```
+    Open `example/mapper/UserMapper.kt` under `build/generated/ksp/`. The target type determines each function name. Both directions are generated because `reversible` defaults to `true`.
 
-The reverse extension is generated because `reversible` defaults to `true`. Conversion names come from the target model names, not from `userMapper`.
+    ```kotlin title="Generated extensions (body excerpt)"
+    internal fun User.asUserDto(): UserDto = UserDto(
+        id = id.toLong(),
+        name = name,
+    )
+
+    internal fun UserDto.asUser(): User = User(
+        id = id.toInt(),
+        name = name,
+    )
+    ```
 
 ## 4. Call the extensions
 
@@ -75,10 +77,15 @@ fun main() {
 
     check(dto.id == 7L)
     check(dto.asUser() == original)
+    println(dto)
 }
 ```
 
-This round trip is valid for the example value. It does not mean every mapping is lossless: a `Long` outside the `Int` range would lose information in the reverse conversion.
+Run `main()` from your IDE. Both checks should pass and the console should print `UserDto(id=7, name=Ada)`.
+
+??? note "What if the ID exceeds the Int range?"
+
+    `UserDto(id = 2_147_483_648L, name = "Ada").asUser()` produces the ID `-2_147_483_648`. Use `Long` in both models if the full range matters.
 
 ## 5. Test the behavior you depend on
 
@@ -92,7 +99,9 @@ import example.model.User
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
-/** Verifies the generated User-to-DTO mapping */
+/**
+ * Verifies that the mapper widens the ID and preserves the name.
+ */
 class UserMappingTest {
 
     @Test

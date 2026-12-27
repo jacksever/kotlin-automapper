@@ -5,25 +5,33 @@ description: Generate Kotlin Map and MutableMap property conversions with indepe
 
 # Map and MutableMap mapping
 
-Map properties can convert **keys, values, or both**. AutoMapper uses the same primitive conversions, registered converters, and nested mapping extensions as other properties. Read-only and mutable target interfaces are supported, including maps nested inside lists or other maps.
+An API sends quantities keyed by `"01"` and `"1"`. Both keys become `1` when converted to `Int`. **The last value in iteration order wins.** The first example shows exactly which entry survives.
 
-## Choose an example
+Map keys and values independently, or use a [whole-map converter](#convert-a-whole-map) when you need to reject duplicate keys or combine their values.
 
-Each declaration and usage pair is independent. Put the declarations in one package, build with KSP, and call the generated extensions from a function or test in that package. Import the extensions when calling them from another package.
+<div class="example-index" id="choose-an-example" markdown>
 
-| Your task                            | Example                                                                                                                |
-|--------------------------------------|------------------------------------------------------------------------------------------------------------------------|
-| Convert keys and values together     | [Basic conversion](#convert-keys-and-values)                                                                           |
-| Change just one component            | [Keys only](#convert-only-keys) or [values only](#convert-only-values)                                                 |
-| Make the result mutable              | [Mutable copy](#copy-a-read-only-map-to-a-mutable-target)                                                              |
-| Convert domain-specific keys         | [Registered key converter](#register-a-key-converter)                                                                  |
-| Use caller-owned settings            | [Contextual converters](#context-aware-key-and-value-converters)                                                       |
-| Filter entries or apply batch logic  | [Whole-map converter](#convert-a-whole-map)                                                                            |
-| Replace a null map                   | [Runtime fallback](#provide-a-runtime-map-fallback)                                                                    |
-| Preserve or replace null entries     | [Nullable entries](#preserve-nullable-keys-and-values) and [nullable-input converter](#convert-null-values-explicitly) |
-| Reuse a converter for generic values | [Generic values](#convert-generic-map-values)                                                                          |
-| Convert models stored in a map       | [Nested objects](#map-nested-object-values)                                                                            |
-| Convert nested containers            | [Map of lists](#convert-nested-containers)                                                                             |
+??? abstract "Browse map examples"
+
+    - **Conversion**
+        - [Keys and values](#convert-keys-and-values)
+        - [Keys only](#convert-only-keys)
+        - [Values only](#convert-only-values)
+        - [Mutable copies](#copy-a-read-only-map-to-a-mutable-target)
+    - **Converters**
+        - [Custom keys](#register-a-key-converter)
+        - [Context parameters](#context-aware-key-and-value-converters)
+        - [Whole maps](#convert-a-whole-map)
+    - **Nulls**
+        - [Map fallback](#provide-a-runtime-map-fallback)
+        - [Nullable entries](#preserve-nullable-keys-and-values)
+        - [Replace null values](#convert-null-values-explicitly)
+    - **Nested types**
+        - [Generic values](#convert-generic-map-values)
+        - [Objects](#map-nested-object-values)
+        - [Lists](#convert-nested-containers)
+
+</div>
 
 ## Convert keys and values
 

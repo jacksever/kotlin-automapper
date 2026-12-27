@@ -5,11 +5,9 @@ description: Supply caller-owned dependencies to Kotlin AutoMapper with context 
 
 # Context parameters
 
-Use Kotlin context parameters when a conversion depends on a service or settings supplied by the caller: a formatter, a lookup table, or a conversion policy. Declare the dependency on the mapper method and require it in a registered converter. The generated extension retains that context and calls the converter directly.
+To display `12` as `"qty:12"` or `"count:12"`, let the caller supply a formatter. Declare it as a context parameter on both the mapper and the converter.
 
-!!! tip "Choose the right input"
-
-    Use a source property for model data, a [runtime default parameter](default-values.md#required-runtime-values) for a fallback value, and a context parameter for a dependency that converters need during the call. A context value does not automatically populate target properties.
+For a missing target value, use a [runtime parameter](default-values.md#required-runtime-values) instead.
 
 ## A complete example
 
@@ -79,7 +77,7 @@ check(value = restored == item)
 
 Kotlin resolves context arguments **by type**, not by parameter name. A mapper can use `settings` while its converter uses `format`; the types determine compatibility. Type aliases and compatible subtypes are supported.
 
-For each registered converter with a compatible input and result, the processor checks whether every context requirement has exactly one compatible value in the generated function's scope. That scope includes declared context parameters and the extension receiver itself. A more specific subtype does not resolve ambiguity between two matching values at the same scope.
+First, KSP checks the converter's input and return types. Then it looks for exactly one value for each required context type. Both the mapper's declared context parameters and the extension receiver count. If two values in the same scope match, a more specific subtype does not break the tie.
 
 | Situation                                                                      | Result                                                       |
 |--------------------------------------------------------------------------------|--------------------------------------------------------------|

@@ -5,13 +5,16 @@ description: Learn how Kotlin AutoMapper matches data class properties to constr
 
 # Data class mapping
 
-For a data-class pair, AutoMapper creates a new target instance through its primary constructor. Target constructor parameter names are matched to source properties unless a [property mapping](../advanced/property-mapping.md) supplies another name.
+Start with the target’s primary constructor. For `AccountDto(val id: Long, val label: String)`, AutoMapper reads `id` and `label` from `Account`. It converts the `Int` ID with `toLong()` and passes the label through unchanged.
 
 ## Map matching properties
 
 === "Declaration"
 
     ```kotlin
+    import io.github.jacksever.automapper.annotation.AutoMapper
+    import io.github.jacksever.automapper.annotation.AutoMapperModule
+
     data class Account(val id: Int, val label: String)
     data class AccountDto(val id: Long, val label: String)
 
@@ -37,7 +40,15 @@ For a data-class pair, AutoMapper creates a new target instance through its prim
     )
     ```
 
-Guide snippets use annotations from `io.github.jacksever.automapper.annotation`. The [quick start](../how-to-use.md) shows complete packages and imports.
+=== "Usage"
+
+    ```kotlin
+    val account = Account(id = 7, label = "Savings")
+    val dto = account.asAccountDto()
+
+    check(dto == AccountDto(id = 7L, label = "Savings"))
+    check(dto.asAccount() == account)
+    ```
 
 ## How constructor arguments are chosen
 
@@ -71,7 +82,14 @@ internal interface SummaryMapperModule {
 }
 ```
 
-The generated constructor passes `id` and `note = null`. It omits `label`, so Kotlin applies `"Untitled"`. Source fields that the target constructor does not need are ignored.
+The generated call omits `label`, so Kotlin supplies `"Untitled"`. The nullable `note` has no constructor default, so the mapper passes `null` explicitly.
+
+```kotlin title="Generated extension"
+internal fun Summary.asSummaryDto(): SummaryDto = SummaryDto(
+    id = id,
+    note = null,
+)
+```
 
 ## Inherited and delegated properties
 

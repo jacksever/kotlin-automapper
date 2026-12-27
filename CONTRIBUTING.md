@@ -6,15 +6,20 @@ The [contributor guide](docs/contributing.md) covers bug reports, test placement
 
 ## Run focused checks
 
-Use the checked-in Gradle wrapper and a build JDK compatible with Gradle, Kotlin, and KSP. The [CI workflow](.github/workflows/build-and-test.yml) records the JDK used for project verification:
+Use **JDK 21** and the checked-in Gradle wrapper to match [CI](.github/workflows/build-and-test.yml). The build conventions target Java 17 for the processor and Java 8 for JVM annotations. Run the focused checks from the repository root.
 
 ```shell
 ./gradlew :sample:jvmTest :automapper:processor:test
 ```
 
-Keep portable mapper behavior checks in `sample/src/integrationTest`, grouped by feature. Put their model, mapper, and converter declarations in matching packages under `sample/src/testFixtures`; the sample processes those shared main fixtures once, and all test runtimes use the generated output. Follow the [test organization and style guide](sample/README.md#write-a-behavior-test), including `Given / When / Then` and named arguments. Use isolated sources in the processor diagnostic tests for expected processing failures. Add a regression test for changed behavior.
+Add a regression test when behavior changes. Choose the suite by what you want to verify.
 
-The main CI job runs `./gradlew build check` and `./gradlew checkKotlinAbi` on Apple Silicon macOS, including JVM, JS/Node.js, iOS Simulator, and macOS tests. Use `./gradlew clean build checkKotlinAbi` for the same full local verification. See the [sample guide](sample/README.md#run-the-automated-checks) for source sets, focused commands, and Xcode setup. Update ABI files only for intentional public API changes. Available platform checks depend on your host and tooling.
+- **Generated behavior.** Put assertions in `sample/src/integrationTest` and declarations in the matching feature package under `sample/src/testFixtures`. All four test runtimes share the generated code. Follow the [test conventions](sample/README.md#write-a-behavior-test) for named arguments and `Given / When / Then`.
+- **Processor errors and warnings.** Use an isolated Kotlin source in the [processor diagnostic tests](sample/README.md#test-processor-diagnostics).
+
+CI runs `./gradlew build check` and `./gradlew checkKotlinAbi` on Ubuntu, including the processor, JVM, and JS/Node.js tests. To include iOS Simulator and macOS tests, run `./gradlew clean build checkKotlinAbi` on a Mac with Xcode configured. See the [sample guide](sample/README.md#run-the-automated-checks) for focused commands and Xcode setup. Update ABI files only for intentional public API changes.
+
+[CodeQL](.github/workflows/code-scanning.yml) compiles JVM sources on Linux. Wrapper validation, documentation, release preparation and publication also run on Linux. Apple runtime checks run locally on a Mac.
 
 ## Preview documentation
 

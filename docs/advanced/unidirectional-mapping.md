@@ -5,7 +5,9 @@ description: Control Kotlin AutoMapper mapping directions with reversible. Under
 
 # Mapping directions
 
-`@AutoMapper` generates both the declared direction and the reverse direction by default. Call the generated extensions; the interface method remains a declaration:
+Should every DTO be able to recreate the original model? By default, one `@AutoMapper` declaration generates both `user.asUserDto()` and `dto.asUser()`.
+
+For a response that omits private fields, [set `reversible = false`](#generate-one-direction). If reads and writes follow different rules, [declare each direction separately](#different-rules-for-each-direction).
 
 === "Declaration"
 

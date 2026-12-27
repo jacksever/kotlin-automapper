@@ -5,27 +5,34 @@ description: Complete Kotlin AutoMapper converter examples for registration, loc
 
 # Custom type converters
 
-Use `@AutoConverter` for representation changes and domain-specific transformations that constructor matching cannot express. A converter is an ordinary Kotlin function with **one input parameter and a result type other than `Unit` or `Unit?`**. Register its owner with `@AutoMapperModule` or `@AutoMapper`; the generated extension calls the selected function directly.
+A DTO stores a customer ID as a `String`. Your domain wraps it in `CustomerId`. Write one function to unwrap the ID and another to wrap it, then register their owner once.
 
-## Choose an example
+An `@AutoConverter` function takes **one ordinary argument** and returns a value other than `Unit` or `Unit?`. Register its owner on `@AutoMapperModule` for shared rules or on `@AutoMapper` for one mapping. The generated extension calls the selected function directly.
 
-Each declaration and usage pair is independent. Put its declarations in one package, build with KSP, and call the generated extensions from a function or test in that package. Import the extensions when calling them from another package. Generated-code tabs show the essential bodies without file headers, KDoc, or generated JVM names.
+<div class="example-index" id="choose-an-example" markdown>
 
-| Your task                                                | Example                                                                                   |
-|----------------------------------------------------------|-------------------------------------------------------------------------------------------|
-| Convert a domain value in both directions                | [Define and register a converter](#define-and-register-a-converter)                       |
-| Override a shared rule for one mapping                   | [Module and mapping scope](#module-scope-and-mapping-scope)                               |
-| Preserve null without calling the converter              | [Adapt a non-null converter](#preserve-null-with-a-non-null-converter)                    |
-| Give null its own representation                         | [Receive null in the converter](#choose-between-nullable-and-non-null-inputs)             |
-| Replace a null conversion result                         | [Nullable results and runtime fallbacks](#provide-a-fallback-for-a-nullable-result)       |
-| Convert individual elements or filter a whole collection | [Elements and whole collections](#collection-elements-and-whole-collections)              |
-| Reuse a rule across type arguments                       | [Generic converters](#convert-generic-properties)                                         |
-| Combine a generic rule with a concrete override          | [Concrete and generic signatures](#prefer-a-concrete-signature)                           |
-| Check owner visibility and inline access                 | [Callable converter owners](#callable-converter-owners)                                   |
-| Use an annotated converter from a compiled dependency    | [Register a converter from another module](#reuse-a-converter-from-a-compiled-dependency) |
-| Inherit a converter with a fixed type argument           | [Inherited converters](#register-an-inherited-converter)                                  |
-| Supply caller-owned formatting settings                  | [Contextual converters](#contextual-converters)                                           |
-| Use an experimental conversion API                       | [Experimental API opt-ins](#experimental-api-opt-ins)                                     |
+??? abstract "Browse converter examples"
+
+    - **Registration**
+        - [First converter](#define-and-register-a-converter)
+        - [Scope and overrides](#module-scope-and-mapping-scope)
+    - **Nulls**
+        - [Preserve null](#preserve-null-with-a-non-null-converter)
+        - [Accept null](#choose-between-nullable-and-non-null-inputs)
+        - [Replace null results](#provide-a-fallback-for-a-nullable-result)
+    - **Types**
+        - [Collections](#collection-elements-and-whole-collections)
+        - [Generics](#convert-generic-properties)
+        - [Concrete overrides](#prefer-a-concrete-signature)
+    - **Reuse**
+        - [Visibility](#callable-converter-owners)
+        - [Compiled dependencies](#reuse-a-converter-from-a-compiled-dependency)
+        - [Inherited methods](#register-an-inherited-converter)
+    - **Dependencies**
+        - [Context parameters](#contextual-converters)
+        - [Experimental APIs](#experimental-api-opt-ins)
+
+</div>
 
 ## Define and register a converter
 

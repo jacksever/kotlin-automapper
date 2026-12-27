@@ -5,7 +5,17 @@ description: Reference for AutoMapperModule, AutoMapper, AutoConverter, Property
 
 # Annotation API reference
 
-All public annotations and `DefaultValueSource` are in `io.github.jacksever.automapper.annotation`, supplied by the `annotation` artifact. `AutoConverter` has binary retention. The other annotations have source retention and configure build-time generation.
+Import annotations from `io.github.jacksever.automapper.annotation` in the `annotation` artifact.
+
+| Task                                          | Annotation or option                                                            |
+|-----------------------------------------------|---------------------------------------------------------------------------------|
+| Group mappings and share converters           | [`@AutoMapperModule`](#automappermodule)                                        |
+| Declare a source and target pair              | [`@AutoMapper`](#automapper)                                                    |
+| Transform a value in Kotlin                   | [`@AutoConverter`](#autoconverter)                                              |
+| Rename a field, enum entry, or sealed variant | [`PropertyMapping`](#propertymapping)                                           |
+| Supply a missing value or handle null         | [`DefaultValue`](#defaultvalue) and [`DefaultValueSource`](#defaultvaluesource) |
+
+`AutoConverter` has binary retention so a processor can discover converters in compiled dependencies. The other annotations have source retention.
 
 `AutoMapperModule`, `AutoMapper`, and `AutoConverter` can be used through import aliases or Kotlin `typealias` declarations.
 
@@ -57,7 +67,9 @@ object CodeConverter {
 
 Use one ordinary input parameter and a result type other than `Unit` or `Unit?`. Aliases of these types and inherited generic results resolved to `Unit` are rejected too.
 
-Context parameters are supported as implicit dependencies, including generic requirements; the generated mapping must provide one unambiguous value for each required type. Register a non-suspending method on an accessible object, companion object, or a Java static method on the JVM. See [callable converter owners](../advanced/custom-type-conversion.md#callable-converter-owners) for receiver and public inline visibility rules. Generic and inherited converter functions are supported within the resolver's constraints.
+- **Owner.** Use a non-suspending method on an accessible Kotlin object or companion object. On the JVM, you can also register a Java static method. See [callable converter owners](../advanced/custom-type-conversion.md#callable-converter-owners) for receiver and public inline visibility rules.
+- **Dependencies.** Each required context type must have exactly one matching value in scope, including after generic type inference.
+- **Generics and inheritance.** The processor can use inherited methods and generic converters when it can resolve their signatures.
 
 [Registration and selection](../advanced/custom-type-conversion.md) · [Compiled converter dependencies](../advanced/custom-type-conversion.md#reuse-a-converter-from-a-compiled-dependency) · [Generic converters](../advanced/generic-mapping.md#generic-converters) · [Context parameters](../advanced/context-parameters.md)
 
