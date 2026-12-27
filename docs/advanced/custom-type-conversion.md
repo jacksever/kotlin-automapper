@@ -21,7 +21,7 @@ Each declaration and usage pair is independent. Put its declarations in one pack
 | Convert individual elements or filter a whole collection | [Elements and whole collections](#collection-elements-and-whole-collections)              |
 | Reuse a rule across type arguments                       | [Generic converters](#convert-generic-properties)                                         |
 | Combine a generic rule with a concrete override          | [Concrete and generic signatures](#prefer-a-concrete-signature)                           |
-| Check owner visibility and inline access                | [Callable converter owners](#callable-converter-owners)                                  |
+| Check owner visibility and inline access                 | [Callable converter owners](#callable-converter-owners)                                   |
 | Use an annotated converter from a compiled dependency    | [Register a converter from another module](#reuse-a-converter-from-a-compiled-dependency) |
 | Inherit a converter with a fixed type argument           | [Inherited converters](#register-an-inherited-converter)                                  |
 | Supply caller-owned formatting settings                  | [Contextual converters](#contextual-converters)                                           |
@@ -92,12 +92,12 @@ Use `reversible = false` when only one direction is meaningful or the reverse co
 
 AutoMapper emits a direct call such as `Parser.parse(source.amount)`. It checks every annotated method on a registered owner at the registration site, even when a particular mapping uses only one of them.
 
-| Declaration | How to register it |
-| --- | --- |
-| Kotlin `object Parser` | `converters = [Parser::class]` |
-| Companion object of `Parser` | `converters = [Parser.Companion::class]` or the named companion |
-| Inherited method | Register the concrete object that inherits the method |
-| Java static method on the JVM | Register the Java class declaring the static method |
+| Declaration                   | How to register it                                              |
+|-------------------------------|-----------------------------------------------------------------|
+| Kotlin `object Parser`        | `converters = [Parser::class]`                                  |
+| Companion object of `Parser`  | `converters = [Parser.Companion::class]` or the named companion |
+| Inherited method              | Register the concrete object that inherits the method           |
+| Java static method on the JVM | Register the Java class declaring the static method             |
 
 A generated extension cannot construct an instance, supply a member extension receiver, or call a `suspend` method. Pass the input as one ordinary parameter. For asynchronous work, fetch the value before mapping and pass it through the source model or a [runtime parameter](default-values.md#required-runtime-values).
 
