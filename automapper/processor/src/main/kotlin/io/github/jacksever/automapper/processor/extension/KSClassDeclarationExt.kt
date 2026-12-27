@@ -35,6 +35,16 @@ internal fun KSClassDeclaration.kind(): String = when {
 }
 
 /**
+ * Checks whether the first package segment is exactly `kotlin`.
+ * Packages such as `kotlinx` and `kotlindemo` follow ordinary model mapping rules.
+ */
+internal fun KSClassDeclaration.isInKotlinPackage(): Boolean {
+    val name = packageName.asString()
+
+    return name == "kotlin" || name.startsWith(prefix = "kotlin.")
+}
+
+/**
  * Includes Java static declarations omitted by KSP's inherited member lookup.
  */
 internal fun KSClassDeclaration.converterFunctions(): Sequence<KSFunctionDeclaration> {

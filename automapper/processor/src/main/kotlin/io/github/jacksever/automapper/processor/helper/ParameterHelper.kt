@@ -37,6 +37,7 @@ import io.github.jacksever.automapper.processor.converter.ObjectConverter
 import io.github.jacksever.automapper.processor.converter.PrimitiveConverter
 import io.github.jacksever.automapper.processor.exception.MappingException
 import io.github.jacksever.automapper.processor.extension.isAssignableConsideringNullability
+import io.github.jacksever.automapper.processor.extension.isInKotlinPackage
 import io.github.jacksever.automapper.processor.formatter.ContextDiagnostic
 import io.github.jacksever.automapper.processor.formatter.DefaultValueFormatter.format
 import io.github.jacksever.automapper.processor.formatter.DiagnosticFormatter
@@ -536,9 +537,9 @@ internal object ParameterHelper {
     }
 
     /**
-     * Checks if a class is eligible for recursive mapping
+     * Checks whether a missing property can be constructed from the current source.
      */
     private fun KSClassDeclaration?.isEligibleForRecursiveMapping(): Boolean =
         this != null && primaryConstructor != null && classKind == ClassKind.CLASS &&
-                !packageName.asString().startsWith(prefix = "kotlin")
+                !isInKotlinPackage()
 }

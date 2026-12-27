@@ -21,19 +21,18 @@ import com.google.devtools.ksp.symbol.KSType
 import com.squareup.kotlinpoet.CodeBlock
 import com.squareup.kotlinpoet.ksp.toClassName
 import io.github.jacksever.automapper.processor.extension.isAssignableConsideringNullability
+import io.github.jacksever.automapper.processor.extension.isInKotlinPackage
 import io.github.jacksever.automapper.processor.extension.toJoinedSimpleName
 import io.github.jacksever.automapper.processor.resolver.MappingTypeResolver
 
 /**
- * A helper object that provides conversion expressions for mapping between different object types
- *
- * Used when mapping nested objects (e.g. `User.address` -> `UserEntity.address`).
- * It assumes an extension function `asTarget()` exists for the source type if they are custom classes
+ * Builds calls to nested mapping extensions for incompatible model types.
  */
 internal object ObjectConverter {
 
     /**
-     * Generates a recursive mapping call for custom object types
+     * Assumes the target extension is accessible from the generated mapper.
+     * Types in the `kotlin` package tree require a built-in or registered conversion.
      */
     fun getConversion(
         sourceType: KSType,
@@ -46,7 +45,7 @@ internal object ObjectConverter {
         val sourceDeclaration = types.classDeclaration(type = sourceType) ?: return EMPTY
         val targetDeclaration = targetType.declaration as? KSClassDeclaration ?: return EMPTY
 
-        if (sourceDeclaration.isFrameworkType() || targetDeclaration.isFrameworkType()) {
+        if (sourceDeclaration.isInKotlinPackage() || targetDeclaration.isInKotlinPackage()) {
             return EMPTY
         }
 
@@ -54,15 +53,7 @@ internal object ObjectConverter {
     }
 
     /**
-     * An empty conversion expression
-     *
-     * Used as a default or fallback when no specific conversion is needed
+     * Indicates that no nested extension call was selected.
      */
     private val EMPTY = CodeBlock.of("")
-
-    /**
-     * Checks if a given KSP type belongs to a common framework package (e.g., "kotlin")
-     */
-    private fun KSClassDeclaration.isFrameworkType(): Boolean =
-        packageName.asString().startsWith(prefix = "kotlin")
 }
