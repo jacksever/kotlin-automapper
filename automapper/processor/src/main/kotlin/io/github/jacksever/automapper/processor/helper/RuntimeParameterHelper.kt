@@ -21,7 +21,6 @@ import com.squareup.kotlinpoet.FunSpec
 import com.squareup.kotlinpoet.ParameterSpec
 import com.squareup.kotlinpoet.ksp.TypeParameterResolver
 import com.squareup.kotlinpoet.ksp.toTypeName
-import io.github.jacksever.automapper.annotation.DefaultValueSource.INLINE
 import io.github.jacksever.automapper.annotation.DefaultValueSource.PARAMETER_WITH_DEFAULT
 import io.github.jacksever.automapper.processor.exception.MappingException
 import io.github.jacksever.automapper.processor.formatter.DefaultValueFormatter.format
@@ -57,8 +56,7 @@ internal class RuntimeParameterHelperImpl : RuntimeParameterHelper {
         definition: MapperDefinition,
         typeParameters: TypeParameterResolver,
     ) {
-        val runtimeDefaults =
-            definition.defaultValues.filter { default -> default.source != INLINE }
+        val runtimeDefaults = definition.runtimeDefaults
 
         if (runtimeDefaults.isEmpty()) return
 

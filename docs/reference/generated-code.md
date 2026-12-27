@@ -57,6 +57,17 @@ Context parameters declared on a mapper method are retained on its generated for
 
 Generic receivers such as `Source<String>` and `Source<Int>` can require different JVM names after type erasure. Where needed, generated overloads receive `@JvmName` values derived from the extension and mapper method names. Kotlin callers continue using `asTarget()`.
 
+[Runtime fallback parameters](../advanced/default-values.md#overloads-with-runtime-parameters) also participate in overload checks. Within a generated file, ordinary overloads with the same receiver, name and return type need distinct JVM names when their ordered parameter types match after erasure.
+
+| Runtime parameters                        | JVM result                                                                |
+|-------------------------------------------|---------------------------------------------------------------------------|
+| `List<String>` and `MutableList<Int>`     | Both become `java.util.List`. The processor assigns distinct JVM names.   |
+| `Map<String, Int>` and `Map<Int, String>` | Both become `java.util.Map`. The processor assigns distinct JVM names.    |
+| `Box<String>` and `Box<Int>`              | Both become `Box`. The same rule applies to user-defined generic classes. |
+| `List<String>` and `Set<Int>`             | The JVM types differ. Both methods keep the extension name.               |
+
+Two runtime parameters with identical Kotlin types cannot distinguish overloads by their names alone. The processor reports a Kotlin signature conflict before assigning JVM names.
+
 The processor includes declared context types when checking generated signatures, and those parameters can require distinct JVM names. Context requirements do not, however, make a declaration more specific in Kotlin overload resolution. An otherwise matching contextual/context-free pair, or several applicable contextual overloads, can still produce an ambiguous call. `@JvmName` only distinguishes JVM methods; it does not select an overload for Kotlin callers. See [Kotlin's context overload changes](https://kotlinlang.org/docs/whatsnew2320.html#changes-to-overload-resolution-for-context-parameters).
 
 The processor checks generated Kotlin signatures across all mapper files in the same package and compilation, including automatic reverse extensions. Return types, context parameter names, and context declaration order do not provide a way to resolve the same call. Renaming the mapper method alone does not rename its Kotlin extension. Keep receiver/ordinary parameter signatures distinguishable, or separate conflicting extensions into packages and import them with explicit aliases.

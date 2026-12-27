@@ -20,7 +20,6 @@ import com.google.devtools.ksp.processing.KSPLogger
 import com.google.devtools.ksp.symbol.KSFunctionDeclaration
 import com.google.devtools.ksp.symbol.Modifier
 import com.google.devtools.ksp.symbol.Origin
-import io.github.jacksever.automapper.annotation.DefaultValueSource.INLINE
 import io.github.jacksever.automapper.annotation.DefaultValueSource.PARAMETER_WITH_DEFAULT
 import io.github.jacksever.automapper.processor.extension.enumArg
 import io.github.jacksever.automapper.processor.extension.findAnnotation
@@ -87,17 +86,15 @@ internal class MappingShadowingValidator(private val logger: KSPLogger) {
         val parameters = target.declaration.primaryConstructor?.parameters.orEmpty()
             .associateBy { parameter -> parameter.name?.asString() }
 
-        return defaultValues
-            .filter { default -> default.source != INLINE }
-            .map { default ->
-                val parameter = parameters.getValue(key = default.property)
+        return runtimeDefaults.map { default ->
+            val parameter = parameters.getValue(key = default.property)
 
-                Argument(
-                    name = default.property,
-                    type = target.parameterType(parameter = parameter),
-                    optional = default.source == PARAMETER_WITH_DEFAULT,
-                )
-            }
+            Argument(
+                name = default.property,
+                type = target.parameterType(parameter = parameter),
+                optional = default.source == PARAMETER_WITH_DEFAULT,
+            )
+        }
     }
 
     /**

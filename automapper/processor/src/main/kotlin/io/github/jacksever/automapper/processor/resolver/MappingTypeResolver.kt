@@ -16,6 +16,7 @@
 
 package io.github.jacksever.automapper.processor.resolver
 
+import com.google.devtools.ksp.KspExperimental
 import com.google.devtools.ksp.processing.Resolver
 import com.google.devtools.ksp.symbol.KSClassDeclaration
 import com.google.devtools.ksp.symbol.KSType
@@ -47,6 +48,17 @@ internal class MappingTypeResolver(private val resolver: Resolver) {
         type = expand(type = type),
         resolver = this,
     )
+
+    /**
+     * Maps Kotlin classifiers to their Java counterparts, including mutable collection views.
+     * Classes without a platform mapping retain their qualified name.
+     */
+    @OptIn(KspExperimental::class)
+    fun jvmClassName(type: KSType): String {
+        val name = type.declaration.qualifiedName ?: return type.declaration.simpleName.asString()
+
+        return resolver.mapKotlinNameToJava(kotlinName = name)?.asString() ?: name.asString()
+    }
 
     /** Creates a type argument through the current KSP resolver */
     fun argument(type: KSType, variance: Variance = Variance.INVARIANT): KSTypeArgument =
@@ -176,7 +188,8 @@ internal class MappingTypeResolver(private val resolver: Resolver) {
             )
         ) {
             val bounds = declaration.typeParameters.joinToString { parameter ->
-                val constraints = parameter.bounds.joinToString { reference -> reference.resolve().toString() }
+                val constraints =
+                    parameter.bounds.joinToString { reference -> reference.resolve().toString() }
 
                 "${parameter.name.asString()}: $constraints"
             }
