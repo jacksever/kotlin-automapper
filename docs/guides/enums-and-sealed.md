@@ -224,6 +224,65 @@ The processor checks the selected pair after applying variant renames. Both `obj
 
 If the variants represent different states, use `PropertyMapping` to select a compatible target. If the conversion intentionally creates or drops data, write the corresponding branches in a Kotlin `when` expression.
 
+### Target constructors
+
+AutoMapper reads the source leaf and constructs the target leaf. A class can be valid in one direction and invalid in the other. The processor checks the actual pair after applying variant renames, including each automatically generated reverse mapping.
+
+=== "Declaration"
+
+    ```kotlin
+    import io.github.jacksever.automapper.annotation.AutoMapper
+    import io.github.jacksever.automapper.annotation.AutoMapperModule
+
+    sealed interface Source {
+        abstract class Status(val id: Int) : Source
+    }
+
+    class Active(id: Int) : Source.Status(id = id)
+
+    sealed interface Target {
+        data class Status(val id: Int) : Target
+    }
+
+    @AutoMapperModule
+    internal interface StatusMapperModule {
+
+        @AutoMapper(reversible = false)
+        fun map(source: Source): Target
+    }
+    ```
+
+=== "Usage"
+
+    ```kotlin
+    val source: Source = Active(id = 7)
+    val target = source.asTarget()
+
+    check(value = target == Target.Status(id = 7))
+    ```
+
+=== "If reverse generation is enabled"
+
+    With both roots in package `example`, changing the annotation to `@AutoMapper` requests a reverse function that would have to instantiate `Source.Status`.
+
+    ```text
+    Cannot map sealed leaf to 'example.Source.Status': an abstract class cannot be instantiated.
+    Mapper: StatusMapperModule.map
+    Mapping: Target -> Source
+    Sealed leaf: example.Target.Status -> example.Source.Status
+    Hint: Select a concrete target class or write an explicit mapping function.
+    ```
+
+The forward mapping reads `id` through the abstract type. To map back, select a concrete implementation such as `Active` in your own function. Keep `reversible = false` on the generated mapping in that case.
+
+For a constructor call, the target must be a concrete class with an accessible primary constructor. An interface, an abstract class, an `inner` class requiring an outer instance, or a class with only secondary constructors cannot be used this way. An object uses its singleton reference instead.
+
+- The generated file must be able to access the target, its enclosing types and its constructor. Kotlin `private` and `protected` constructors are inaccessible. An `internal` constructor works in the same module.
+- A public inline extension also requires public API access. Use `@PublishedApi` on internal declarations only when you intend to expose them as binary API, or use an internal mapper module.
+
+!!! note "Enum entries inside a sealed hierarchy"
+    A target enum leaf requires a specific entry. AutoMapper reports a processing error even when both leaves are enums with identical entries. Use a handwritten `when` for the hierarchy and call a separate enum mapper in that branch. Standalone enum mappings are unaffected.
+
 ### Missing variants
 
 A source leaf without a matching target leaf causes a **processing error**, unlike a missing enum entry. Extra target leaves are only a problem for a direction that needs to map them. Disable reverse generation if only the forward subset mapping is meaningful.

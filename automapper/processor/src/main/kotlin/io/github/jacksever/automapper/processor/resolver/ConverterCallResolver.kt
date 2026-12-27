@@ -22,6 +22,7 @@ import com.google.devtools.ksp.symbol.KSTypeParameter
 import com.google.devtools.ksp.symbol.Modifier
 import io.github.jacksever.automapper.processor.exception.MappingException
 import io.github.jacksever.automapper.processor.extension.converterFunctions
+import io.github.jacksever.automapper.processor.extension.isAccessibleFrom
 import io.github.jacksever.automapper.processor.formatter.DiagnosticFormatter
 import io.github.jacksever.automapper.processor.model.ConverterCall
 import io.github.jacksever.automapper.processor.model.ConverterDefinition
@@ -244,10 +245,7 @@ internal class ConverterCallResolver(private val context: MappingContext) {
      * Excludes methods that cannot be called from the generated consumer source.
      */
     private fun KSFunctionDeclaration.isAccessible(): Boolean =
-        ConverterCallValidator.isAccessible(
-            declaration = this,
-            packageName = context.function.packageName.asString(),
-        )
+        isAccessibleFrom(packageName = context.function.packageName.asString())
 
     /**
      * Checks whether one positional value can satisfy all ordinary parameters.
