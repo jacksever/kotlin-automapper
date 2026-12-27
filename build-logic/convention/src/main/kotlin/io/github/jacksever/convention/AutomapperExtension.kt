@@ -18,24 +18,38 @@ package io.github.jacksever.convention
 
 import org.gradle.api.Action
 import org.gradle.api.model.ObjectFactory
+import org.gradle.api.provider.Property
 import org.gradle.kotlin.dsl.newInstance
+import org.gradle.kotlin.dsl.property
+import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 import javax.inject.Inject
 
 /**
- * Root DSL extension for configuring the Kotlin AutoMapper Gradle plugin
+ * Root DSL extension for configuring the Kotlin AutoMapper Gradle plugin.
  *
  * This extension serves as the main entry point for all AutoMapper-specific
- * configuration within a module
+ * configuration within a module.
  */
 abstract class AutomapperExtension @Inject constructor(objects: ObjectFactory) {
 
     /**
-     * Metadata describing the published AutoMapper artifact
+     * Sets the JVM bytecode level and available JDK APIs for Java and Kotlin compilation.
+     * JVM libraries default to Java 17 and multiplatform libraries to Java 8.
+     */
+    val jvmTarget: Property<JvmTarget> = objects.property<JvmTarget>()
+
+    /**
+     * Selects the JDK used to build the library independently of its published bytecode.
+     */
+    val buildJdk: Property<Int> = objects.property<Int>().convention(21)
+
+    /**
+     * Metadata describing the published AutoMapper artifact.
      */
     val artifact: AutomapperArtifactExtension = objects.newInstance<AutomapperArtifactExtension>()
 
     /**
-     * Configures the published artifact metadata
+     * Configures the published artifact metadata.
      */
     fun artifact(action: Action<AutomapperArtifactExtension>) {
         action.execute(artifact)

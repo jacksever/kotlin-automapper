@@ -14,6 +14,16 @@
  * limitations under the License.
  */
 
+import io.github.jacksever.convention.configureJvmCompatibility
+import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+
 plugins {
     id("org.jetbrains.kotlin.jvm")
+}
+
+kotlin {
+    configureJvmCompatibility(
+        defaultTarget = JvmTarget.JVM_17,
+        compilerOptions = compilerOptions,
+    )
 }

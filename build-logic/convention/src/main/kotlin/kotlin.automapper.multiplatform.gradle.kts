@@ -14,7 +14,9 @@
  * limitations under the License.
  */
 
+import io.github.jacksever.convention.configureJvmCompatibility
 import org.jetbrains.kotlin.gradle.ExperimentalWasmDsl
+import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
     id("org.jetbrains.kotlin.multiplatform")
@@ -22,7 +24,12 @@ plugins {
 
 kotlin {
     // JVM/Android targets
-    jvm()
+    jvm {
+        project.configureJvmCompatibility(
+            defaultTarget = JvmTarget.JVM_1_8,
+            compilerOptions = compilerOptions,
+        )
+    }
 
     // JS targets
     js {
