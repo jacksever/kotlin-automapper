@@ -5,11 +5,15 @@ description: Install Kotlin AutoMapper with a Gradle version catalog and KSP. Co
 
 # Install Kotlin AutoMapper
 
-Apply KSP to the **module containing your mapper declarations**. Add the annotation artifact as a normal dependency and the processor on the KSP configuration.
+Apply KSP in the **module that declares your mappers**.
+
+## JVM requirements
+
+The KSP processor requires **JDK 17+** starting with **0.14.0**. [Version 0.13.0 requires JDK 21](#compatibility-and-upgrades). JVM annotations target **Java 8**. Generated functions use your project’s `jvmTarget`.
 
 ## 1. Add the version catalog entries
 
-Merge these entries into `gradle/libs.versions.toml`. If Kotlin and KSP already have aliases, keep your existing aliases rather than defining them twice.
+Add these entries to `gradle/libs.versions.toml`. Reuse existing Kotlin and KSP aliases.
 
 ```toml title="gradle/libs.versions.toml"
 [versions]
@@ -66,33 +70,27 @@ The shared `kotlin-automapper` version keeps the two artifacts aligned. You do n
     }
     ```
 
-    Ensure `mavenCentral()` is available in your dependency repositories, often configured in `settings.gradle.kts`. Mapper modules can live alongside your models in `src/main/kotlin`; build the relevant variant, for example `./gradlew assembleDebug`.
+    Enable `mavenCentral()` and build your variant with `./gradlew assembleDebug`. The JVM bytecode target does not set Android’s `minSdk`.
 
 === "Kotlin Multiplatform"
 
-    Share annotation dependencies in `commonMain` and add the processor to the required target configurations, such as `kspJvm` and `kspIosArm64`.
-
-    **Use the [Multiplatform setup guide](platforms/kotlin-multiplatform.md)** for the full Gradle example, test configurations, and the distinction between shared declarations and target-generated functions.
-
-!!! info "Build JVM and application bytecode are different settings"
-
-    The published processor release shown above requires **Java 21 or newer** for the JVM that loads it: its class files and Gradle metadata target Java 21. This is a minimum, not a requirement to use exactly JDK 21. Choose a build JDK also supported by your Gradle and KSP versions.
-
-    The application's `jvmTarget` is a separate setting. Generated mapping functions are compiled with your application and do not themselves impose Java 21 bytecode. Runtime compatibility still depends on the application's complete code and dependencies, not on the mapper alone.
+    Add the annotations to `commonMain`. Choose [shared generation](platforms/kotlin-multiplatform.md#generate-shared-mappers-for-commonmain) for calls in `commonMain` or [per-target generation](platforms/kotlin-multiplatform.md#configure-the-targets-you-use) for platform-only calls.
 
 ## 3. Build and use the generated extensions
 
-Create a module following the [quick start](how-to-use.md), then run your normal build:
+Declare [your first mapper](how-to-use.md) and build the project.
 
 ```shell
 ./gradlew build
 ```
 
-KSP writes sources under the module's `build/generated/ksp/` directory. Import generated extensions from the **mapper module's package**, which may differ from your model package.
+Find the generated files under `build/generated/ksp/`. Import extensions from the **mapper module’s package**.
+
+If generation fails, check [processor loading errors](troubleshooting.md#jvm-version-or-processor-loading-errors) or [missing extensions](troubleshooting.md#no-generated-file-or-unresolved-extension).
 
 ## Generate mappers declared in tests
 
-Test declarations need test processing. For a JVM-only module:
+Only add test processing if you declare mappers in test sources. For Kotlin/JVM, use the following configuration.
 
 ```kotlin title="build.gradle.kts (test declarations only)"
 dependencies {
@@ -105,8 +103,11 @@ For a Multiplatform JVM test compilation, use `kspJvmTest` instead. You only nee
 
 ## Compatibility and upgrades
 
-The catalog above records the Kotlin and KSP versions used by the current project. It is not a compatibility matrix for every historical release. Check [release notes](https://github.com/jacksever/kotlin-automapper/releases) when upgrading, align the annotation and processor versions, and rerun your mapping tests.
+**0.13.0 requires JDK 21** for both the processor and JVM annotations. To build on JDK 17, upgrade both artifacts to 0.14.0. You can keep JDK 21.
 
-The documentation in the `main` branch may describe changes awaiting the next release. The published site is updated by the documentation/release workflows; use the documentation and sources corresponding to your installed release when comparing generated behavior.
+When upgrading from 0.13.0, check two things before relying on the new mappings.
 
-If generation does not run or an import stays unresolved, see [troubleshooting](troubleshooting.md).
+- **Converters in dependencies.** Version 0.14.0 retains `@AutoConverter` in binaries. [Rebuild older converter libraries or wrap their methods locally](advanced/custom-type-conversion.md#migrate-a-dependency-compiled-with-source-retention). Newly visible converters can change which conversion runs.
+- **Explicit rules.** Check [KSP diagnostics](troubleshooting.md#diagnostic-lookup) for misspelled names, duplicate assignments and conflicts in automatic reverse mappings.
+
+Check the [release notes](https://github.com/jacksever/kotlin-automapper/releases) for your version and rerun your mapping tests. The `main` branch can include unreleased changes.

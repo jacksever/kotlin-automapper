@@ -5,11 +5,11 @@ description: Look up supported Kotlin primitive conversions and the order of cus
 
 # Conversion reference
 
-AutoMapper resolves each matched source property against the corresponding target constructor parameter. A registered custom converter is considered first; built-in conversions handle the remaining supported pairs.
+To predict how `id: String` becomes `id: Long`, first check for a registered converter. Without one, the generated expression is `id.toLong()`. That works for `"42"` and throws for `"unknown"`. Use a [custom converter](../advanced/custom-type-conversion.md) if invalid input needs a different outcome.
 
 ## Built-in primitive conversions
 
-This is the current supported table, not every conversion available in Kotlin:
+Read across from the source property type to the target constructor parameter type. The operations follow the same order as the targets.
 
 | Source    | Targets                                     | Generated operation                                             |
 |-----------|---------------------------------------------|-----------------------------------------------------------------|

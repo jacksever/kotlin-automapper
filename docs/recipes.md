@@ -5,11 +5,19 @@ description: Build a Kotlin API-to-domain mapper using property renames, a custo
 
 # DTO and domain mapping recipes
 
-Combine small structural rules rather than putting all transformation logic into annotations. This example maps an incoming API model to a domain model while keeping validation explicit.
+An API returns `UserResponse(userId = 7L, displayName = null)`. Your application needs a validated `UserId`, a name to show, and the tenant that made the request. Here is what the mapper should produce.
+
+```kotlin title="Expected result"
+DomainUser(id = UserId(raw = 7L), name = "Anonymous", tenantId = "tenant-7")
+```
 
 ## Map an API response into a domain model
 
-The API has a numeric identifier, a nullable display name, and no tenant ID. The domain uses a typed identifier, a required name, and a tenant supplied by the caller.
+| Target field   | Where the value comes from                                                                         |
+|----------------|----------------------------------------------------------------------------------------------------|
+| `id`           | Rename `userId` and validate it in a [converter](advanced/custom-type-conversion.md).              |
+| `name`         | Read `displayName` and [replace null](guides/nullability.md#supply-a-fallback) with `"Anonymous"`. |
+| `tenantId`     | Require a [runtime argument](advanced/default-values.md#required-runtime-values) on every call.    |
 
 ```kotlin title="Models.kt"
 data class UserId(val raw: Long)

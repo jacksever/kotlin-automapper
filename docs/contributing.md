@@ -28,21 +28,19 @@ Show the input models, the declaration you would like to write, and the generate
 
 ## Work on the project
 
-Use the checked-in Gradle wrapper and a build JDK compatible with Gradle, Kotlin, and KSP. The [CI workflow](https://github.com/jacksever/kotlin-automapper/blob/main/.github/workflows/build-and-test.yml) records the JDK used for project verification:
+Use **JDK 21** and the checked-in Gradle wrapper to match [CI](https://github.com/jacksever/kotlin-automapper/blob/main/.github/workflows/build-and-test.yml). The build conventions target Java 17 for the processor and Java 8 for JVM annotations. Run the focused checks from the repository root.
 
 ```shell
 ./gradlew :sample:jvmTest :automapper:processor:test
 ```
 
-The main CI workflow runs `build check` and public API compatibility validation on Ubuntu, with a separate Ubuntu job for documentation. Processor, JVM, and JS/Node.js tests run in CI. Apple `.klib` compilation without cinterop dependencies can also run through cross-compilation, but Apple executable linking and iOS Simulator/macOS tests are verified locally on a Mac.
-
-To run the full build locally on a Mac with Xcode configured:
+CI runs processor, JVM, and JS/Node.js tests on Ubuntu. To include iOS Simulator and macOS tests, [configure Xcode](https://github.com/jacksever/kotlin-automapper/blob/main/sample/README.md#xcode-for-apple-builds) and run the full build on a Mac.
 
 ```shell
 ./gradlew build checkKotlinAbi
 ```
 
-Use the [sample guide](https://github.com/jacksever/kotlin-automapper/blob/main/sample/README.md#run-the-automated-checks) for focused checks and Xcode configuration. CodeQL and documentation jobs remain on Linux. Platform checks depend on host capabilities and installed tooling. Do not interpret a target skipped on your host as having passed. Run `./gradlew updateKotlinAbi` only for an intentional public API change, and include the resulting ABI files for review.
+Run `./gradlew updateKotlinAbi` only for intentional public API changes. Include the updated ABI files in your pull request.
 
 ### Testing strategy
 

@@ -3,30 +3,28 @@ title: Generic models, converters, and projections
 description: Map generic Kotlin models with concrete or open arguments, upper bounds, inherited properties, aliases, projections, sealed leaves, and reified converters.
 ---
 
-# Generic Mapping
+# Generic mapping
 
-AutoMapper preserves type arguments in generated extensions and resolves properties and constructor parameters using those arguments. A mapping can use concrete types such as `Source<Int>`, or keep a type parameter such as `Source<T>` in its generated signature.
+Use `Packet<Int>` → `PacketDto<Long>` to change the payload type. Use `Packet<T>` → `PacketDto<T>` to preserve it. Mapping `T` to another type `U` requires a conversion.
 
-The examples below are independent. Annotations come from `io.github.jacksever.automapper.annotation`; generated extensions are placed in the mapper module's package.
+<div class="example-index" id="choose-a-generic-mapping-shape" markdown>
 
-## Choose a generic mapping shape
+??? abstract "Browse generic mapping examples"
 
-| You need to…                                     | Start with                                                    |
-|--------------------------------------------------|---------------------------------------------------------------|
-| Convert a known argument such as `Int` to `Long` | [Concrete type arguments](#concrete-type-arguments)           |
-| Keep the caller's type unchanged                 | [Open type parameters](#open-type-parameters)                 |
-| Reuse a conversion across argument types         | [Generic converters](#generic-converters)                     |
-| Construct generic sealed variants                | [Generic sealed hierarchies](#generic-sealed-hierarchies)     |
-| Map aliases or projected signatures              | [Type aliases and projections](#type-aliases-and-projections) |
-| Diagnose a JVM overload or inference conflict    | [Overloads and diagnostics](#overloads-and-diagnostics)       |
+    - **Types**
+        - [Concrete arguments](#concrete-type-arguments)
+        - [Open parameters](#open-type-parameters)
+        - [Aliases and projections](#type-aliases-and-projections)
+    - **Mappings**
+        - [Generic converters](#generic-converters)
+        - [Sealed hierarchies](#generic-sealed-hierarchies)
+        - [Overload conflicts](#overloads-and-diagnostics)
 
-!!! note "Type parameters describe types, not conversion policies"
+</div>
 
-    `Source<T> -> Target<T>` can preserve a value of `T`. `Source<T> -> Target<U>` still needs a valid way to turn the property value into `U`. Use concrete arguments or an applicable converter when a representation changes.
+## Concrete type arguments
 
-## Concrete Type Arguments
-
-Concrete arguments let the processor determine the conversion needed for each property:
+These examples use annotations from `io.github.jacksever.automapper.annotation`.
 
 ```kotlin
 data class Packet<T>(val payload: T)
@@ -61,7 +59,7 @@ val original = dto.asPacket()
 
 `reversible` defaults to `true`. Set it to `false` when only the forward mapping is required.
 
-## Open Type Parameters
+## Open type parameters
 
 When the source and target share an unknown type, declare it on the mapper method:
 
@@ -85,7 +83,7 @@ fun <T> Envelope<T>.asEnvelopeDto(): EnvelopeDto<T> = EnvelopeDto<T>(payload = p
 
 The same extension works with `Envelope<String>`, `Envelope<Int>`, or `Envelope<String?>`. Nullable type arguments are supported; the source and target model instances in the mapper declaration must themselves be non-nullable.
 
-### Upper Bounds and `where` Constraints
+### Upper bounds and `where` constraints
 
 Bounds are preserved on generated functions, including multiple constraints:
 
@@ -108,7 +106,7 @@ fun <T> NumericBox<T>.asNumericBoxDto(): NumericBoxDto<T>
         where T : Number, T : Comparable<T> = NumericBoxDto<T>(payload = payload)
 ```
 
-### Module Type Parameters
+### Module type parameters
 
 A type parameter can also belong to the module:
 
@@ -126,9 +124,9 @@ interface ModuleMapperModule<T : CharSequence> {
 
 This produces a standalone extension with `<T : CharSequence>`; calling it does not require a module instance. Only parameters referenced by the source, target, declared context types, or their bounds are included. Unused module parameters do not become extra parameters that callers would need to infer.
 
-## Inherited Properties and Collections
+## Inherited properties and collections
 
-### Inherited Generic Properties
+### Inherited generic properties
 
 Inherited members are resolved in the source's actual type context:
 
@@ -148,7 +146,7 @@ interface RecordMapperModule {
 
 The mapper reads `inherited` as `String`, even though the base declaration uses `T`. It can therefore pass both `id` and `inherited` to the target constructor.
 
-### Collection Element Types
+### Collection element types
 
 Type substitution applies inside collections, including mutable targets:
 
@@ -176,9 +174,9 @@ Custom element converters use the same inference and selection rules as property
 
 Map properties also resolve key and value arguments independently, including aliases, inherited members, and supported projections. For `Map<K, V>`, a compatible key can remain unchanged while a generic converter transforms `V`. See [generic and nested map mapping](../guides/maps.md#generic-projected-and-nested-maps).
 
-## Generic Converters
+## Generic converters
 
-### Reusing One Converter for Different Arguments
+### Reusing one converter for different arguments
 
 A converter can declare function type parameters:
 
@@ -210,7 +208,7 @@ Type variables used only by mapper context parameters are retained in the genera
 
 When several candidates apply, nullability matching and type specificity still participate in selection. A matching concrete converter takes priority over an unconstrained generic one, and generic upper bounds participate in specificity comparisons. Local registration takes priority over module registration for matching declared input/output types and the same context requirements; the order of those requirements does not affect that priority.
 
-### Inherited Converter Methods
+### Inherited converter methods
 
 Registering a concrete owner also resolves the type parameters of its inherited methods:
 
@@ -240,7 +238,7 @@ When the owner also exposes overloads, generated calls can include inferred func
 
 See [Custom Type Conversion](custom-type-conversion.md) for converter registration and nullability handling.
 
-## Runtime Defaults
+## Runtime defaults
 
 Runtime default parameters retain the resolved target property type:
 
@@ -275,7 +273,7 @@ For a concrete `RequiredValue<String>` target, the runtime parameter would inste
 
 See [Providing Default Values](default-values.md) for the available default sources.
 
-## Generic Sealed Hierarchies
+## Generic sealed hierarchies
 
 Generic arguments are propagated from the sealed root to each compatible leaf:
 
@@ -315,9 +313,9 @@ When a mapping uses a concrete root such as `Event<Int>`, leaves whose fixed arg
 
     A leaf such as `Value<A, B> : Root<A>` introduces a `B` that the root cannot determine. The processor reports an error naming that leaf. Use concrete leaf mappings when the root does not provide enough type information.
 
-## Type Aliases and Projections
+## Type aliases and projections
 
-### Type Aliases
+### Type aliases
 
 Aliases retain their arguments while being expanded for type resolution:
 
@@ -338,7 +336,7 @@ interface AliasMapperModule {
 
 Generated extensions use the underlying model names, such as `AliasSource<String>.asAliasTarget()`. The alias does not change the mapper's conversion rules or extension naming.
 
-### Use-Site and Star Projections
+### Use-site and star projections
 
 Projections are preserved in generated function signatures:
 
@@ -367,7 +365,7 @@ Star projections are supported when upper bounds provide a valid constructor typ
 
     A target such as `Target<*>` with `T : Comparable<T>` does not necessarily provide a concrete type satisfying its recursive bound. The processor reports this and asks for concrete target arguments.
 
-## Reified Converters
+## Reified converters
 
 Reified converters are allowed when Kotlin can supply the required runtime type:
 
@@ -405,7 +403,7 @@ interface TypeDescriptionMapperModule {
 
 Legal inline mapper declarations retain their reified parameters in the generated extension. Reification of a collection type does not make its element type available at runtime.
 
-## Overloads and Diagnostics
+## Overloads and diagnostics
 
 Different generic receivers can share the same extension name:
 

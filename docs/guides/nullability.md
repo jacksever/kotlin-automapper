@@ -5,40 +5,35 @@ description: Complete Kotlin AutoMapper nullability examples for nullable roots 
 
 # Nullability and required values
 
-Nullable properties are supported. Choose what null means at each boundary: preserve it in a nullable target, provide a fallback for a required value, or handle it in a converter. Generated Kotlin follows that policy; a successful build does not prove that runtime values are non-null.
+An API returns `name = null`. Should the DTO keep `null`, show `"Anonymous"`, or reject the response? Choose that policy before mapping a `String?` to a `String`.
 
-## Choose an example
+<div class="example-index" id="choose-an-example" markdown>
 
-Each declaration and usage pair is independent. Put its declarations in one package, build with KSP, and call the generated extensions from a function or test in that package. Import the extensions when calling them from another package. Generated-code tabs show the essential bodies without file headers, KDoc, or generated JVM names.
+??? abstract "Browse nullability examples"
 
-| Your task                                                | Example                                                                                       |
-|----------------------------------------------------------|-----------------------------------------------------------------------------------------------|
-| Map a nullable model reference                           | [Handle a nullable root at the call site](#handle-a-nullable-root-at-the-call-site)           |
-| Understand a nullable-to-required failure                | [Required values without a fallback](#map-to-a-required-property-without-a-fallback)          |
-| Replace null with a fixed value                          | [Supply a fallback](#supply-a-fallback)                                                       |
-| Let callers choose a replacement                         | [Required and optional runtime fallbacks](#choose-a-fallback-at-the-call-site)                |
-| Distinguish an absent property from a null value         | [Missing properties and constructor defaults](#missing-properties-and-constructor-defaults)   |
-| Understand defaults on nullable targets                  | [Nullable targets can retain null](#nullable-targets-can-retain-null)                         |
-| Convert a nullable number safely                         | [Safe primitive conversions](#conversion-can-introduce-a-safe-call)                           |
-| Replace a null converter result                          | [Nullable converter results](#provide-a-fallback-for-a-null-converter-result)                 |
-| Understand why a fallback did not prevent an exception   | [Converter exceptions](#fallbacks-do-not-catch-converter-exceptions)                          |
-| Map an optional nested model                             | [Nullable nested objects](#map-a-nullable-nested-object)                                      |
-| Separate collection and element policies                 | [Null containers and null elements](#containers-and-elements-have-separate-nullability)       |
-| Give each null element a replacement                     | [Nullable-input element converters](#replace-null-elements-with-a-converter)                  |
-| Handle null maps, keys, and values                       | [Independent map nullability](#maps-keys-and-values-have-independent-nullability)             |
+    - **Models**
+        - [Nullable roots](#handle-a-nullable-root-at-the-call-site)
+        - [Required fields](#map-to-a-required-property-without-a-fallback)
+    - **Defaults**
+        - [Fixed](#supply-a-fallback)
+        - [Caller-supplied](#choose-a-fallback-at-the-call-site)
+        - [Missing fields](#missing-properties-and-constructor-defaults)
+        - [Nullable targets](#nullable-targets-can-retain-null)
+    - **Conversions**
+        - [Numbers](#conversion-can-introduce-a-safe-call)
+        - [Nullable results](#provide-a-fallback-for-a-null-converter-result)
+        - [Exceptions](#fallbacks-do-not-catch-converter-exceptions)
+        - [Nested objects](#map-a-nullable-nested-object)
+    - **Containers**
+        - [Lists and sets](#containers-and-elements-have-separate-nullability)
+        - [Null elements](#replace-null-elements-with-a-converter)
+        - [Maps](#maps-keys-and-values-have-independent-nullability)
+
+</div>
 
 ## Property nullability rules
 
-This table describes ordinary assignment and built-in conversions without an explicit fallback or a custom converter changing the null policy:
-
-| Source property   | Target property   | Behavior                                                         |
-|-------------------|-------------------|------------------------------------------------------------------|
-| Non-null          | Non-null          | Assign or convert normally                                       |
-| Non-null          | Nullable          | Assign or convert normally                                       |
-| Nullable          | Nullable          | Preserve null; use a safe call when conversion is needed         |
-| Nullable          | Non-null          | Assert non-null with `!!` before or after conversion as needed   |
-
-A custom converter can accept nullable input or return a nullable result independently of the property declarations. Its contract participates in [converter selection](../advanced/custom-type-conversion.md#how-converters-are-selected).
+By default, nullable targets preserve nulls. A nullable value mapped to a required property can produce `!!`. A [custom converter](../advanced/custom-type-conversion.md#how-converters-are-selected) can accept or return null independently of the property types.
 
 ### Handle a nullable root at the call site
 

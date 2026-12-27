@@ -5,7 +5,11 @@ description: Find Kotlin AutoMapper generated files and understand extension nam
 
 # Generated code reference
 
-Generated mappers are ordinary Kotlin extension functions. Read them to understand the concrete conversions, references, defaults, and allocations your application will use.
+Looking for `user.asUserDto()`? Search for **`UserMapper.kt`** under `build/generated/ksp/` and import the function from the package where you declared the mapper.
+
+- [Find the extension name and visibility](#extension-names-and-visibility) when an import fails.
+- [Trace the declaration](#source-provenance-and-kdoc) from the generated file header and KDoc.
+- [Check model methods](#model-members-shadowing-extensions) when a call returns an unexpected result.
 
 ## Where files are generated
 
@@ -13,7 +17,7 @@ KSP writes Kotlin files below the module's `build/generated/ksp/` directory. The
 
 A file is named after the declared source class with a `Mapper` suffix. For a nested source, the final two simple names are joined: `Measurement.Attributed` produces `MeasurementAttributedMapper.kt`, and `Outer.Middle.Item` produces `MiddleItemMapper.kt`. Definitions are grouped by source declaration within a module; forward and reverse extensions for that group are emitted together.
 
-The generated **package is the package containing the mapper module's source file**. It is not necessarily the source or target model package. Import extensions from that package.
+Import generated extensions from **the package declared in the mapper module's source file**. Your source and target models can live in other packages.
 
 ## Extension names and visibility
 
@@ -103,9 +107,11 @@ Generic receivers such as `Source<String>` and `Source<Int>` can require differe
 
 Two runtime parameters with identical Kotlin types cannot distinguish overloads by their names alone. The processor reports a Kotlin signature conflict before assigning JVM names.
 
-The processor includes declared context types when checking generated signatures, and those parameters can require distinct JVM names. Context requirements do not, however, make a declaration more specific in Kotlin overload resolution. An otherwise matching contextual/context-free pair, or several applicable contextual overloads, can still produce an ambiguous call. `@JvmName` only distinguishes JVM methods; it does not select an overload for Kotlin callers. See [Kotlin's context overload changes](https://kotlinlang.org/docs/whatsnew2320.html#changes-to-overload-resolution-for-context-parameters).
+**Generated signatures.** KSP checks all mapper files in the same package and compilation, including automatic reverse extensions. It includes declared context types in this check. Changing the return type, context parameter names or context order cannot distinguish otherwise identical calls. Renaming the mapper method leaves the extension name unchanged.
 
-The processor checks generated Kotlin signatures across all mapper files in the same package and compilation, including automatic reverse extensions. Return types, context parameter names, and context declaration order do not provide a way to resolve the same call. Renaming the mapper method alone does not rename its Kotlin extension. Keep receiver/ordinary parameter signatures distinguishable, or separate conflicting extensions into packages and import them with explicit aliases.
+**Kotlin calls.** [Context requirements](https://kotlinlang.org/docs/whatsnew2320.html#changes-to-overload-resolution-for-context-parameters) do not make an overload more specific. A call can be ambiguous when both a contextual and a context-free overload apply, or when several contextual overloads apply. Context types can require distinct `@JvmName` values, but those names only distinguish JVM methods.
+
+Give the extensions different receiver or ordinary parameter types. If the signatures must stay the same, use separate packages and import aliases.
 
 ### Duplicate directions across files
 

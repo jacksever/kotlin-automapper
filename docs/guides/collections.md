@@ -5,20 +5,25 @@ description: Complete Kotlin list and set mapping examples with model elements, 
 
 # Collection mapping
 
-AutoMapper supports property conversions between Kotlin `List`, `Set`, `MutableList`, and `MutableSet`. Element conversions use the same primitive, object-mapper, and custom-converter rules as other properties. For key/value containers, see [Map and MutableMap mapping](maps.md).
+What should happen to `listOf(1, 1, 2)`? A `List<Long>` keeps all three elements. A `MutableSet<Long>` keeps `1L` and `2L` once each and lets the caller add more.
 
-## Choose an example
+AutoMapper maps properties of type `List`, `Set`, `MutableList`, and `MutableSet`. For key/value pairs, see [Maps](maps.md).
 
-Each declaration and usage pair is independent. Put its declarations in one package, build with KSP, and call the generated extensions from a function or test in that package. Import extensions when calling from another package. Generated-code tabs show essential bodies without file headers, KDoc, or generated JVM names.
+<div class="example-index" id="choose-an-example" markdown>
 
-| Your task                                  | Example                                                               |
-|--------------------------------------------|-----------------------------------------------------------------------|
-| Convert numbers and remove duplicates      | [Choose a target container](#convert-elements-and-choose-a-container) |
-| Map a list of domain models to DTOs        | [Model elements](#map-model-elements-with-generated-extensions)       |
-| Request an independent mutable container   | [Mutable copying](#copy-a-read-only-property-to-a-mutable-target)     |
-| Understand when changes are shared         | [Compatible assignment](#observe-compatible-reference-sharing)        |
-| Apply a representation rule per element    | [Custom element converters](#custom-element-converters)               |
-| Preserve null at several collection levels | [Nested nullable containers](#nested-and-nullable-elements)           |
+??? abstract "Browse collection examples"
+
+    - **Elements**
+        - [Numbers and sets](#convert-elements-and-choose-a-container)
+        - [Models to DTOs](#map-model-elements-with-generated-extensions)
+    - **References**
+        - [Mutable copies](#copy-a-read-only-property-to-a-mutable-target)
+        - [Shared containers](#observe-compatible-reference-sharing)
+    - **Special cases**
+        - [Converters](#custom-element-converters)
+        - [Nested nulls](#nested-and-nullable-elements)
+
+</div>
 
 ## Convert elements and choose a container
 

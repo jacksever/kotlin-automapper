@@ -5,7 +5,9 @@ description: Use PropertyMapping to rename Kotlin data class properties, enum en
 
 # Property and member renaming
 
-Use `PropertyMapping(from = ..., to = ...)` inside `@AutoMapper.propertyMappings` when source and target names differ. Unlisted members continue to match by name.
+When `User.fullName` becomes `UserEntity.name`, use `PropertyMapping(from = "fullName", to = "name")`. Put the rule in `@AutoMapper.propertyMappings`. Other properties still match by name.
+
+The same annotation can [rename an enum entry](#rename-enum-entries) or [match sealed variants](#rename-sealed-leaves). If the value itself changes, add a [converter](custom-type-conversion.md).
 
 ## Rename data class properties
 

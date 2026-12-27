@@ -1,6 +1,14 @@
 # Kotlin Multiplatform mapping sample
 
-A small store-order example with models, mapper declarations, converters, and mapping calls in `commonMain`. KSP generates the shared extensions once. JVM, JavaScript, iOS, and macOS code imports and calls those same extensions directly.
+Map a store order in `commonMain`, then call the same generated extension directly from platform code. To try it, use **JDK 21** for this checkout and run the following command from the repository root.
+
+```shell
+./gradlew :sample:jvmRun
+```
+
+Look for `Common and platform calls produced the same order.` The demo also prints payment, page and stock mappings. It uses fixed input and makes no network requests.
+
+[Explore the shared code](#start-with-the-shared-code) · [Run on other platforms](#run-the-examples) · [Find a test case](#find-a-test-case) · [JDK requirements for published artifacts](../docs/setup.md#jvm-requirements)
 
 ## Source layout
 
@@ -17,7 +25,7 @@ A small store-order example with models, mapper declarations, converters, and ma
 
 ## Start with the shared code
 
-Read these files in order, under `src/commonMain/kotlin/io/github/jacksever/automapper/sample/orders/`:
+Follow the data through the [orders package](src/commonMain/kotlin/io/github/jacksever/automapper/sample/orders/).
 
 | File or package                | Purpose                                                                                    |
 |--------------------------------|--------------------------------------------------------------------------------------------|
@@ -30,23 +38,25 @@ Read these files in order, under `src/commonMain/kotlin/io/github/jacksever/auto
 
 The order scenario combines property renaming, a fallback customer name, nullable fields, nested list mapping, and custom converters. The caller's currency reaches both the order total and nested item prices. Other mappings demonstrate renamed enum entries, renamed sealed variants and their properties, `ApiPage<OrderDto> → Page<Order>`, and `Map<String, List<Int?>> → MutableMap<Long, MutableList<Long?>>`.
 
-The examples do not perform network requests. Currency is attached to API amounts in minor units; this is not exchange-rate conversion.
+The currency labels amounts in minor units. No exchange rate is applied.
 
 ## Run the examples
 
-From the repository root:
+Each console demo compares the result from `OrderReader` in `commonMain` with a direct call from the platform source set. Run the JVM command above or try **JavaScript on Node.js** in a separate Gradle invocation after the build.
 
 ```shell
-./gradlew :sample:jvmRun
 ./gradlew :sample:jsNodeDevelopmentRun
+```
+
+For **macOS on Apple Silicon**, [configure Xcode](#xcode-for-apple-builds) first.
+
+```shell
 ./gradlew :sample:runDebugExecutableMacosArm64
 ```
 
-Each entry point prints an order obtained through `OrderReader` in `commonMain`, calls the generated extension directly from its own platform source set, and checks that both results match. It also prints page, payment, and stock mappings.
+For **iOS**, [`mapOrderInIos(...)`](src/iosMain/kotlin/io/github/jacksever/automapper/sample/IosOrderMapping.kt) is internal to the sample. The simulator test exercises it alongside `OrderReader` without an iOS app host.
 
-The iOS entry point is `iosMain/IosOrderMapping.kt`. Call `mapOrderInIos(...)` from an iOS application to exercise the generated mapper directly. The shared `OrderReader` can be used by that application at the same time. This sample does not include an iOS application host.
-
-To verify device/simulator compilation and execute the iOS integration check:
+Compile for an iOS device and run the integration test on the simulator with the following command.
 
 ```shell
 ./gradlew :sample:compileKotlinIosArm64 :sample:iosSimulatorArm64Test
@@ -67,49 +77,44 @@ Alternatively, set `DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer` fo
 
 ## Run the automated checks
 
-The full behavior suite lives in `integrationTest`: data classes, defaults and nullability, primitives, collections/maps, enums and sealed classes, converters, generics, context parameters, opt-ins, escaped identifiers, and the order scenario. The same assertions execute on JVM, JS/Node.js, iOS Simulator, and macOS.
-
-The annotated models, mapper modules, and converters live separately in `src/testFixtures/kotlin`. This directory is included in the non-published sample's `commonMain` compilation. KSP generates their extensions once through `kspCommonMainMetadata`, and every test target uses that shared main output. The annotation and processor publication contents are unchanged.
-
-`integrationTest` is a shared source set, not an additional test task. The explicit `dependsOn` connections attach its test methods to the four usual target test tasks. No KSP test-compilation dependencies or custom KSP tasks are needed.
-
-Each target also has one integration test comparing the common and direct platform calls. iOS and macOS additionally check the intermediate `nativeMain` call. JavaScript tests run on Node.js; the browser target remains available for production builds, while its browser test task is disabled because these checks have no browser-specific behavior.
-
-The shared test source set is not attached to watchOS or tvOS. Those production targets remain configured without runnable tests, so their simulator runtimes are not required. The iOS simulator runtime is the only simulator download needed.
-
-Run all checks and public API validation locally:
+Run the full build and public API checks from the repository root.
 
 ```shell
 ./gradlew clean build checkKotlinAbi
 ```
 
-On a Mac with Xcode configured, this executes processor/JVM, JS/Node.js, iOS Simulator, and macOS tests. The [Build and Test workflow](../.github/workflows/build-and-test.yml) runs `build check` and ABI validation on `ubuntu-latest`; its documentation job also runs on Ubuntu. CI executes the processor, JVM, and JS/Node.js suites and compiles shared metadata on every push/PR to `main`.
+- **Ubuntu CI** runs `build check` and ABI validation. The [workflow](../.github/workflows/build-and-test.yml) checks the processor, JVM, JS/Node.js and shared metadata on pushes and pull requests to `main`. Documentation builds in a separate job.
+- **Apple Silicon with Xcode** also runs the iOS Simulator and macOS tests. Linux can cross-compile Apple `.klib` files without cinterop dependencies, but linking and running Apple executables requires a Mac.
+- **Other targets** remain available for production builds. The portable suite runs on Node.js, so browser tests are disabled. The suite does not run on watchOS or tvOS. Only the iOS simulator runtime is needed.
 
-Apple `.klib` compilation without cinterop dependencies can also run on Linux through Kotlin/Native cross-compilation. Linking Apple executables and running iOS Simulator or macOS tests require a Mac and are checked locally. A successful Linux workflow does not confirm that Apple runtime tests passed.
+### Run selected tests
 
-For a focused run during development:
+For quick feedback, run a suite or filter by test class.
 
 ```shell
 ./gradlew :sample:jvmTest :automapper:processor:test
 ./gradlew :sample:jvmTest --tests '*Order*Test'
 ./gradlew :sample:jvmTest --tests '*NullableCollectionDefaultMappingTest'
 ./gradlew :automapper:processor:test --tests '*MapperDiagnosticTest'
-./gradlew :sample:jsNodeTest :sample:iosSimulatorArm64Test :sample:macosArm64Test
+./gradlew :sample:jsNodeTest
 ```
 
-Run the JavaScript console demo in a separate Gradle invocation after the build:
+On an Apple Silicon Mac, you can also run the two Apple suites together.
 
 ```shell
-./gradlew :sample:jsNodeDevelopmentRun
+./gradlew :sample:iosSimulatorArm64Test :sample:macosArm64Test
 ```
 
-HTML reports are under `sample/build/reports/tests/<task>/index.html`; XML results are under `sample/build/test-results/<task>/`. Test task names include `jvmTest`, `jsNodeTest`, `iosSimulatorArm64Test`, and `macosArm64Test`. See [test cases](#find-a-test-case) and [test conventions](#write-a-behavior-test) for coverage and contribution guidance.
+For each sample task, replace `<task>` with `jvmTest`, `jsNodeTest`, `iosSimulatorArm64Test` or `macosArm64Test`.
 
-CodeQL remains on Linux and compiles the JVM sources for analysis. Documentation, Wrapper validation, release preparation, and the current library publication jobs also retain their Linux hosts. Apple runtime checks are run locally on a Mac.
+- **HTML report** — `sample/build/reports/tests/<task>/index.html`
+- **XML results** — `sample/build/test-results/<task>/`
 
 ## Understand shared generation
 
-[`build.gradle.kts`](build.gradle.kts) registers the metadata output through `commonMain.generatedKotlin` and records `kspCommonMainKotlinMetadata` as its producer. This API is experimental in the current Kotlin Gradle Plugin. The demo and behavior fixture declarations use `kspCommonMainMetadata`; all test targets consume the resulting shared main output.
+1. [`build.gradle.kts`](build.gradle.kts) includes `src/testFixtures/kotlin` in the sample's `commonMain` compilation. The fixtures stay in the unpublished sample.
+2. `kspCommonMainMetadata` configures the processor once for the demo and fixtures. The experimental `commonMain.generatedKotlin` API registers the output and identifies `kspCommonMainKotlinMetadata` as its producer.
+3. Platform code and tests consume the same generated extensions. No per-test KSP configuration or custom KSP tasks are needed. `:sample:check` compiles common metadata to verify the extensions are visible in shared code.
 
 Generated shared extensions are under:
 
@@ -117,21 +122,22 @@ Generated shared extensions are under:
 sample/build/generated/ksp/metadata/commonMain/kotlin/
 ```
 
-Do not edit those files. Edit `OrderMapperModule` or the converters and rebuild. Platform main compilations consume the shared output instead of generating duplicate implementations. `:sample:check` also compiles common metadata to verify shared generated-source visibility.
+To change the output, edit `OrderMapperModule` or the converters and rebuild. Gradle replaces the generated files.
 
-The sample retains all targets from the project's shared Multiplatform convention. Source-set examples focus on JVM, Node.js, iOS, and macOS, with an additional direct call in `nativeMain`. The same portable order checks execute on JVM, JS/Node.js, iOS, and macOS; each also verifies its platform entry point. Other production targets can be verified manually through their main source sets.
+`integrationTest` is a shared source set. Its `dependsOn` connections feed the same [behavior tests](#find-a-test-case) into the four platform test tasks. Each platform also compares shared and direct mapping calls. The Apple tests additionally call the mapper from `nativeMain`.
 
 See the [Kotlin Multiplatform setup guide](https://jacksever.github.io/kotlin-automapper/platforms/kotlin-multiplatform/) for configuration in another project.
 
 ## Find a test case
 
-Under `kotlin/io/github/jacksever/automapper/sample/`, the `cases/` feature packages are mirrored between the two shared source roots: assertions in `integrationTest`, declarations and conversion fixtures in `testFixtures`:
+Open the same feature package in [`integrationTest`](src/integrationTest/kotlin/io/github/jacksever/automapper/sample/cases/) for assertions and [`testFixtures`](src/testFixtures/kotlin/io/github/jacksever/automapper/sample/cases/) for models, mappers and converters.
 
 | Package                   | Scenarios                                                                                                                           |
 |---------------------------|-------------------------------------------------------------------------------------------------------------------------------------|
 | `annotations`             | Import aliases, type aliases, and same-named foreign converter annotations                                                          |
 | `dataclasses`             | Constructor arguments, property renaming, extra source fields, and target body initializers                                         |
 | `dataclasses/defaults`    | Inline/runtime fallbacks, source precedence, and Char escaping, controls, Unicode, and overrides                                    |
+| `dataclasses/nested`      | Recursive models, nullable nodes, constructor defaults and explicit values that stop recursion                                      |
 | `dataclasses/nullability` | Nullable assignment and required target values                                                                                      |
 | `primitives`              | Built-in type conversion and invalid numeric input                                                                                  |
 | `primitives/nullable`     | Primitive conversion under each fallback policy                                                                                     |
@@ -157,7 +163,7 @@ The generic suite is split into type, converter, default, nested, projection, an
 
 Only fixtures reused by several feature groups belong in `testFixtures/.../fixtures/`. Keep a model or converter used by one group in that group's `testFixtures/.../cases/` package. Put mappings for the same root source type in one module per package: they contribute to the same generated file.
 
-The `maps` suite separates basic, mutable, nullable, nested, converter, and generic scenarios. Compatible assignment cases verify reference preservation, while entry conversion cases check independent key/value mapping and last-value-wins collisions. The same behavior tests execute on all four runtimes. The [order demo](#run-the-examples) also has per-target integration checks for direct `*Main` calls.
+The `maps` suite separates basic, mutable, nullable, nested, converter, and generic scenarios. Compatible assignment cases verify reference preservation, while entry conversion cases check independent key/value mapping and last-value-wins collisions. See the [order demo](#run-the-examples) for direct calls from platform code.
 
 ## Write a behavior test
 
@@ -209,7 +215,17 @@ fun `test required set without fallback throws for null`() {
 
 ## Test processor diagnostics
 
-Diagnostic tests execute on the JVM, where KSP itself runs. Sources expected to fail processing or emit specific warnings belong in [`automapper/processor/src/test`](../automapper/processor/src/test/kotlin/io/github/jacksever/automapper/processor/):
+KSP runs on the JVM. Put sources that should fail processing or trigger a warning in the [processor test suite](../automapper/processor/src/test/kotlin/io/github/jacksever/automapper/processor/).
+
+<details>
+<summary>Find a processor test by topic</summary>
+
+- `MappingSignatureDiagnosticTest` covers Kotlin signature collisions and JVM erasure.
+- `NestedConstructionDiagnosticTest` and `NestedConstructorVisibilityTest` cover recursion, depth limits and inaccessible constructors.
+- `EmptyDefaultDiagnosticTest` covers missing and blank fallback expressions.
+- `ConverterCallabilityDiagnosticTest` checks whether generated code can invoke the registered method.
+- `ModelPackageMappingTest` distinguishes Kotlin standard library packages from similarly named packages.
+- `AnnotationIdentityTest` and `OptInUsageTest` cover annotation identity and opt-in requirements.
 
 - `MapperDiagnosticTest`: mapper parameters, nullable roots, missing properties/leaves, unsupported conversions, and invalid fallback declarations.
 - `MappingShadowingDiagnosticTest`: member-priority warnings, inherited/default/generic methods, runtime and named arguments, varargs, and compatible overloads that must remain warning-free.
@@ -224,5 +240,7 @@ Diagnostic tests execute on the JVM, where KSP itself runs. Sources expected to 
 - `GenericDiagnosticTest`: inference failures, conflicting signatures, projections, and reified converter restrictions.
 - `ContextParameterDiagnosticTest`: missing or ambiguous dependencies, context-only generic inference, signature conflicts, and runtime parameter name collisions.
 - `MapDiagnosticTest`: unsupported key/value or container conversions and unavailable contextual entry converters.
+
+</details>
 
 These tests follow the same three phases. Declare a minimal Kotlin source and expected message in `Given`, call `processSource(...)` in `When`, then assert the processing error status and relevant diagnostic in `Then`. Each test receives its own temporary directory. `ProcessorTestSupport.kt` runs the real processor through KSP; it does not introduce another build system.

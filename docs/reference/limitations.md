@@ -5,7 +5,9 @@ description: Check Kotlin AutoMapper boundaries before adoption, including suppo
 
 # Supported behavior and limitations
 
-Use this checklist to decide whether a transformation is structural enough for a generated mapper or needs an explicit converter.
+Check the outer pair first, then the properties inside it. AutoMapper can convert a `String` property to an `Int` inside a data class. A standalone `String` → `Int` declaration needs an ordinary Kotlin function.
+
+Before enabling both directions, check [possible data loss](#runtime-behavior-still-matters), [shared mutable references](#copying-and-mutation), and [constructor visibility](#constructor-and-property-scope).
 
 ## Root mapping strategies
 
@@ -29,7 +31,10 @@ A class used as a [sealed target leaf](../guides/enums-and-sealed.md#target-cons
 
 ## Explicit mapping rules
 
-[PropertyMapping rules](../advanced/property-mapping.md#validation-of-explicit-rules) reject unknown names and duplicate assignments in each generated direction. [DefaultValue rules](../advanced/default-values.md#validation-of-default-rules) require one declaration per target constructor property, including inline defaults. Kotlin constructor defaults do not hide invalid explicit rules. Sealed property/default rules are checked across mapped compatible leaves, rather than required on every leaf. Automatic reverse generation also rejects [conflicts between explicit assignments and effective name matches](../advanced/unidirectional-mapping.md#ambiguous-automatic-reverse-mappings). These checks validate name assignments, not lossless reversibility of value transformations.
+- [PropertyMapping](../advanced/property-mapping.md#validation-of-explicit-rules) checks names in each generated direction. Assign each target property at most once and rename each source variant at most once.
+- [DefaultValue](../advanced/default-values.md#validation-of-default-rules) is optional. Each forward target constructor parameter can have at most one fallback, including inline values. A Kotlin constructor default cannot hide a typo or duplicate rule.
+- In sealed hierarchies, a property or default rule must apply to at least one compatible mapped leaf pair. Other leaves can have different fields.
+- [Automatic reverse mapping](../advanced/unidirectional-mapping.md#ambiguous-automatic-reverse-mappings) rejects conflicts between explicit renames and implicit name matches. Even when the names work in both directions, a conversion can still lose data.
 
 ## Runtime behavior still matters
 
@@ -45,7 +50,9 @@ Test these cases at your application's data boundaries. Compile-time processing 
 
 ## Copying and mutation
 
-The processor creates new target root objects. It does not guarantee deep copying, immutable results, independent mutable collections, cyclic graph handling, or updates to existing objects. Compatible property values may share references. Use explicit converters for copying contracts or graph transformations.
+Mapping to a data class creates a new instance. Enum entries and `object` variants are singletons. Compatible properties can still refer to the original objects or mutable collections, so changing a mapped list can also affect the source.
+
+Use a converter when you need a deep copy or immutable result. Handle cyclic graphs and updates to existing objects explicitly.
 
 ## Constructor and property scope
 
@@ -67,13 +74,17 @@ An applicable model method has priority over a same-named generated extension, i
 
 Runtime default parameters currently require data-class target roots. Defaults describe the forward target and are not copied into reverse mappings. A null fallback is not an exception handler or an unconditional property override.
 
-Converter owners must be callable from generated code. [Context parameters](../advanced/context-parameters.md) pass caller-owned dependencies to converters; they must be declared explicitly on mapper methods and are not inferred into the generated API or used as model fields. Registration does not instantiate services or inject dependencies. Ambiguous applicable converters currently produce a warning and use the first candidate, so avoid relying on that order.
+### Can the generated code call my converter?
 
-This warning concerns selection among registered converters. It is separate from [Kotlin overload dispatch](../advanced/custom-type-conversion.md#preserve-the-selected-overload) on the selected owner: unannotated and inherited methods can still be considered by the compiler. If AutoMapper cannot guarantee the selected call with explicit input and generic arguments, generation stops with a diagnostic instead of selecting another overload or using a built-in conversion.
+- **Visibility.** The generated file must be able to call the method without creating an instance or starting a coroutine. [Public inline mappings](../advanced/custom-type-conversion.md#public-inline-mappings) also need public API access to the method and its owners.
+- **Dependencies.** Declare [context parameters](../advanced/context-parameters.md) on the mapper method. The caller supplies them. Registration neither creates services nor turns dependencies into model fields.
+- **Compiled libraries.** KSP needs `@AutoConverter` markers in the dependency. For libraries built with `SOURCE` retention, [rebuild or add a local wrapper](../advanced/custom-type-conversion.md#migrate-a-dependency-compiled-with-source-retention).
 
-A converter must be callable from the generated file without creating an instance or starting a coroutine. [Public inline mappings](../advanced/custom-type-conversion.md#public-inline-mappings) also require public API visibility for the selected method and its owners.
+### What if several methods match?
 
-A registered converter owner in a binary dependency must retain the `@AutoConverter` markers. Dependencies compiled with `SOURCE` retention need a [rebuild or a local wrapper](../advanced/custom-type-conversion.md#migrate-a-dependency-compiled-with-source-retention).
+**Converter selection.** If several registered converters tie for the best match, KSP warns and uses the first of them. Narrow the signatures or registrations to make the choice explicit.
+
+**Kotlin overload resolution.** Even after selection, Kotlin considers inherited and unannotated overloads on the same owner. AutoMapper can specify the input type and generic arguments to [preserve the chosen overload](../advanced/custom-type-conversion.md#preserve-the-selected-overload). If that still cannot guarantee the intended call, generation fails. There is no fallback to another overload or a built-in conversion.
 
 ## Integration boundaries
 

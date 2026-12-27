@@ -5,17 +5,11 @@ description: Complete Kotlin enum and sealed mapping examples, including renamed
 
 # Enums and sealed hierarchies
 
-AutoMapper generates `when` expressions for enum-to-enum and sealed-to-sealed root mappings. Matching uses **simple member names**, with optional `PropertyMapping` rules to rename members.
+An enum mapping chooses an entry. A sealed mapping also has to carry the data inside the chosen variant. Open the generated `when` branches below to see how each case works.
 
-## Choose an example
+<div id="choose-an-example"></div>
 
-Each declaration and usage pair is independent. Put its declarations in one package, build with KSP, and call the generated extensions from a function or test in that package. Import extensions when calling from another package. Generated-code tabs show essential bodies without file headers, KDoc, or generated JVM names.
-
-| Your task                                                 | Example                                                   |
-|-----------------------------------------------------------|-----------------------------------------------------------|
-| Map matching enum entries                                 | [Enum entries](#enum-entries)                             |
-| Map object and data-class leaves                          | [Sealed variants](#sealed-variants)                       |
-| Rename variants and their constructor properties together | [Combined renaming](#rename-a-variant-or-a-leaf-property) |
+AutoMapper matches [enum entries](#enum-entries) and [sealed variants](#sealed-variants) by simple name. Use `PropertyMapping` to [rename a variant and its fields](#rename-a-variant-or-a-leaf-property).
 
 ## Enum entries
 

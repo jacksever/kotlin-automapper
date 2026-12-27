@@ -5,19 +5,21 @@ description: Complete Kotlin nested mapping examples for existing properties, fl
 
 # Nested objects and delegated properties
 
-Two mechanisms handle nested structures: converting a source property that already exists, and constructing a missing nested target from the current source's flat properties. Declare the intended boundary explicitly and choose where its conversion policy belongs.
+If `User` has an `address`, map that object. If it only has `city`, AutoMapper can build a required `AddressDto` from the flat fields.
 
-## Choose an example
+<div class="example-index" id="choose-an-example" markdown>
 
-Each declaration and usage pair is independent. Put its declarations in one package, build with KSP, and call the generated extensions from a function or test in that package. Import extensions when calling from another package. Generated-code tabs show essential bodies without file headers, KDoc, or generated JVM names. Converter calls may be qualified for clarity; generated files can import or alias them.
+??? abstract "Browse nested mapping examples"
 
-| Your task                                              | Example                                                                                  |
-|--------------------------------------------------------|------------------------------------------------------------------------------------------|
-| Map an existing nested object                          | [Nested property extensions](#convert-an-existing-nested-property)                       |
-| Build a nested target from flat fields                 | [Recursive constructor mapping](#construct-a-missing-nested-target-from-flat-properties) |
-| Supply a dependency used by a nested mapper            | [Context forwarding](#pass-context-to-a-nested-mapper)                                   |
-| Provide a nested mapper's runtime parameter explicitly | [Converter adapter](#supply-nested-runtime-arguments-explicitly)                         |
-| Expose nested properties with `by`                     | [Interface delegation](#mapping-with-interface-delegation-by)                            |
+    - **Structure**
+        - [Nested properties](#convert-an-existing-nested-property)
+        - [Flat fields](#construct-a-missing-nested-target-from-flat-properties)
+    - **Inputs**
+        - [Context](#pass-context-to-a-nested-mapper)
+        - [Runtime parameters](#supply-nested-runtime-arguments-explicitly)
+        - [Delegation](#mapping-with-interface-delegation-by)
+
+</div>
 
 ## Convert an existing nested property
 
