@@ -68,7 +68,13 @@ Each declaration and usage pair is independent. Put its declarations in one pack
     check(value = restored == source)
     ```
 
-The nested mapper is declared explicitly; the processor does not invent every required mapper declaration. Keep the extension accessible from the generated file. Declaring both mappings in the same package is the simplest arrangement. Otherwise, use a registered converter that can call the desired mapping. The object conversion path assumes the conventional `asTarget()` extension exists; Kotlin compilation detects missing calls.
+Declare both mappings in the same package so the generated outer mapper can call the nested extension. The model classes can live in different packages. If Kotlin reports an unresolved `asAddressDto()` call, check that the extension is visible from the generated file or [register a converter](custom-type-conversion.md#define-and-register-a-converter) that can call it.
+
+!!! note "Which packages qualify for nested mapping?"
+
+    AutoMapper treats `kotlindemo.model`, `kotlinshop.domain` and `kotlinx.*` like any other model package. For example, an `Address` in `kotlindemo.model` can use the same `asAddressDto()` extension shown above.
+
+    Only `kotlin` and its subpackages, such as `kotlin.time`, are excluded by the package check. AutoMapper skips the nested extension call if either type belongs to these packages. It also skips automatic construction of a missing target of such a type. Direct assignment, built-in conversions and registered converters still apply.
 
 !!! warning "Model members can intercept nested mapping calls"
 
