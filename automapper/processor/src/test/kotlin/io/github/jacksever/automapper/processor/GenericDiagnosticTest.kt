@@ -66,7 +66,9 @@ class GenericDiagnosticTest {
             expectedMessage = expectedMessage,
             workingDirectory = workingDirectory,
         )
+        assertContains(charSequence = result.errors.single(), other = "Mapping: Source<String> -> Target<String>")
         assertContains(charSequence = result.errors.single(), other = "Unresolved: B")
+        assertContains(charSequence = result.errors.single(), other = "Hint: Expose the missing type parameters")
     }
 
     @Test

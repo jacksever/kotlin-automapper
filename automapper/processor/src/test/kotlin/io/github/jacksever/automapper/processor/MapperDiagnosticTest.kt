@@ -297,6 +297,40 @@ class MapperDiagnosticTest {
     }
 
     @Test
+    fun `test data class to enum reports the unsupported direction`() {
+        // Given
+        val source = """
+            package example
+
+            import io.github.jacksever.automapper.annotation.AutoMapper
+            import io.github.jacksever.automapper.annotation.AutoMapperModule
+
+            data class Source(val value: Int)
+            enum class Target { VALUE }
+
+            @AutoMapperModule
+            internal interface MapperModule {
+
+                @AutoMapper(reversible = false)
+                fun map(source: Source): Target
+            }
+            """.trimIndent()
+        val expectedMessage = "Unsupported mapping from data class to enum"
+
+        // When
+        val result = processSource(workingDirectory = workingDirectory, source = source)
+
+        // Then
+        result.assertMappingError(
+            source = source,
+            workingDirectory = workingDirectory,
+            expectedMessage = expectedMessage,
+        )
+        assertContains(charSequence = result.errors.single(), other = "Mapping: Source -> Target")
+        assertContains(charSequence = result.errors.single(), other = "Hint: Map two data classes")
+    }
+
+    @Test
     fun `test unmatched enum entry warns with a nested property mapping example`() {
         // Given
         val source = """
@@ -362,6 +396,46 @@ class MapperDiagnosticTest {
             workingDirectory = workingDirectory,
             expectedMessage = expectedMessage,
         )
+        assertContains(charSequence = result.errors.single(), other = "Mapping: Source -> Target")
+        assertContains(charSequence = result.errors.single(), other = "@AutoMapper(propertyMappings = [PropertyMapping(")
+    }
+
+    @Test
+    fun `test missing sealed leaf in reverse identifies the generated direction`() {
+        // Given
+        val source = """
+            package example
+
+            import io.github.jacksever.automapper.annotation.AutoMapper
+            import io.github.jacksever.automapper.annotation.AutoMapperModule
+
+            sealed interface Source {
+                data object Present : Source
+            }
+            sealed interface Target {
+                data object Present : Target
+                data object Missing : Target
+            }
+
+            @AutoMapperModule
+            internal interface MapperModule {
+
+                @AutoMapper(reversible = true)
+                fun map(source: Source): Target
+            }
+            """.trimIndent()
+        val expectedMessage = "Target hierarchy is missing implementations for: Missing"
+
+        // When
+        val result = processSource(workingDirectory = workingDirectory, source = source)
+
+        // Then
+        result.assertMappingError(
+            source = source,
+            workingDirectory = workingDirectory,
+            expectedMessage = expectedMessage,
+        )
+        assertContains(charSequence = result.errors.single(), other = "Mapping: Target -> Source")
         assertContains(charSequence = result.errors.single(), other = "@AutoMapper(propertyMappings = [PropertyMapping(")
     }
 
