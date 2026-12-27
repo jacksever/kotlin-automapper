@@ -522,7 +522,9 @@ internal object ParameterHelper {
                 target = context.targetType,
                 source = context.receiverType,
                 path = context.path.toString(),
-                details = "Selected: ${names.first()}\nOther candidates: ${names.drop(n = 1).joinToString()}",
+                details = "Selected: ${names.first()}\nOther candidates: ${
+                    names.drop(n = 1).joinToString()
+                }",
                 hint = "Remove competing registrations or provide a more specific converter.",
             ),
         )
