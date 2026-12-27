@@ -22,7 +22,6 @@ import com.squareup.kotlinpoet.TypeVariableName
 import com.squareup.kotlinpoet.ksp.TypeParameterResolver
 import com.squareup.kotlinpoet.ksp.toClassName
 import com.squareup.kotlinpoet.ksp.toTypeName
-import io.github.jacksever.automapper.annotation.DefaultValueSource.INLINE
 import io.github.jacksever.automapper.processor.exception.MappingException
 import io.github.jacksever.automapper.processor.exception.withMappingContext
 import io.github.jacksever.automapper.processor.extension.toJoinedSimpleName
@@ -34,9 +33,7 @@ import io.github.jacksever.automapper.processor.model.MappingFunction
 /**
  * Validates generated Kotlin overloads and assigns JVM names for one mapper file.
  *
- * Kotlin conflicts are checked before type erasure. Generic overloads that remain distinguishable
- * in Kotlin, including context overloads, receive separate JVM names while keeping their public
- * Kotlin extension names.
+ * Kotlin validation uses full types before [JvmNameResolver] considers erasure.
  */
 internal class MappingSignatureResolver {
 
@@ -44,13 +41,15 @@ internal class MappingSignatureResolver {
      * Resolves names for mappings whose forward and reverse directions have already been expanded.
      *
      * @param module module to which signature diagnostics are attached
+     * @param types type mappings for the current processing round
      * @param definitions mappings in their intended output order
      * @return validated function descriptions in the same order
      * @throws MappingException when two mappings produce the same Kotlin signature
      */
     fun resolve(
         module: KSClassDeclaration,
-        definitions: List<MapperDefinition>
+        types: MappingTypeResolver,
+        definitions: List<MapperDefinition>,
     ): List<MappingFunction> {
         val functions = definitions.map { definition ->
             definition.withMappingContext {
@@ -66,30 +65,7 @@ internal class MappingSignatureResolver {
 
         validateSignatures(module = module, functions = functions)
 
-        val overloadCounts = functions.groupingBy { function ->
-            function.definition.source.declaration to function.name
-        }.eachCount()
-
-        val methodCounts =
-            functions.groupingBy { function -> function.name to function.definition.name }
-                .eachCount()
-
-        return functions.mapIndexed { index, function ->
-            val definition = function.definition
-            val overloadCount =
-                overloadCounts.getValue(key = definition.source.declaration to function.name)
-            val hasGenericTypes = definition.source.type.arguments.isNotEmpty() ||
-                    definition.target.type.arguments.isNotEmpty() || definition.typeParameters.isNotEmpty()
-
-            if (overloadCount > 1 && (hasGenericTypes || definition.contextParameters.isNotEmpty())) {
-                val suffix =
-                    if (methodCounts.getValue(key = function.name to definition.name) > 1) "_$index" else ""
-
-                function.copy(jvmName = "${function.name}_${definition.name}$suffix")
-            } else {
-                function
-            }
-        }
+        return JvmNameResolver(types = types).resolve(functions = functions)
     }
 
     /**
@@ -139,7 +115,9 @@ internal class MappingSignatureResolver {
             packageName = packageName,
             name = "as${definition.target.declaration.toClassName().toJoinedSimpleName()}",
             typeParameterBounds = bounds,
-            parameterTypes = runtimeParameterTypes(definition = definition, scope = scope),
+            parameterTypes = definition.runtimeParameterTypes { type ->
+                type.toTypeName(typeParamResolver = scope).toString()
+            },
             receiver = definition.source.type.toTypeName(typeParamResolver = scope).toString(),
             contextTypes = definition.contextParameters.map { parameter ->
                 parameter.type.toTypeName(typeParamResolver = scope).toString()
@@ -161,27 +139,5 @@ internal class MappingSignatureResolver {
 
             override fun get(index: String): TypeVariableName = variables.getValue(key = index)
         }
-    }
-
-    /**
-     * Resolves runtime defaults using the same target constructor types as parameter generation.
-     */
-    private fun runtimeParameterTypes(
-        definition: MapperDefinition,
-        scope: TypeParameterResolver,
-    ): List<String> {
-        val constructorParameters =
-            definition.target.declaration.primaryConstructor?.parameters.orEmpty()
-                .associateBy { parameter -> parameter.name?.asString() }
-
-        return definition.defaultValues
-            .filter { default -> default.source != INLINE }
-            .map { default ->
-                constructorParameters[default.property]?.let { parameter ->
-                    definition.target.parameterType(parameter = parameter)
-                        .toTypeName(typeParamResolver = scope)
-                        .toString()
-                } ?: "<missing:${default.property}>"
-            }
     }
 }

@@ -74,6 +74,11 @@ internal class MappingType(
             "Cannot resolve constructor parameter '${parameter.name}' of '$type'"
         }
 
+    /**
+     * Looks up a runtime default by its target property name before rule diagnostics are complete.
+     */
+    fun parameterType(name: String): KSType? = constructorParameterTypes[name]
+
     private val constructorParameterTypes: Map<String, KSType> by lazy {
         val constructor = declaration.primaryConstructor ?: return@lazy emptyMap()
         val signature = constructor.asMemberOf(containing = constructorType)

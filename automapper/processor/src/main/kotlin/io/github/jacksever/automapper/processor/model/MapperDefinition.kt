@@ -17,8 +17,10 @@
 package io.github.jacksever.automapper.processor.model
 
 import com.google.devtools.ksp.symbol.KSFunctionDeclaration
+import com.google.devtools.ksp.symbol.KSType
 import com.google.devtools.ksp.symbol.KSTypeParameter
 import io.github.jacksever.automapper.annotation.DefaultValue
+import io.github.jacksever.automapper.annotation.DefaultValueSource.INLINE
 import io.github.jacksever.automapper.annotation.PropertyMapping
 
 /**
@@ -53,6 +55,24 @@ internal data class MapperDefinition(
      */
     val name: String
         get() = function.simpleName.asString()
+
+    /**
+     * Defaults that become function parameters, in generated argument order.
+     */
+    val runtimeDefaults: List<DefaultValue> by lazy {
+        defaultValues.filter { default -> default.source != INLINE }
+    }
+
+    /**
+     * Renders the same ordered constructor types for Kotlin validation and JVM erasure.
+     * Missing properties retain their names until the default rule reports the error.
+     */
+    fun runtimeParameterTypes(render: (KSType) -> String): List<String> =
+        runtimeDefaults.map { default ->
+            target.parameterType(name = default.property)
+                ?.let(block = render)
+                ?: "<missing:${default.property}>"
+        }
 
     /**
      * Builds the reverse mapping with the same generic scope, contexts, and reversed property names.

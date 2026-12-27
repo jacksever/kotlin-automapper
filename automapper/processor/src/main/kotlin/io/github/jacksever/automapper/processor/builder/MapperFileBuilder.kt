@@ -94,7 +94,11 @@ internal class MapperFileBuilderImpl(logger: KSPLogger) : MapperFileBuilder {
             }
         }
 
-        return signatureResolver.resolve(module = file.module, definitions = definitions)
+        return signatureResolver.resolve(
+            types = types,
+            module = file.module,
+            definitions = definitions,
+        )
     }
 
     override fun buildMapperFile(

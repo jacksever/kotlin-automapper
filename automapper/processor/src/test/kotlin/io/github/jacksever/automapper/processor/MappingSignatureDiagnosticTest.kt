@@ -28,7 +28,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 /**
- * Checks extension signatures across generated files, packages and KSP rounds.
+ * Checks Kotlin and JVM signatures within and across generated files, packages and KSP rounds.
  */
 class MappingSignatureDiagnosticTest {
 
@@ -296,6 +296,264 @@ class MappingSignatureDiagnosticTest {
         assertContains(charSequence = output(name = "AMapper").readText(), other = "B.asA()")
         assertContains(charSequence = output(name = "BMapper").readText(), other = "B.asA(label: String)")
     }
+
+    @Test
+    fun `test runtime lists with different element types receive distinct JVM names`() {
+        // Given
+        val source = runtimeOverloadSource(idsType = "List<Int>", defaultIds = "emptyList()")
+
+        // When
+        val result = processSource(workingDirectory = workingDirectory, source = source)
+
+        // Then
+        assertEquals(expected = KotlinSymbolProcessing.ExitCode.OK, actual = result.exitCode)
+        val generated = output(name = "SourceMapper").readText()
+
+        assertContains(charSequence = generated, other = "Source.asTarget(words: List<String>)")
+        assertContains(charSequence = generated, other = "Source.asTarget(ids: List<Int>)")
+        assertContains(charSequence = generated, other = "@JvmName(\"asTarget_withWords\")")
+        assertContains(charSequence = generated, other = "@JvmName(\"asTarget_withIds\")")
+    }
+
+    @Test
+    fun `test runtime collections with distinct JVM types keep their original names`() {
+        // Given
+        val source = runtimeOverloadSource(idsType = "Set<Int>", defaultIds = "emptySet()")
+
+        // When
+        val result = processSource(workingDirectory = workingDirectory, source = source)
+
+        // Then
+        assertEquals(expected = KotlinSymbolProcessing.ExitCode.OK, actual = result.exitCode)
+        val generated = output(name = "SourceMapper").readText()
+
+        assertContains(charSequence = generated, other = "Source.asTarget(words: List<String>)")
+        assertContains(charSequence = generated, other = "Source.asTarget(ids: Set<Int>)")
+        assertFalse(actual = "@JvmName" in generated)
+    }
+
+    @Test
+    fun `test mutable and read only runtime lists share a JVM classifier`() {
+        // Given
+        val source = runtimeOverloadSource(
+            wordsType = "List<String>",
+            defaultWords = "emptyList()",
+            idsType = "MutableList<Long>",
+            defaultIds = "mutableListOf()",
+        )
+
+        // When
+        val result = processSource(workingDirectory = workingDirectory, source = source)
+
+        // Then
+        assertEquals(expected = KotlinSymbolProcessing.ExitCode.OK, actual = result.exitCode)
+        val generated = output(name = "SourceMapper").readText()
+
+        assertContains(charSequence = generated, other = "@JvmName(\"asTarget_withWords\")")
+        assertContains(charSequence = generated, other = "@JvmName(\"asTarget_withIds\")")
+    }
+
+    @Test
+    fun `test map arguments are erased`() {
+        // Given
+        val source = runtimeOverloadSource(
+            wordsType = "Map<String, Int>",
+            defaultWords = "emptyMap()",
+            idsType = "Map<Int, String>",
+            defaultIds = "emptyMap()",
+        )
+
+        // When
+        val result = processSource(workingDirectory = workingDirectory, source = source)
+
+        // Then
+        assertEquals(expected = KotlinSymbolProcessing.ExitCode.OK, actual = result.exitCode)
+        val generated = output(name = "SourceMapper").readText()
+
+        assertContains(charSequence = generated, other = "@JvmName(\"asTarget_withWords\")")
+        assertContains(charSequence = generated, other = "@JvmName(\"asTarget_withIds\")")
+    }
+
+    @Test
+    fun `test array components retain distinct JVM types`() {
+        // Given
+        val source = runtimeOverloadSource(
+            wordsType = "Array<String>",
+            defaultWords = "emptyArray()",
+            idsType = "Array<Int>",
+            defaultIds = "emptyArray()",
+        )
+
+        // When
+        val result = processSource(workingDirectory = workingDirectory, source = source)
+
+        // Then
+        assertEquals(expected = KotlinSymbolProcessing.ExitCode.OK, actual = result.exitCode)
+        val generated = output(name = "SourceMapper").readText()
+
+        assertFalse(actual = "@JvmName" in generated)
+    }
+
+    @Test
+    fun `test primitive and boxed numbers keep different JVM types`() {
+        // Given
+        val source = runtimeOverloadSource(
+            wordsType = "Int",
+            defaultWords = "0",
+            idsType = "Int?",
+            defaultIds = "null",
+        )
+
+        // When
+        val result = processSource(workingDirectory = workingDirectory, source = source)
+
+        // Then
+        assertEquals(expected = KotlinSymbolProcessing.ExitCode.OK, actual = result.exitCode)
+        val generated = output(name = "SourceMapper").readText()
+
+        assertFalse(actual = "@JvmName" in generated)
+    }
+
+    @Test
+    fun `test scalar runtime types keep distinct JVM signatures`() {
+        // Given
+        val source = runtimeOverloadSource(
+            wordsType = "Int",
+            defaultWords = "0",
+            idsType = "String",
+            defaultIds = "\"\"",
+        )
+
+        // When
+        val result = processSource(workingDirectory = workingDirectory, source = source)
+
+        // Then
+        assertEquals(expected = KotlinSymbolProcessing.ExitCode.OK, actual = result.exitCode)
+        val generated = output(name = "SourceMapper").readText()
+
+        assertFalse(actual = "@JvmName" in generated)
+    }
+
+    @Test
+    fun `test arrays erase generic component arguments`() {
+        // Given
+        val source = runtimeOverloadSource(
+            wordsType = "Array<List<String>>",
+            defaultWords = "emptyArray()",
+            idsType = "Array<List<Int>>",
+            defaultIds = "emptyArray()",
+        )
+
+        // When
+        val result = processSource(workingDirectory = workingDirectory, source = source)
+
+        // Then
+        assertEquals(expected = KotlinSymbolProcessing.ExitCode.OK, actual = result.exitCode)
+        val generated = output(name = "SourceMapper").readText()
+
+        assertContains(charSequence = generated, other = "@JvmName(\"asTarget_withWords\")")
+        assertContains(charSequence = generated, other = "@JvmName(\"asTarget_withIds\")")
+    }
+
+    @Test
+    fun `test runtime parameter order and arity distinguish JVM overloads`() {
+        // Given
+        val source = moduleSource(
+            models = """
+                data class Source(val id: Int)
+
+                data class Target(
+                    val id: Int,
+                    val ids: List<Int> = emptyList(),
+                    val words: List<String> = emptyList(),
+                    val label: String = "",
+                )
+            """,
+            methods = """
+                @AutoMapper(
+                    reversible = false,
+                    defaultValues = [DefaultValue(property = "ids", source = DefaultValueSource.PARAMETER)],
+                )
+                fun withIds(source: Source): Target
+
+                @AutoMapper(
+                    reversible = false,
+                    defaultValues = [
+                        DefaultValue(property = "words", source = DefaultValueSource.PARAMETER),
+                        DefaultValue(property = "label", source = DefaultValueSource.PARAMETER),
+                    ],
+                )
+                fun withWordsFirst(source: Source): Target
+
+                @AutoMapper(
+                    reversible = false,
+                    defaultValues = [
+                        DefaultValue(property = "label", source = DefaultValueSource.PARAMETER),
+                        DefaultValue(property = "ids", source = DefaultValueSource.PARAMETER),
+                    ],
+                )
+                fun withLabelFirst(source: Source): Target
+            """,
+        )
+
+        // When
+        val result = processSource(workingDirectory = workingDirectory, source = source)
+
+        // Then
+        assertEquals(expected = KotlinSymbolProcessing.ExitCode.OK, actual = result.exitCode)
+        val generated = output(name = "SourceMapper").readText()
+
+        assertContains(charSequence = generated, other = "asTarget(ids: List<Int>)")
+        assertContains(charSequence = generated, other = "asTarget(words: List<String>, label: String)")
+        assertContains(charSequence = generated, other = "asTarget(label: String, ids: List<Int>)")
+        assertFalse(actual = "@JvmName" in generated)
+    }
+
+    @Test
+    fun `test identical runtime types remain a Kotlin conflict despite different parameter names`() {
+        // Given
+        val source = runtimeOverloadSource(idsType = "List<String>", defaultIds = "emptyList()")
+
+        // When
+        val result = processSource(workingDirectory = workingDirectory, source = source)
+
+        // Then
+        assertContains(charSequence = result.errors.single(), other = "Conflicting generated mapping signature")
+        assertFalse(actual = output(name = "SourceMapper").exists())
+    }
+
+    /**
+     * Varies the runtime parameters while keeping the receiver and return type identical.
+     */
+    private fun runtimeOverloadSource(
+        idsType: String,
+        defaultIds: String,
+        wordsType: String = "List<String>",
+        defaultWords: String = "emptyList()",
+    ): String = moduleSource(
+        models = """
+            data class Source(val id: Int)
+
+            data class Target(
+                val id: Int,
+                val words: $wordsType = $defaultWords,
+                val ids: $idsType = $defaultIds,
+            )
+        """,
+        methods = """
+            @AutoMapper(
+                reversible = false,
+                defaultValues = [DefaultValue(property = "words", source = DefaultValueSource.PARAMETER)],
+            )
+            fun withWords(source: Source): Target
+
+            @AutoMapper(
+                reversible = false,
+                defaultValues = [DefaultValue(property = "ids", source = DefaultValueSource.PARAMETER)],
+            )
+            fun withIds(source: Source): Target
+        """,
+    )
 
     /**
      * Locates a generated Kotlin file within the isolated test directory.

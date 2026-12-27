@@ -278,6 +278,78 @@ Use `PARAMETER_WITH_DEFAULT` for a conventional fallback that callers can overri
 
 The generated assignment qualifies `this.label` to distinguish the source property from the runtime parameter. The argument remains a fallback, so an existing non-null source value is retained.
 
+## Overloads with runtime parameters
+
+Suppose a search filter accepts either text or numeric IDs. Both mappings use the same receiver and target. The runtime parameter selects which field to populate.
+
+=== "Declaration"
+
+    ```kotlin
+    import io.github.jacksever.automapper.annotation.AutoMapper
+    import io.github.jacksever.automapper.annotation.AutoMapperModule
+    import io.github.jacksever.automapper.annotation.DefaultValue
+    import io.github.jacksever.automapper.annotation.DefaultValueSource
+
+    data class Query(val limit: Int)
+
+    data class Filter(
+        val limit: Int,
+        val ids: List<Int> = emptyList(),
+        val words: List<String> = emptyList(),
+    )
+
+    @AutoMapperModule
+    internal interface QueryMapperModule {
+
+        @AutoMapper(
+            reversible = false,
+            defaultValues = [DefaultValue(property = "ids", source = DefaultValueSource.PARAMETER)],
+        )
+        fun withIds(source: Query): Filter
+
+        @AutoMapper(
+            reversible = false,
+            defaultValues = [DefaultValue(property = "words", source = DefaultValueSource.PARAMETER)],
+        )
+        fun withWords(source: Query): Filter
+    }
+    ```
+
+=== "Usage"
+
+    ```kotlin
+    val query = Query(limit = 10)
+
+    val text = query.asFilter(words = listOf("Kotlin"))
+    val selected = query.asFilter(ids = listOf(7, 42))
+
+    check(value = selected == Filter(limit = 10, ids = listOf(7, 42)))
+    check(value = text == Filter(limit = 10, words = listOf("Kotlin")))
+    ```
+
+=== "Generated extensions"
+
+    ```kotlin
+    import kotlin.jvm.JvmName
+
+    @JvmName("asFilter_withIds")
+    internal fun Query.asFilter(ids: List<Int>): Filter = Filter(
+        limit = limit,
+        ids = ids,
+    )
+
+    @JvmName("asFilter_withWords")
+    internal fun Query.asFilter(words: List<String>): Filter = Filter(
+        limit = limit,
+        words = words,
+    )
+    ```
+
+Both lists erase to `java.util.List` on the JVM. AutoMapper assigns [distinct JVM names](../reference/generated-code.md#overloads-and-name-conflicts) automatically. Kotlin callers use `asFilter` in both cases. This also applies to `PARAMETER_WITH_DEFAULT`.
+
+!!! tip "Disambiguate empty or omitted arguments"
+    Use `query.asFilter(ids = emptyList())` or `query.asFilter(emptyList<Int>())` when the element type would otherwise be unclear. If both overloads have optional parameters, passing no arguments can be ambiguous.
+
 ## Combine renaming with a fallback
 
 `PropertyMapping.from` names the source property. `DefaultValue.property` names the **target** property after that rename:
