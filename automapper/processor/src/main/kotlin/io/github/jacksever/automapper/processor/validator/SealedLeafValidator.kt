@@ -16,14 +16,10 @@
 
 package io.github.jacksever.automapper.processor.validator
 
-import com.google.devtools.ksp.getVisibility
 import com.google.devtools.ksp.symbol.ClassKind
-import com.google.devtools.ksp.symbol.KSDeclaration
 import com.google.devtools.ksp.symbol.Modifier
 import com.squareup.kotlinpoet.ksp.toTypeName
 import io.github.jacksever.automapper.processor.exception.MappingException
-import io.github.jacksever.automapper.processor.extension.isAccessibleFrom
-import io.github.jacksever.automapper.processor.extension.isPublicApi
 import io.github.jacksever.automapper.processor.model.MappingContext
 import io.github.jacksever.automapper.processor.model.MappingType
 
@@ -47,13 +43,13 @@ internal class SealedLeafValidator(
     fun validate() {
         validateKinds()
 
-        generateSequence<KSDeclaration>(seed = target.declaration) { owner ->
-            owner.parentDeclaration
-        }.forEach { owner ->
-            checkAccess(symbol = owner, label = "type '${owner.simpleName.asString()}'")
-        }
-
         if (target.declaration.classKind != ClassKind.OBJECT) validateConstructor()
+
+        TargetAccessValidator.validate(
+            reject = ::reject,
+            context = context,
+            target = target.declaration,
+        )
     }
 
     /**
@@ -103,29 +99,10 @@ internal class SealedLeafValidator(
             )
         }
 
-        val constructor = declaration.primaryConstructor ?: reject(
-            reason = "the target class has no primary constructor",
-            hint = "Declare a primary constructor with named parameters or map the leaf explicitly.",
-        )
-
-        checkAccess(symbol = constructor, label = "the primary constructor")
-    }
-
-    /**
-     * Checks one declaration from the generated extension's package and inline scope.
-     */
-    private fun checkAccess(symbol: KSDeclaration, label: String) {
-        if (!symbol.isAccessibleFrom(packageName = context.function.packageName.asString())) {
+        if (declaration.primaryConstructor == null) {
             reject(
-                reason = "$label is ${symbol.getVisibility().name.lowercase()} and inaccessible from the generated file",
-                hint = "Make $label accessible to the mapper or write an explicit mapping function.",
-            )
-        }
-
-        if (context.isPublicInline && !symbol.isPublicApi()) {
-            reject(
-                reason = "a public inline mapping cannot access $label",
-                hint = "Use public declarations, mark internal ones with @PublishedApi or use an internal mapper module.",
+                reason = "the target class has no primary constructor",
+                hint = "Declare a primary constructor with named parameters or map the leaf explicitly.",
             )
         }
     }

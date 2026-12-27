@@ -46,6 +46,7 @@ import io.github.jacksever.automapper.processor.model.ConverterDefinition
 import io.github.jacksever.automapper.processor.model.MappingContext
 import io.github.jacksever.automapper.processor.model.MappingType
 import io.github.jacksever.automapper.processor.model.ResolvedConverter
+import io.github.jacksever.automapper.processor.validator.TargetAccessValidator
 
 /**
  * Helper object for generating constructor parameters and handling type conversions
@@ -226,6 +227,17 @@ internal object ParameterHelper {
         }
 
         val nestedTarget = context.types.resolve(type = targetType)
+
+        TargetAccessValidator.validate(
+            context = context,
+            target = nestedTarget.declaration,
+        ) { reason, hint ->
+            throw MappingException(
+                message = "Cannot construct '${nestedTarget.declaration.qualifiedName?.asString()}': $reason",
+                hint = hint,
+            )
+        }
+
         val parameters = buildConstructorParameters(
             logger = logger,
             source = source,

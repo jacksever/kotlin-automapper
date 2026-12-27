@@ -130,6 +130,30 @@ This happens when the target's required `details` parameter has no matching sour
 
 Outer `propertyMappings` and `defaultValues` are not automatically forwarded to this nested constructor step. Use constructor defaults or explicit nested conversion when a nested object needs its own policy. Registered converters and declared context dependencies remain available during construction.
 
+### Constructor visibility
+
+When a required nested value is missing, the generated extension must be able to access the target class, its enclosing types and its primary constructor. A public class can still have a private constructor.
+
+| Kotlin primary constructor | Can the generated extension call it?                                                       |
+|----------------------------|--------------------------------------------------------------------------------------------|
+| `public`                   | Yes, if the class and its enclosing types are accessible.                                  |
+| `internal`                 | Yes, within the same module. An ordinary consumer of a compiled dependency cannot call it. |
+| `private` or `protected`   | No, the extension is a top-level function.                                                 |
+
+A public inline extension also requires public API access. Within the same module, an internal constructor can use `@PublishedApi` if you intend to expose it to inline callers. This annotation does not grant another module access to the constructor.
+
+For example, trying to construct an address with a private constructor from flat fields produces a KSP diagnostic on the mapper method.
+
+```text
+Cannot construct 'example.Address': the primary constructor is private and inaccessible from the generated file.
+Mapper: MapperModule.map
+Mapping: Source -> Target
+Property: Target.address
+Hint: Make the primary constructor accessible to the mapper or write an explicit mapping function.
+```
+
+If the model belongs to a library, supply an existing address or map a source property through a [converter](custom-type-conversion.md#define-and-register-a-converter) that calls the library's public factory. A constructor default or a nullable fallback also avoids the call. Each mapping direction is checked independently.
+
 ### Recursive constructor paths
 
 A recursive model works when the mapper can supply a value that ends the chain. For example, mapping a flat source with only an `id` to the following target sets `next` to `null`:
