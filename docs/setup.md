@@ -19,7 +19,7 @@ Add these entries to `gradle/libs.versions.toml`. Reuse existing Kotlin and KSP 
 [versions]
 kotlin = "2.4.21"
 ksp = "2.3.16"
-kotlin-automapper = "0.13.0"
+kotlin-automapper = "0.14.0"
 
 [libraries]
 kotlin-automapper-processor = { module = "io.github.jacksever.automapper:processor", version.ref = "kotlin-automapper" }
