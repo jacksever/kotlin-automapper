@@ -19,24 +19,20 @@ package io.github.jacksever.automapper.annotation
 import kotlin.reflect.KClass
 
 /**
- * Groups mapping declarations and their shared dependencies.
+ * Marks a mapper interface. Annotate each method with [AutoMapper] to generate
+ * Kotlin extension functions. An `internal` interface generates `internal` extensions.
+ * Otherwise, the extensions are public.
  *
- * Generated extensions inherit the visibility of the module. Declare each mapping
- * directly on the interface with [AutoMapper]. To use an inherited method,
- * override it and annotate the override with [AutoMapper]. The processor warns
- * once if it finds mapping annotations only on base methods. These annotations
- * have source retention and are unavailable in compiled dependencies.
+ * For inherited methods, add [AutoMapper] to each override you want to use.
+ * If only base methods have [AutoMapper], the processor warns once per module.
+ * It cannot see those annotations in compiled dependencies.
  *
- * Mappers in the same package are available automatically. List modules from
- * other packages in [mappers] to use their generated extensions for nested
- * properties, collection elements and map entries.
+ * Nested mappings in the same package work automatically. For other packages,
+ * list the modules you need in [mappers]. A matching registration takes priority
+ * over a local mapping. Each module uses only its own registrations.
  *
- * Only direct registrations in the same compilation are considered. Each module
- * keeps its own converters and nested mapper registrations. An explicit match
- * takes precedence over automatic lookup in the caller's package.
- *
- * @property converters owners of [AutoConverter] functions shared by this module
- * @property mappers other [AutoMapperModule] declarations used for nested calls
+ * @property converters classes or objects that provide [AutoConverter] functions for this module
+ * @property mappers modules in the same compilation that provide nested mappings
  */
 @Target(AnnotationTarget.CLASS)
 @Retention(AnnotationRetention.SOURCE)

@@ -39,11 +39,11 @@ internal interface UserMapperModule {
 
 Same-package mappings are available automatically. For [nested mappings across packages](../advanced/nested-object-mapping.md#mappers-in-different-packages), use `@AutoMapperModule(mappers = [AddressMapperModule::class])`. Each entry must be an `@AutoMapperModule` in the same compilation. Registrations are direct and apply only to the declaring module.
 
-An `internal` module generates internal functions; otherwise generated functions are public. Keep modules public or internal as intended for your API.
+Use an `internal` module to generate `internal` extensions. Otherwise, the extensions are public.
 
 ### Inherited methods
 
-AutoMapper generates extensions only for methods annotated with `@AutoMapper` directly in the module. To reuse a base method, override it and repeat the annotation with the settings you want.
+To generate an extension for an inherited method, override it in your mapper module and add `@AutoMapper` with the settings you want.
 
 ```kotlin
 data class User(val id: Int)
@@ -63,12 +63,14 @@ interface UserMapper : BaseMapper {
 }
 ```
 
-Here, `UserMapper` generates `UserDto.asUser()` only. If you omit the override or its annotation, KSP finds mapping annotations only on the base interface. It warns once and generates no extensions for this module.
+`UserMapper` generates only `UserDto.asUser()` because the override sets `reversible = false`.
 
-If the module declares any annotated mappings of its own, those mappings are generated and the remaining inherited methods are ignored without a warning.
+- If KSP finds `@AutoMapper` only on base methods, it warns once and generates no extensions for the module.
+- If the module declares its own annotated methods, KSP generates extensions for those methods and silently skips the inherited ones.
 
-!!! note "Base interfaces from compiled dependencies"
-    `@AutoMapper` has `SOURCE` retention. KSP cannot see the annotation in a compiled dependency, so you won't get this warning. You still need to annotate the override in your module.
+!!! note "Inherited methods from dependencies"
+    Add `@AutoMapper` to the override even if the base method is already annotated.
+    When the base interface comes from a compiled dependency, KSP can't warn you if you forget.
 
 ## `AutoMapper`
 
