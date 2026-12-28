@@ -25,3 +25,8 @@ import com.squareup.kotlinpoet.ClassName
  */
 internal fun ClassName.toJoinedSimpleName(): String =
     simpleNames.takeLast(n = 2).joinToString(separator = "")
+
+/**
+ * Names generated extensions and conventional calls to handwritten nested mappers.
+ */
+internal fun ClassName.mappingFunctionName(): String = "as${toJoinedSimpleName()}"

@@ -24,10 +24,12 @@ open annotation class io.github.jacksever.automapper.annotation/AutoMapper : kot
 }
 
 open annotation class io.github.jacksever.automapper.annotation/AutoMapperModule : kotlin/Annotation { // io.github.jacksever.automapper.annotation/AutoMapperModule|null[0]
-    constructor <init>(kotlin/Array<kotlin.reflect/KClass<*>> = ...) // io.github.jacksever.automapper.annotation/AutoMapperModule.<init>|<init>(kotlin.Array<kotlin.reflect.KClass<*>>){}[0]
+    constructor <init>(kotlin/Array<kotlin.reflect/KClass<*>> = ..., kotlin/Array<kotlin.reflect/KClass<*>> = ...) // io.github.jacksever.automapper.annotation/AutoMapperModule.<init>|<init>(kotlin.Array<kotlin.reflect.KClass<*>>;kotlin.Array<kotlin.reflect.KClass<*>>){}[0]
 
     final val converters // io.github.jacksever.automapper.annotation/AutoMapperModule.converters|{}converters[0]
         final fun <get-converters>(): kotlin/Array<kotlin.reflect/KClass<*>> // io.github.jacksever.automapper.annotation/AutoMapperModule.converters.<get-converters>|<get-converters>(){}[0]
+    final val mappers // io.github.jacksever.automapper.annotation/AutoMapperModule.mappers|{}mappers[0]
+        final fun <get-mappers>(): kotlin/Array<kotlin.reflect/KClass<*>> // io.github.jacksever.automapper.annotation/AutoMapperModule.mappers.<get-mappers>|<get-mappers>(){}[0]
 }
 
 open annotation class io.github.jacksever.automapper.annotation/DefaultValue : kotlin/Annotation { // io.github.jacksever.automapper.annotation/DefaultValue|null[0]

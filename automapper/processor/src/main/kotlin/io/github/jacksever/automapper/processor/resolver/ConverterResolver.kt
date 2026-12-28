@@ -20,6 +20,7 @@ import com.google.devtools.ksp.symbol.KSType
 import com.google.devtools.ksp.symbol.KSTypeArgument
 import com.google.devtools.ksp.symbol.KSTypeParameter
 import io.github.jacksever.automapper.processor.extension.isAssignableConsideringNullability
+import io.github.jacksever.automapper.processor.extension.isReifiable
 import io.github.jacksever.automapper.processor.model.ContextInference
 import io.github.jacksever.automapper.processor.model.ConverterDefinition
 import io.github.jacksever.automapper.processor.model.ResolvedConverter
@@ -174,7 +175,7 @@ internal class ConverterResolver(
 
         val hasInvalidReifiedArgument = resolved.any { parameter ->
             parameter.isReified && bindings[parameter]?.type?.resolve()
-                ?.let(block = ::isReifiable) != true
+                ?.isReifiable() != true
         }
 
         if (hasInvalidReifiedArgument) return null
@@ -201,28 +202,6 @@ internal class ConverterResolver(
         declaration == parameter || arguments.any { argument ->
             argument.type?.resolve()?.references(parameter = parameter) == true
         }
-
-    /**
-     * Checks whether Kotlin can provide the runtime type required by a reified call.
-     *
-     * A type parameter used directly must be reified. Ordinary class arguments are erased, so
-     * `List<T>` is valid even when `T` is not reified. Arrays retain their runtime element type
-     * and therefore require the same check for that element. `Nothing` cannot be reified.
-     */
-    private fun isReifiable(type: KSType): Boolean {
-        val parameter = type.declaration as? KSTypeParameter
-        if (parameter != null) return parameter.isReified
-
-        return when (type.declaration.qualifiedName?.asString()) {
-            "kotlin.Nothing" -> false
-            "kotlin.Array" -> type.arguments.all { argument ->
-                argument.type?.resolve()?.let { elementType -> isReifiable(type = elementType) }
-                    ?: true
-            }
-
-            else -> true
-        }
-    }
 
     /**
      * Checks assignability using the same nullability policy as ordinary property converters.

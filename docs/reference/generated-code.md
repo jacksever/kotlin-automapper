@@ -19,6 +19,10 @@ A file is named after the declared source class with a `Mapper` suffix. For a ne
 
 Import generated extensions from **the package declared in the mapper module's source file**. Your source and target models can live in other packages.
 
+For [nested mappings across packages](../advanced/nested-object-mapping.md#mappers-in-different-packages), register the other module in `@AutoMapperModule(mappers = [AddressMapperModule::class])`. The generated file imports the extension for you. Two extensions named `asTarget` can receive different import aliases when they map different models. Their public names stay the same.
+
+Generated files stay isolating. KSP tracks the declaring module, model and converter sources, and directly registered mapper modules. Editing a registered module can regenerate the caller even when the caller's source is unchanged.
+
 ## Extension names and visibility
 
 | Mapping target           | Generated Kotlin extension name                           |

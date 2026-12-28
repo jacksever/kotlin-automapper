@@ -26,6 +26,7 @@ import io.github.jacksever.automapper.processor.model.MappingFunction
 import io.github.jacksever.automapper.processor.resolver.ConverterImportResolver
 import io.github.jacksever.automapper.processor.resolver.MappingSignatureResolver
 import io.github.jacksever.automapper.processor.resolver.MappingTypeResolver
+import io.github.jacksever.automapper.processor.resolver.NestedMapperResolver
 import io.github.jacksever.automapper.processor.validator.AutomaticReverseValidator
 import io.github.jacksever.automapper.processor.validator.MappingRuleValidator
 import io.github.jacksever.automapper.processor.validator.MappingShadowingValidator
@@ -54,6 +55,7 @@ internal interface MapperFileBuilder {
         file: MapperFileDefinition,
         types: MappingTypeResolver,
         mappings: List<MappingFunction>,
+        nestedMappers: NestedMapperResolver,
     ): FileSpec
 }
 
@@ -105,6 +107,7 @@ internal class MapperFileBuilderImpl(logger: KSPLogger) : MapperFileBuilder {
         file: MapperFileDefinition,
         types: MappingTypeResolver,
         mappings: List<MappingFunction>,
+        nestedMappers: NestedMapperResolver,
     ): FileSpec {
         val module = file.module
         val visibility =
@@ -118,6 +121,7 @@ internal class MapperFileBuilderImpl(logger: KSPLogger) : MapperFileBuilder {
                     imports = imports,
                     mapping = mapping,
                     visibility = visibility,
+                    nestedMappers = nestedMappers,
                 )
 
                 shadowingValidator.warn(mapping = mapping, types = types)

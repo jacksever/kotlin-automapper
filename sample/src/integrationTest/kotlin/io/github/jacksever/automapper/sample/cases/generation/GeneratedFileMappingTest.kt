@@ -73,4 +73,55 @@ class GeneratedFileMappingTest {
         // Then
         assertEquals(expected = FirstSource(id = 15), actual = source)
     }
+
+    @Test
+    fun `test nested mapping uses the extension from another package`() {
+        // Given
+        val source = EnvelopeDto(payload = FirstSource(id = 7))
+
+        // When
+        val target = source.asEnvelope()
+
+        // Then
+        assertEquals(expected = Envelope(payload = FirstTarget(id = 7L)), actual = target)
+    }
+
+    @Test
+    fun `test reverse mapping uses the nested extension from another package`() {
+        // Given
+        val target = Envelope(payload = FirstTarget(id = 12L))
+
+        // When
+        val source = target.asEnvelopeDto()
+
+        // Then
+        assertEquals(expected = EnvelopeDto(payload = FirstSource(id = 12)), actual = source)
+    }
+
+    @Test
+    fun `test same named extensions map list elements and both sides of a map`() {
+        // Given
+        val source = BatchDto(
+            rows = listOf(FirstSource(id = 1), null),
+            index = mapOf(
+                FirstSource(id = 2) to SecondSource(id = 3),
+                FirstSource(id = 4) to null,
+            ),
+        )
+
+        // When
+        val target = source.asBatch()
+
+        // Then
+        assertEquals(
+            expected = Batch(
+                rows = listOf(FirstTarget(id = 1L), null),
+                index = mapOf(
+                    FirstTarget(id = 2L) to SecondTarget(id = "3"),
+                    FirstTarget(id = 4L) to null,
+                ),
+            ),
+            actual = target,
+        )
+    }
 }

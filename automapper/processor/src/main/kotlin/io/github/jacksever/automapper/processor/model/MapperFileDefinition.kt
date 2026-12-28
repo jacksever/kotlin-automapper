@@ -26,11 +26,13 @@ import io.github.jacksever.automapper.processor.extension.toJoinedSimpleName
  * @property module declaration owning the mapping group
  * @property source original source declaration shared by the mapper methods
  * @property mappers forward definitions whose reverse functions stay in the same file
+ * @property registeredModules direct nested mapper dependencies of the owning module
  */
 internal data class MapperFileDefinition(
     val module: KSClassDeclaration,
     val source: KSClassDeclaration,
     val mappers: List<MapperDefinition>,
+    val registeredModules: Set<KSClassDeclaration>,
 ) {
 
     /**

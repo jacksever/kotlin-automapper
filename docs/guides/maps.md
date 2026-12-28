@@ -533,7 +533,7 @@ The generated extension retains `<T>` from `GenericSource<T>`. This converter de
 
 ### Map nested object values
 
-Declare the nested mapping explicitly. Both the containing map and its values can then map in either direction:
+Declare the nested mapping explicitly. For a mapper in [another package](../advanced/nested-object-mapping.md#mappers-in-different-packages), register its module in `mappers`. The example maps both the container and its values in either direction.
 
 === "Declaration"
 

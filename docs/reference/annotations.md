@@ -25,6 +25,7 @@ Marks the interface containing mapping declarations.
 
 | Argument     | Type               | Default | Purpose                                                       |
 |--------------|--------------------|---------|---------------------------------------------------------------|
+| `mappers`    | `Array<KClass<*>>` | `[]`    | Mapper modules for nested calls across packages (0.14.0+)     |
 | `converters` | `Array<KClass<*>>` | `[]`    | Owners of converter functions available throughout the module |
 
 ```kotlin
@@ -35,6 +36,8 @@ internal interface UserMapperModule {
     fun map(source: User): UserDto
 }
 ```
+
+Same-package mappings are available automatically. For [nested mappings across packages](../advanced/nested-object-mapping.md#mappers-in-different-packages), use `@AutoMapperModule(mappers = [AddressMapperModule::class])`. Each entry must be an `@AutoMapperModule` in the same compilation. Registrations are direct and apply only to the declaring module.
 
 An `internal` module generates internal functions; otherwise generated functions are public. Keep modules public or internal as intended for your API. Only annotated methods declared in the module are collected; inherited mapper declarations are not a module-composition mechanism.
 

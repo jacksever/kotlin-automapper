@@ -13,6 +13,7 @@ If `User` has an `address`, map that object. If it only has `city`, AutoMapper c
 
     - **Structure**
         - [Nested properties](#convert-an-existing-nested-property)
+        - [Different mapper packages](#mappers-in-different-packages)
         - [Flat fields](#construct-a-missing-nested-target-from-flat-properties)
     - **Inputs**
         - [Context](#pass-context-to-a-nested-mapper)
@@ -70,7 +71,91 @@ If `User` has an `address`, map that object. If it only has `city`, AutoMapper c
     check(value = restored == source)
     ```
 
-Declare both mappings in the same package so the generated outer mapper can call the nested extension. The model classes can live in different packages. If Kotlin reports an unresolved `asAddressDto()` call, check that the extension is visible from the generated file or [register a converter](custom-type-conversion.md#define-and-register-a-converter) that can call it.
+## Mappers in different packages
+
+Mappers in the **same package** work together automatically. For a mapper in another package, list its module in `@AutoMapperModule(mappers = [AddressMapperModule::class])` on the caller. This option is available from **0.14.0**.
+
+Here, `UserMapperModule` in `users` uses `AddressMapperModule` in `addresses`. Both modules compile together. Their models live in a third package.
+
+=== "Models"
+
+    ```kotlin title="models/Models.kt"
+    package models
+
+    data class Address(val city: String)
+    data class AddressDto(val city: String)
+
+    data class User(val address: Address)
+    data class UserDto(val address: AddressDto)
+    ```
+
+=== "Address mapper"
+
+    ```kotlin title="addresses/AddressMapperModule.kt"
+    package addresses
+
+    import io.github.jacksever.automapper.annotation.AutoMapper
+    import io.github.jacksever.automapper.annotation.AutoMapperModule
+    import models.Address
+    import models.AddressDto
+
+    @AutoMapperModule
+    internal interface AddressMapperModule {
+
+        @AutoMapper
+        fun map(source: Address): AddressDto
+    }
+    ```
+
+=== "User mapper"
+
+    ```kotlin title="users/UserMapperModule.kt"
+    package users
+
+    import addresses.AddressMapperModule
+    import io.github.jacksever.automapper.annotation.AutoMapper
+    import io.github.jacksever.automapper.annotation.AutoMapperModule
+    import models.User
+    import models.UserDto
+
+    @AutoMapperModule(mappers = [AddressMapperModule::class])
+    internal interface UserMapperModule {
+
+        @AutoMapper
+        fun map(source: User): UserDto
+    }
+    ```
+
+=== "Usage"
+
+    ```kotlin title="app/Main.kt"
+    package app
+
+    import models.Address
+    import models.AddressDto
+    import models.User
+    import users.asUser
+    import users.asUserDto
+
+    fun main() {
+        val user = User(address = Address(city = "Oslo"))
+        val dto = user.asUserDto()
+
+        check(dto.address == AddressDto(city = "Oslo"))
+        check(dto.asUser() == user)
+    }
+    ```
+
+The generated `UserMapper.kt` imports `addresses.asAddressDto` and `addresses.asAddress`. Your application only imports the user extensions it calls. The same lookup applies to [collection elements](../guides/collections.md#map-model-elements-with-generated-extensions), [map keys and values](../guides/maps.md#map-nested-object-values) and nullable properties.
+
+### Which mapper is called?
+
+1. An applicable [registered converter](custom-type-conversion.md#define-and-register-a-converter) takes priority. Compatible values can still be assigned directly.
+2. For a nested call, AutoMapper looks for the same source and target classes with compatible type arguments. The extension must work without explicit arguments. Its [context requirements](#pass-context-to-a-nested-mapper) must be satisfied. [Required runtime arguments](#supply-nested-runtime-arguments-explicitly) need an adapter.
+3. AutoMapper checks the modules listed in `mappers` first. If none matches, Kotlin looks for the extension in the caller's package. Registering a module does not expose other modules in its package, its own dependencies or its converters. AutoMapper can alias same-named extensions for different model pairs.
+4. If registered modules in multiple packages match the same pair, KSP reports `Ambiguous nested mapping` with the property path and candidate methods. Keep only the intended module in `mappers` or register a converter that calls it explicitly.
+
+If you omit a required registration or no generated match is available, the call stays local so a handwritten extension in the caller's package can still handle it. Kotlin reports an unresolved call if no such extension exists. To use an extension from a compiled dependency, import it in a registered converter. On 0.13.0, use the same adapter or keep the mapper declarations together.
 
 !!! note "Which packages qualify for nested mapping?"
 

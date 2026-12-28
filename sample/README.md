@@ -152,7 +152,7 @@ Open the same feature package in [`integrationTest`](src/integrationTest/kotlin/
 | `enums`                   | Matching and renamed entries, both directions, defaults, and unmatched entries                                                      |
 | `sealedclasses`           | Object/data branches, nesting, renaming, defaults, delegation, generic leaf filtering, one-way merging, and diamond inheritance     |
 | `shadowing`               | Model member priority, explicit import aliases, nested converter adapters, optional/runtime arguments, and generic member inference |
-| `generation`              | File names shared by different mapper packages, several targets in one source group, and automatic reverse functions                |
+| `generation`              | File naming, grouped targets, reverse calls and cross-package imports for properties, lists and map entries                         |
 | `generics`                | Concrete/open arguments, bounds, aliases, inherited members, converters, projections, defaults, and sealed leaves                   |
 | `objects`                 | Compatible object assignment, subtype widening, converters, and reference preservation                                              |
 | `identifiers`             | Keywords and names containing spaces in properties, parameters, enum entries, and defaults                                          |

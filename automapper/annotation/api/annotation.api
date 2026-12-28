@@ -10,6 +10,7 @@ public abstract interface annotation class io/github/jacksever/automapper/annota
 
 public abstract interface annotation class io/github/jacksever/automapper/annotation/AutoMapperModule : java/lang/annotation/Annotation {
 	public abstract fun converters ()[Ljava/lang/Class;
+	public abstract fun mappers ()[Ljava/lang/Class;
 }
 
 public abstract interface annotation class io/github/jacksever/automapper/annotation/DefaultValue : java/lang/annotation/Annotation {

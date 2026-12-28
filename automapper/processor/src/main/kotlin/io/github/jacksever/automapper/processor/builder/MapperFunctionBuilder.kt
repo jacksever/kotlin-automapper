@@ -42,6 +42,7 @@ import io.github.jacksever.automapper.processor.model.MappingContext
 import io.github.jacksever.automapper.processor.model.MappingFunction
 import io.github.jacksever.automapper.processor.resolver.ConverterImportResolver
 import io.github.jacksever.automapper.processor.resolver.MappingTypeResolver
+import io.github.jacksever.automapper.processor.resolver.NestedMapperResolver
 
 /**
  * Builds one KotlinPoet function from a validated mapping direction.
@@ -61,6 +62,7 @@ internal class MapperFunctionBuilder(private val logger: KSPLogger) :
      * @param types shared type resolver for the current KSP round
      * @param mapping mapping direction and names resolved for the containing file
      * @param visibility visibility inherited from the mapper module
+     * @param nestedMappers nested mapper lookup for this output file
      * @param imports converter imports shared by all directions in the file
      * @throws MappingException if the mapping direction cannot be generated
      */
@@ -69,6 +71,7 @@ internal class MapperFunctionBuilder(private val logger: KSPLogger) :
         mapping: MappingFunction,
         types: MappingTypeResolver,
         imports: ConverterImportResolver,
+        nestedMappers: NestedMapperResolver,
     ): FunSpec {
         val definition = mapping.definition
         val typeParameters = definition.typeParameters.toTypeParameterResolver()
@@ -86,6 +89,7 @@ internal class MapperFunctionBuilder(private val logger: KSPLogger) :
 
         val context = MappingContext(
             types = types,
+            nestedMappers = nestedMappers,
             function = definition.function,
             typeParameters = typeParameters,
             targetType = definition.target.type,

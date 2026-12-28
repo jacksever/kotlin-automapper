@@ -97,7 +97,9 @@ A warning (`w: [ksp]`) can accompany generated code. For example, mapping an unm
 | `Cannot construct`                              | A nested class, enclosing type or primary constructor is inaccessible. Check [constructor visibility](advanced/nested-object-mapping.md#constructor-visibility) or supply the nested value through a converter. |
 | `Recursive nested construction`                 | The same target type appears twice on an active constructor path. Supply a terminating value for the [recursive property](advanced/nested-object-mapping.md#recursive-constructor-paths).                       |
 | `Nested construction depth limit`               | Automatic construction needs more than 32 nested constructors on one path. Split paths deeper than 32 nested constructors or supply a prebuilt nested object.                                                   |
-| Unresolved `asNestedTarget()` in generated code | A nested object conversion assumes an extension that is absent/inaccessible. Declare the nested mapper in scope or register a converter.                                                                        |
+| `Invalid mapper registration`                   | An entry in `mappers` is not an `@AutoMapperModule` in this compilation. Register a source module or wrap a compiled extension in a converter.                                                                  |
+| `Ambiguous nested mapping`                      | Registered modules in multiple packages match the same pair. [Keep one matching module or use a converter](advanced/nested-object-mapping.md#which-mapper-is-called).                                           |
+| Unresolved `asNestedTarget()` in generated code | For another package, add its module to [`mappers`](advanced/nested-object-mapping.md#mappers-in-different-packages). Check the direction, context and required arguments.                                       |
 
 ### Enums and sealed variants
 
