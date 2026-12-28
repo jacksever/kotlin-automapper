@@ -39,7 +39,38 @@ internal interface UserMapperModule {
 
 Same-package mappings are available automatically. For [nested mappings across packages](../advanced/nested-object-mapping.md#mappers-in-different-packages), use `@AutoMapperModule(mappers = [AddressMapperModule::class])`. Each entry must be an `@AutoMapperModule` in the same compilation. Registrations are direct and apply only to the declaring module.
 
-An `internal` module generates internal functions; otherwise generated functions are public. Keep modules public or internal as intended for your API. Only annotated methods declared in the module are collected; inherited mapper declarations are not a module-composition mechanism.
+Use an `internal` module to generate `internal` extensions. Otherwise, the extensions are public.
+
+### Inherited methods
+
+To generate an extension for an inherited method, override it in your mapper module and add `@AutoMapper` with the settings you want.
+
+```kotlin
+data class User(val id: Int)
+data class UserDto(val id: Int)
+
+interface BaseMapper {
+
+    @AutoMapper(reversible = false)
+    fun map(source: UserDto): User
+}
+
+@AutoMapperModule
+interface UserMapper : BaseMapper {
+
+    @AutoMapper(reversible = false)
+    override fun map(source: UserDto): User
+}
+```
+
+`UserMapper` generates only `UserDto.asUser()` because the override sets `reversible = false`.
+
+- If KSP finds `@AutoMapper` only on base methods, it warns once and generates no extensions for the module.
+- If the module declares its own annotated methods, KSP generates extensions for those methods and silently skips the inherited ones.
+
+!!! note "Inherited methods from dependencies"
+    Add `@AutoMapper` to the override even if the base method is already annotated.
+    When the base interface comes from a compiled dependency, KSP can't warn you if you forget.
 
 ## `AutoMapper`
 

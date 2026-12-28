@@ -228,6 +228,7 @@ KSP runs on the JVM. Put sources that should fail processing or trigger a warnin
 - `AnnotationIdentityTest` and `OptInUsageTest` cover annotation identity and opt-in requirements.
 
 - `MapperDiagnosticTest`: mapper parameters, nullable roots, missing properties/leaves, unsupported conversions, and invalid fallback declarations.
+- `MapperInheritanceDiagnosticTest`: inherited mappings, annotated and unannotated overrides, and empty modules.
 - `MappingShadowingDiagnosticTest`: member-priority warnings, inherited/default/generic methods, runtime and named arguments, varargs, and compatible overloads that must remain warning-free.
 - `MapperFileDiagnosticTest`: output ownership collisions, same-named sources in different packages, nested names, generic/alias groups, deferred modules, and later processing rounds.
 - `CharDefaultDiagnosticTest`: raw/quoted apostrophes and invalid character lengths, outer quotes, textual escapes, and supplementary Unicode values.

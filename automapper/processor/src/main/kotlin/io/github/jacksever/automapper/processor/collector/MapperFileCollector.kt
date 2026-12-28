@@ -192,10 +192,21 @@ internal class MapperFileCollectorImpl(private val logger: KSPLogger) : MapperFi
             annotation = moduleAnnotation,
         ) ?: return emptyList()
 
-        return module.declarations
+        val mappings = module.declarations
             .filterIsInstance<KSFunctionDeclaration>()
             .mapNotNull { function ->
-                val annotation = function.findAnnotation<AutoMapper>() ?: return@mapNotNull null
+                function.findAnnotation<AutoMapper>()?.let { annotation -> function to annotation }
+            }
+            .toList()
+
+        if (mappings.isEmpty()) {
+            warnIfMappingsInherited(module = module)
+
+            return emptyList()
+        }
+
+        return mappings
+            .mapNotNull { (function, annotation) ->
                 val localConverters = collectConverters(
                     types = types,
                     annotation = annotation,
@@ -224,6 +235,29 @@ internal class MapperFileCollectorImpl(private val logger: KSPLogger) : MapperFi
                     registeredModules = registeredModules,
                 )
             }
+    }
+
+    /**
+     * Warns once when a module has no directly annotated mappings but a base method does.
+     * KSP exposes an unannotated override in place of its annotated base declaration.
+     */
+    private fun warnIfMappingsInherited(module: KSClassDeclaration) {
+        val hasInheritedMapping = module.getAllFunctions().any { function ->
+            generateSequence(seed = function) { method ->
+                method.findOverridee() as? KSFunctionDeclaration
+            }.any { declaration -> declaration.findAnnotation<AutoMapper>() != null }
+        }
+
+        if (!hasInheritedMapping) return
+
+        logger.warn(
+            symbol = module,
+            message = DiagnosticFormatter.format(
+                message = "No mappings generated for '${DiagnosticFormatter.localName(declaration = module)}'",
+                details = "Only inherited @AutoMapper methods were found.",
+                hint = "Override each required method and annotate the override with @AutoMapper.",
+            ),
+        )
     }
 
     /**
