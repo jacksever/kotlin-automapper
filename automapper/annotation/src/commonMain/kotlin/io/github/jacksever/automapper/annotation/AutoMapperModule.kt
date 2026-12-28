@@ -22,9 +22,14 @@ import kotlin.reflect.KClass
  * Groups mapping declarations and their shared dependencies.
  *
  * Generated extensions inherit the visibility of the module. Declare each mapping
- * on the interface with [AutoMapper]. Mappers in the same package are available
- * automatically. List modules from other packages in [mappers] to use their
- * generated extensions for nested properties, collection elements and map entries.
+ * directly on the interface with [AutoMapper]. To use an inherited method,
+ * override it and annotate the override with [AutoMapper]. The processor warns
+ * once if it finds mapping annotations only on base methods. These annotations
+ * have source retention and are unavailable in compiled dependencies.
+ *
+ * Mappers in the same package are available automatically. List modules from
+ * other packages in [mappers] to use their generated extensions for nested
+ * properties, collection elements and map entries.
  *
  * Only direct registrations in the same compilation are considered. Each module
  * keeps its own converters and nested mapper registrations. An explicit match
