@@ -19,18 +19,23 @@ package io.github.jacksever.automapper.annotation
 import kotlin.reflect.KClass
 
 /**
- * Marks an interface as a module for AutoMapper definitions
+ * Groups mapping declarations and their shared dependencies.
  *
- * This annotation serves as the entry point for the AutoMapper processor. It should be applied
- * to an interface containing one or more methods annotated with [AutoMapper]
+ * Generated extensions inherit the visibility of the module. Declare each mapping
+ * on the interface with [AutoMapper]. Mappers in the same package are available
+ * automatically. List modules from other packages in [mappers] to use their
+ * generated extensions for nested properties, collection elements and map entries.
  *
- * The visibility of the generated mapper extensions will match the visibility of this interface.
- * If the interface is `internal`, the generated extensions will be `internal`
+ * Only direct registrations in the same compilation are considered. Each module
+ * keeps its own converters and nested mapper registrations. An explicit match
+ * takes precedence over automatic lookup in the caller's package.
  *
- * @property converters array of classes that contain functions annotated with `@AutoConverter`
+ * @property converters owners of [AutoConverter] functions shared by this module
+ * @property mappers other [AutoMapperModule] declarations used for nested calls
  */
 @Target(AnnotationTarget.CLASS)
 @Retention(AnnotationRetention.SOURCE)
 annotation class AutoMapperModule(
     val converters: Array<KClass<*>> = [],
+    val mappers: Array<KClass<*>> = [],
 )

@@ -22,12 +22,15 @@ import com.google.devtools.ksp.processing.KSPLogger
 import com.google.devtools.ksp.processing.Resolver
 import com.google.devtools.ksp.symbol.KSClassDeclaration
 import com.google.devtools.ksp.symbol.KSFunctionDeclaration
+import com.google.devtools.ksp.symbol.KSType
 import com.google.devtools.ksp.validate
 import io.github.jacksever.automapper.annotation.AutoMapper
 import io.github.jacksever.automapper.annotation.AutoMapperModule
 import io.github.jacksever.automapper.processor.extension.findAnnotation
+import io.github.jacksever.automapper.processor.extension.getArgument
 import io.github.jacksever.automapper.processor.formatter.ConverterRegistrationDiagnostic
 import io.github.jacksever.automapper.processor.formatter.ConverterRegistrationDiagnostic.Registration
+import io.github.jacksever.automapper.processor.formatter.DiagnosticFormatter
 import io.github.jacksever.automapper.processor.model.ConverterDefinition
 import io.github.jacksever.automapper.processor.model.MapperFileDefinition
 import io.github.jacksever.automapper.processor.resolver.MappingTypeResolver
@@ -73,10 +76,61 @@ internal class MapperFileCollectorImpl(private val logger: KSPLogger) : MapperFi
         apiFeatures: ApiFeatures,
         types: MappingTypeResolver,
         modules: List<KSClassDeclaration>,
-    ): List<MapperFileDefinition> =
-        findSourceModules(resolver = resolver, apiFeatures = apiFeatures, modules = modules)
-            .filter { module -> collectedModules.add(element = checkNotNull(module.qualifiedName).asString()) }
-            .flatMap { module -> collectMapperFiles(module = module, types = types) }
+    ): List<MapperFileDefinition> {
+        val registrations = modules.associateWith { module ->
+            registeredModules(module = module, types = types)
+        }
+
+        val sources = findSourceModules(
+            modules = modules,
+            resolver = resolver,
+            apiFeatures = apiFeatures,
+            registered = registrations.values.flatten(),
+        )
+
+        return sources.flatMap { module ->
+            collectedModules.add(element = checkNotNull(module.qualifiedName).asString())
+
+            collectMapperFiles(
+                types = types,
+                module = module,
+                registeredModules = registrations[module].orEmpty(),
+            )
+        }
+    }
+
+    /**
+     * Resolves direct class references even when incremental processing skips the provider.
+     * Registrations are local to the caller and never expose an entire external package.
+     */
+    private fun registeredModules(
+        module: KSClassDeclaration,
+        types: MappingTypeResolver,
+    ): Set<KSClassDeclaration> {
+        val annotation = module.findAnnotation<AutoMapperModule>() ?: return emptySet()
+        val entries = annotation.getArgument(name = "mappers") as? List<*> ?: return emptySet()
+
+        return entries
+            .filterIsInstance<KSType>()
+            .mapNotNullTo(destination = linkedSetOf()) { type ->
+                val provider = types.classDeclaration(type = type)
+
+                if (provider?.containingFile != null && provider.findAnnotation<AutoMapperModule>() != null) {
+                    provider
+                } else {
+                    logger.error(
+                        message = DiagnosticFormatter.format(
+                            message = "Invalid mapper registration '$type' in ${module.simpleName.asString()}",
+                            hint = "List an @AutoMapperModule from this compilation in mappers. " +
+                                    "Use an @AutoConverter to call a compiled extension.",
+                        ),
+                        symbol = annotation,
+                    )
+
+                    null
+                }
+            }
+    }
 
     /**
      * Includes unchanged source modules from affected packages when checking file ownership.
@@ -90,6 +144,7 @@ internal class MapperFileCollectorImpl(private val logger: KSPLogger) : MapperFi
         resolver: Resolver,
         apiFeatures: ApiFeatures,
         modules: List<KSClassDeclaration>,
+        registered: List<KSClassDeclaration>,
     ): List<KSClassDeclaration> {
         val packages = modules.map { module -> module.packageName.asString() }.distinct()
         val neighbors = packages.asSequence().flatMap { packageName ->
@@ -98,7 +153,7 @@ internal class MapperFileCollectorImpl(private val logger: KSPLogger) : MapperFi
                 .flatMap { declaration -> declaration.sourceModules() }
         }
 
-        return (modules.asSequence() + neighbors)
+        return (modules.asSequence() + neighbors + registered)
             .distinctBy { module -> module.qualifiedName?.asString() }
             .filter { module -> module.qualifiedName?.asString() !in collectedModules }
             .filter { module -> module.validate(apiFeatures = apiFeatures) }
@@ -126,6 +181,7 @@ internal class MapperFileCollectorImpl(private val logger: KSPLogger) : MapperFi
     private fun collectMapperFiles(
         types: MappingTypeResolver,
         module: KSClassDeclaration,
+        registeredModules: Set<KSClassDeclaration>,
     ): List<MapperFileDefinition> {
         val moduleAnnotation = module.findAnnotation<AutoMapperModule>() ?: return emptyList()
         val packageName = module.packageName.asString()
@@ -161,7 +217,12 @@ internal class MapperFileCollectorImpl(private val logger: KSPLogger) : MapperFi
             }
             .groupBy { definition -> definition.source.declaration }
             .map { (source, definitions) ->
-                MapperFileDefinition(module = module, source = source, mappers = definitions)
+                MapperFileDefinition(
+                    module = module,
+                    source = source,
+                    mappers = definitions,
+                    registeredModules = registeredModules,
+                )
             }
     }
 

@@ -24,6 +24,7 @@ import io.github.jacksever.automapper.processor.resolver.ContextParameterResolve
 import io.github.jacksever.automapper.processor.resolver.ConverterCallResolver
 import io.github.jacksever.automapper.processor.resolver.ConverterResolver
 import io.github.jacksever.automapper.processor.resolver.MappingTypeResolver
+import io.github.jacksever.automapper.processor.resolver.NestedMapperResolver
 
 /**
  * Holds resolution state for one generated mapping function.
@@ -37,6 +38,7 @@ import io.github.jacksever.automapper.processor.resolver.MappingTypeResolver
  * @property receiverType implicit extension receiver available during conversion
  * @property isPublicInline whether the generated body must use public API declarations
  * @property function original mapper declaration used for diagnostics and opt-in propagation
+ * @property nestedMappers nested mapper lookup shared by functions in the same file
  * @property runtimeParameterNames names of the runtime parameters in the generated declaration
  * @property typeParameters KotlinPoet scope for the generated function's type variables and bounds
  * @property contextParameters explicitly declared Kotlin context parameters
@@ -47,6 +49,7 @@ internal class MappingContext(
     val receiverType: KSType,
     val isPublicInline: Boolean,
     val function: KSFunctionDeclaration,
+    val nestedMappers: NestedMapperResolver,
     val runtimeParameterNames: List<String>,
     val typeParameters: TypeParameterResolver,
     val contextParameters: List<ContextParameterDefinition>,

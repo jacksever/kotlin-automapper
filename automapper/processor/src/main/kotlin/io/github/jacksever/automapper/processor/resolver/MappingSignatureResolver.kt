@@ -24,7 +24,7 @@ import com.squareup.kotlinpoet.ksp.toClassName
 import com.squareup.kotlinpoet.ksp.toTypeName
 import io.github.jacksever.automapper.processor.exception.MappingException
 import io.github.jacksever.automapper.processor.exception.withMappingContext
-import io.github.jacksever.automapper.processor.extension.toJoinedSimpleName
+import io.github.jacksever.automapper.processor.extension.mappingFunctionName
 import io.github.jacksever.automapper.processor.formatter.DiagnosticFormatter
 import io.github.jacksever.automapper.processor.model.KotlinSignature
 import io.github.jacksever.automapper.processor.model.MapperDefinition
@@ -102,7 +102,10 @@ internal class MappingSignatureResolver {
      * Their textual forms are compared separately instead of encoding the signature in one string.
      * Context names and declaration order do not distinguish overloads.
      */
-    private fun kotlinSignature(definition: MapperDefinition, packageName: String): KotlinSignature {
+    private fun kotlinSignature(
+        definition: MapperDefinition,
+        packageName: String
+    ): KotlinSignature {
         val scope = canonicalTypeParameters(definition = definition)
         val bounds = definition.typeParameters.map { parameter ->
             parameter.bounds
@@ -113,8 +116,8 @@ internal class MappingSignatureResolver {
 
         return KotlinSignature(
             packageName = packageName,
-            name = "as${definition.target.declaration.toClassName().toJoinedSimpleName()}",
             typeParameterBounds = bounds,
+            name = definition.target.declaration.toClassName().mappingFunctionName(),
             parameterTypes = definition.runtimeParameterTypes { type ->
                 type.toTypeName(typeParamResolver = scope).toString()
             },

@@ -19,11 +19,12 @@ package io.github.jacksever.automapper.processor.converter
 import com.google.devtools.ksp.symbol.KSClassDeclaration
 import com.google.devtools.ksp.symbol.KSType
 import com.squareup.kotlinpoet.CodeBlock
+import com.squareup.kotlinpoet.MemberName
 import com.squareup.kotlinpoet.ksp.toClassName
 import io.github.jacksever.automapper.processor.extension.isAssignableConsideringNullability
 import io.github.jacksever.automapper.processor.extension.isInKotlinPackage
-import io.github.jacksever.automapper.processor.extension.toJoinedSimpleName
-import io.github.jacksever.automapper.processor.resolver.MappingTypeResolver
+import io.github.jacksever.automapper.processor.extension.mappingFunctionName
+import io.github.jacksever.automapper.processor.model.MappingContext
 
 /**
  * Builds calls to nested mapping extensions for incompatible model types.
@@ -31,25 +32,35 @@ import io.github.jacksever.automapper.processor.resolver.MappingTypeResolver
 internal object ObjectConverter {
 
     /**
-     * Assumes the target extension is accessible from the generated mapper.
+     * Imports known external extensions and preserves local calls for user-defined mappings.
      * Types in the `kotlin` package tree require a built-in or registered conversion.
      */
     fun getConversion(
         sourceType: KSType,
         targetType: KSType,
-        types: MappingTypeResolver,
+        context: MappingContext,
     ): CodeBlock {
         // Nullability is handled by ParameterHelper; compatible types need no mapper call
         if (targetType.isAssignableConsideringNullability(from = sourceType)) return EMPTY
 
-        val sourceDeclaration = types.classDeclaration(type = sourceType) ?: return EMPTY
+        val sourceDeclaration = context.types.classDeclaration(type = sourceType) ?: return EMPTY
         val targetDeclaration = targetType.declaration as? KSClassDeclaration ?: return EMPTY
 
         if (sourceDeclaration.isInKotlinPackage() || targetDeclaration.isInKotlinPackage()) {
             return EMPTY
         }
 
-        return CodeBlock.of(".as${targetDeclaration.toClassName().toJoinedSimpleName()}()")
+        val member = context.nestedMappers.resolve(
+            context = context,
+            source = sourceType,
+            target = targetType,
+        ) ?: MemberName(
+            packageName = context.function.packageName.asString(),
+            simpleName = targetDeclaration.toClassName().mappingFunctionName(),
+            isExtension = true,
+        )
+
+        return CodeBlock.of(".%M()", member)
     }
 
     /**

@@ -32,6 +32,7 @@ import io.github.jacksever.automapper.processor.model.MapperDefinition
 import io.github.jacksever.automapper.processor.model.MapperFileDefinition
 import io.github.jacksever.automapper.processor.model.ResolvedMapperFile
 import io.github.jacksever.automapper.processor.resolver.MappingTypeResolver
+import io.github.jacksever.automapper.processor.resolver.NestedMapperResolver
 import io.github.jacksever.automapper.processor.validator.MapperFileValidator
 import io.github.jacksever.automapper.processor.validator.MappingSignatureValidator
 
@@ -105,13 +106,21 @@ internal class MapperFileGeneratorImpl(
 
         val signatureConflicts = signatureValidator.findConflicts(files = resolved)
 
-        resolved.forEach { (file, mappings) ->
-            if (file.module !in modules || file.path in signatureConflicts) return@forEach
+        val valid = resolved.filterNot { candidate -> candidate.file.path in signatureConflicts }
+        val nestedMappers = NestedMapperResolver(files = valid)
+
+        valid.forEach { (file, mappings) ->
+            if (file.module !in modules) return@forEach
 
             file.reportFailures {
                 logger.info(message = "AutoMapperProcessor: Generating mapper file '${file.fileName}' for source class '${file.owner.source}'")
 
-                val spec = buildMapperFile(file = file, types = types, mappings = mappings)
+                val spec = buildMapperFile(
+                    file = file,
+                    types = types,
+                    mappings = mappings,
+                    nestedMappers = nestedMappers,
+                )
 
                 writeMapperFile(fileSpec = spec, dependencies = file.dependencies())
                 logger.info(message = "AutoMapperProcessor: Successfully generated '${file.fileName}'")
@@ -120,12 +129,14 @@ internal class MapperFileGeneratorImpl(
     }
 
     /**
-     * Tracks the original module, models and converters for incremental generation.
+     * Associates each output with its own inputs and directly registered mapper modules.
+     * A provider can add or remove a matching direction without changing the caller.
      */
     private fun MapperFileDefinition.dependencies(): Dependencies {
         val allConverters = mappers.flatMap(transform = MapperDefinition::converters)
         val dependencies = buildList {
             add(element = module.containingFile)
+            addAll(elements = registeredModules.map { provider -> provider.containingFile })
             add(element = source.containingFile)
             addAll(elements = mappers.map { definition -> definition.target.declaration.containingFile })
             addAll(elements = allConverters.map { converter -> converter.function.containingFile })

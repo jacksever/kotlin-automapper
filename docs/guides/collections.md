@@ -127,7 +127,7 @@ Declare the element mapping as well as the containing model mapping. The collect
     check(value = emptyTarget.products.isEmpty())
     ```
 
-The element extensions must be accessible from the generated collection mapper. Declaring both mappings in the same package is the simplest arrangement. Otherwise, use a registered converter that can call the desired extension. AutoMapper does not invent an undeclared mapper for each pair of model elements.
+Declare the element mapping once. If the element mapper lives in [another package](../advanced/nested-object-mapping.md#mappers-in-different-packages), list its module in `mappers`. For an extension in a compiled library, call it from a registered converter.
 
 Both directions preserve list order. This particular round trip is lossless for the values shown; narrowing numeric conversions can lose information for other values. Compatible properties inside newly constructed DTO elements may still share references.
 
