@@ -19,9 +19,7 @@ A file is named after the declared source class with a `Mapper` suffix. For a ne
 
 Import generated extensions from **the package declared in the mapper module's source file**. Your source and target models can live in other packages.
 
-For [nested mappings across packages](../advanced/nested-object-mapping.md#mappers-in-different-packages), register the other module in `@AutoMapperModule(mappers = [AddressMapperModule::class])`. The generated file imports the extension for you. Two extensions named `asTarget` can receive different import aliases when they map different models. Their public names stay the same.
-
-Generated files stay isolating. KSP tracks the declaring module, model and converter sources, and directly registered mapper modules. Editing a registered module can regenerate the caller even when the caller's source is unchanged.
+For [nested mappings across packages](../advanced/nested-object-mapping.md#mappers-in-different-packages), register the other module in `@AutoMapperModule(mappers = [AddressMapperModule::class])`. The generated file imports the extension for you. If two packages provide an `asTarget` extension for different models, AutoMapper can alias the imports without changing either function name.
 
 ## Extension names and visibility
 
@@ -115,7 +113,7 @@ Two runtime parameters with identical Kotlin types cannot distinguish overloads 
 
 **Kotlin calls.** [Context requirements](https://kotlinlang.org/docs/whatsnew2320.html#changes-to-overload-resolution-for-context-parameters) do not make an overload more specific. A call can be ambiguous when both a contextual and a context-free overload apply, or when several contextual overloads apply. Context types can require distinct `@JvmName` values, but those names only distinguish JVM methods.
 
-Give the extensions different receiver or ordinary parameter types. If the signatures must stay the same, use separate packages and import aliases.
+Give the extensions different receiver or ordinary parameter types. If the signatures must stay the same, use separate packages and import aliases. If one overload accepts a unique argument, you can [pass it explicitly in a converter](../advanced/nested-object-mapping.md#select-an-overload-explicitly).
 
 ### Duplicate directions across files
 
@@ -281,6 +279,12 @@ The check also considers unchanged source modules in the same package during inc
 
 ## Generated source is build output
 
-Change mapper declarations, models, defaults, or converters rather than editing generated functions. KSP will regenerate them. You normally do not need to commit files under `build/` or add generated directories manually to JVM/Android source sets.
+Edit the mapper declaration, model, default value or converter. KSP overwrites changes to generated files on the next generation run. On JVM and Android, you normally don’t need to add generated directories to source sets or commit files under `build/`.
 
 For KMP, output visibility follows the configured compilation. See [shared declarations versus generated output](../platforms/kotlin-multiplatform.md#shared-declarations-are-different-from-shared-generated-output).
+
+??? info "Why did KSP regenerate a mapper I didn’t edit?"
+
+    KSP tracks the mapper module, its models and converters, and the modules listed in `mappers`. Changes to any of these inputs can trigger regeneration.
+
+    Starting with **0.15.0**, a file that calls a nested extension selected through `mappers` is `aggregating`. KSP can then recheck the call when a new file introduces a [competing overload](../advanced/nested-object-mapping.md#select-an-overload-explicitly). Other generated mapper files stay `isolating`, even if the module lists a mapper it never calls.

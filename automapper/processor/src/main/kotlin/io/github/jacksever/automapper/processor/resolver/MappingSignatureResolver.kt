@@ -31,7 +31,7 @@ import io.github.jacksever.automapper.processor.model.MapperDefinition
 import io.github.jacksever.automapper.processor.model.MappingFunction
 
 /**
- * Validates generated Kotlin overloads and assigns JVM names for one mapper file.
+ * Resolves and validates the Kotlin signatures for one mapper file.
  *
  * Kotlin validation uses full types before [JvmNameResolver] considers erasure.
  */
@@ -41,14 +41,12 @@ internal class MappingSignatureResolver {
      * Resolves names for mappings whose forward and reverse directions have already been expanded.
      *
      * @param module module to which signature diagnostics are attached
-     * @param types type mappings for the current processing round
      * @param definitions mappings in their intended output order
      * @return validated function descriptions in the same order
      * @throws MappingException when two mappings produce the same Kotlin signature
      */
     fun resolve(
         module: KSClassDeclaration,
-        types: MappingTypeResolver,
         definitions: List<MapperDefinition>,
     ): List<MappingFunction> {
         val functions = definitions.map { definition ->
@@ -65,7 +63,7 @@ internal class MappingSignatureResolver {
 
         validateSignatures(module = module, functions = functions)
 
-        return JvmNameResolver(types = types).resolve(functions = functions)
+        return functions
     }
 
     /**

@@ -89,7 +89,8 @@ Runtime default parameters currently require data-class target roots. Defaults d
 ## Integration boundaries
 
 - Per-target KSP generation does not automatically expose extensions to `commonMain`. For common models and converters, use the [shared-generation setup](../platforms/kotlin-multiplatform.md#generate-shared-mappers-for-commonmain).
-- [Nested mapper imports](../advanced/nested-object-mapping.md#mappers-in-different-packages) require an explicit `mappers` registration across packages and both modules in the same compilation. Use a converter to call extensions from compiled dependencies. Kotlin checks any remaining local calls during compilation.
+- To [call a nested mapper in another package](../advanced/nested-object-mapping.md#mappers-in-different-packages), list its module in `mappers`. Both modules must compile together. For a compiled dependency, call its extension from a converter.
+- AutoMapper checks [registered nested calls](../advanced/nested-object-mapping.md#select-an-overload-explicitly) against other extensions it generates in the same compilation, even in later KSP rounds. Kotlin handles local calls without a matching registration, handwritten extensions and extensions from compiled dependencies.
 - Source-derived generated file names can collide across modules or source declarations in the same package. These are processing errors with [file ownership diagnostics](generated-code.md#generated-file-collisions); names are not automatically changed.
 - The sample verifies shared mapper behavior on JVM, JS/Node.js, iOS Simulator, and macOS. This does not cover every Gradle/plugin/target combination.
 

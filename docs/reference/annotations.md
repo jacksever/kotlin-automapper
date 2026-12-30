@@ -37,9 +37,11 @@ internal interface UserMapperModule {
 }
 ```
 
-Same-package mappings are available automatically. For [nested mappings across packages](../advanced/nested-object-mapping.md#mappers-in-different-packages), use `@AutoMapperModule(mappers = [AddressMapperModule::class])`. Each entry must be an `@AutoMapperModule` in the same compilation. Registrations are direct and apply only to the declaring module.
+An `internal` module generates `internal` extensions. Other modules generate public extensions.
 
-Use an `internal` module to generate `internal` extensions. Otherwise, the extensions are public.
+Mappers in the same package work together automatically. For [mappers in other packages](../advanced/nested-object-mapping.md#mappers-in-different-packages), use `@AutoMapperModule(mappers = [AddressMapperModule::class])`. Each entry must be an `@AutoMapperModule` in the same compilation. The caller does not inherit that module’s registrations.
+
+Starting with **0.15.0**, AutoMapper checks whether Kotlin could select a different generated overload. If you need both, [choose one explicitly in a converter](../advanced/nested-object-mapping.md#select-an-overload-explicitly).
 
 ### Inherited methods
 

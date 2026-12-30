@@ -24,7 +24,6 @@ import com.google.devtools.ksp.symbol.KSType
 import com.google.devtools.ksp.symbol.KSTypeParameter
 import io.github.jacksever.automapper.annotation.DefaultValue
 import io.github.jacksever.automapper.annotation.DefaultValueSource
-import io.github.jacksever.automapper.annotation.PropertyMapping
 import io.github.jacksever.automapper.processor.exception.MappingException
 import io.github.jacksever.automapper.processor.extension.booleanArg
 import io.github.jacksever.automapper.processor.extension.enumArg
@@ -32,35 +31,34 @@ import io.github.jacksever.automapper.processor.extension.getAnnotations
 import io.github.jacksever.automapper.processor.extension.stringArg
 import io.github.jacksever.automapper.processor.formatter.DiagnosticFormatter
 import io.github.jacksever.automapper.processor.model.ContextParameterDefinition
-import io.github.jacksever.automapper.processor.model.ConverterDefinition
 import io.github.jacksever.automapper.processor.model.MapperDefinition
 import io.github.jacksever.automapper.processor.resolver.MappingTypeResolver
 
 /**
- * A common interface for collecting Mapper Definitions
+ * Reads the mapper declaration shared by signature lookup and function generation.
  */
 internal interface MapperDefinitionCollector {
 
     /**
-     * Collects all the necessary info to create a mapper from a function declaration
+     * Reads a direction and the runtime parameters shared by lookup and code generation.
      *
      * @param types resolver for the current KSP round
      * @param function function declaration to process
      * @param mapperAnnotation specific `@AutoMapper` annotation instance
-     * @param converters list of custom converter functions available for this mapping
-     * @return Valid [MapperDefinition] or null if validation fails
+     * @return the declaration without converters or property renames, or null if validation fails
      */
     fun collectMapperDefinition(
         types: MappingTypeResolver,
         function: KSFunctionDeclaration,
         mapperAnnotation: KSAnnotation,
-        converters: List<ConverterDefinition>,
     ): MapperDefinition?
 }
 
 /**
- * This class encapsulates the logic for parsing a `@AutoMapper` annotation and its
- * containing function into a [MapperDefinition]
+ * Resolves root types, type parameters, contexts and defaults from an annotated method.
+ * [MapperFileCollector] adds converters and property renames only for active modules.
+ *
+ * @property logger reports invalid declarations at the original mapper method
  */
 internal class MapperDefinitionCollectorImpl(
     private val logger: KSPLogger,
@@ -70,19 +68,10 @@ internal class MapperDefinitionCollectorImpl(
         types: MappingTypeResolver,
         function: KSFunctionDeclaration,
         mapperAnnotation: KSAnnotation,
-        converters: List<ConverterDefinition>,
     ): MapperDefinition? = try {
         val parameters = function.parameters
         val functionName = function.simpleName.asString()
         val reversible = mapperAnnotation.booleanArg(name = "reversible", default = true)
-        val propertyMappings = mapperAnnotation.getAnnotations(name = "propertyMappings")
-            .map { annotation ->
-                PropertyMapping(
-                    from = annotation.stringArg(name = "from"),
-                    to = annotation.stringArg(name = "to"),
-                )
-            }
-            .toList()
         val defaultValues = mapperAnnotation.getAnnotations(name = "defaultValues")
             .map { annotation ->
                 DefaultValue(
@@ -158,11 +147,11 @@ internal class MapperDefinitionCollectorImpl(
             source = source,
             target = target,
             function = function,
-            converters = converters,
             reversible = reversible,
+            converters = emptyList(),
             defaultValues = defaultValues,
+            propertyMappings = emptyList(),
             typeParameters = typeParameters,
-            propertyMappings = propertyMappings,
             contextParameters = contextParameters,
         )
     } catch (failure: MappingException) {

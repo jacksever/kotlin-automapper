@@ -189,6 +189,344 @@ class NestedMapperImportTest {
     }
 
     @Test
+    fun `test unregistered reverse overload conflicts at the nested property`() {
+        assertUnsafeCall(
+            sourceType = "ItemDto<String>",
+            targetType = "Item<String>",
+            path = "Order.item",
+        )
+    }
+
+    @Test
+    fun `test nullable property checks overloads after null handling`() {
+        assertUnsafeCall(
+            sourceType = "ItemDto<String>?",
+            targetType = "Item<String>?",
+            path = "Order.item",
+        )
+    }
+
+    @Test
+    fun `test list element reports the conflicting overload`() {
+        assertUnsafeCall(
+            sourceType = "List<ItemDto<String>>",
+            targetType = "List<Item<String>>",
+            path = "Order.item[]",
+        )
+    }
+
+    @Test
+    fun `test map value reports the conflicting overload`() {
+        assertUnsafeCall(
+            sourceType = "Map<String, ItemDto<String>>",
+            targetType = "Map<String, Item<String>>",
+            path = "Order.item[value]",
+        )
+    }
+
+    @Test
+    fun `test map key reports the conflicting overload`() {
+        assertUnsafeCall(
+            sourceType = "Map<ItemDto<String>, String>",
+            targetType = "Map<Item<String>, String>",
+            path = "Order.item[key]",
+        )
+    }
+
+    @Test
+    fun `test reverse overload with incompatible type arguments does not compete`() {
+        assertOptionalCall(reverse = reverseModule(type = "Int"))
+    }
+
+    @Test
+    fun `test reverse overload missing a context argument does not compete`() {
+        assertOptionalCall(reverse = reverseModule(context = "context(count: Int)"))
+    }
+
+    @Test
+    fun `test required parameter cannot intercept the reverse call`() {
+        // Given
+        val source = parentModule(mappers = "catalog.Reverse::class", extraProperty = ", val code: Int = 0")
+        val modules = mapOf(
+            "Child.kt" to childModule(packageName = "catalog", mode = "PARAMETER"),
+            "Reverse.kt" to reverseModule(),
+        )
+
+        // When
+        val code = generate(source = source, modules = modules)
+
+        // Then
+        assertContains(charSequence = code, other = "import catalog.asItem")
+        assertContains(charSequence = code, other = "item.asItem()")
+    }
+
+    @Test
+    fun `test later consumer imports the earlier provider once`() {
+        // Given
+        val parent = parentModule(mappers = "catalog.Child::class", models = "")
+        val provider = childModule(
+            packageName = "catalog",
+            moduleAnnotation = "@AutoMapperModule(converters = [EmptyConverters::class])",
+        )
+
+        // When
+        val result = processSource(
+            source = "package orders\n" + orderModels(),
+            additionalSources = mapOf(
+                "Child.kt" to provider,
+                "EmptyConverters.kt" to "package catalog\nobject EmptyConverters",
+            ),
+            workingDirectory = workingDirectory,
+            processorProviders = listOf(
+                AutoMapperProcessorProvider(),
+                AdditionalModuleProvider(source = parent),
+            ),
+        )
+
+        // Then
+        assertEquals(expected = KotlinSymbolProcessing.ExitCode.OK, actual = result.exitCode)
+        assertContains(charSequence = result.warnings.single(), other = "No @AutoConverter functions found")
+        assertEquals(
+            expected = 1,
+            actual = result.messages.count { message -> message == "Found 1 converter classes in annotation" },
+        )
+        assertEquals(
+            expected = 1,
+            actual = output.readText().lineSequence().count { line -> line == "import catalog.asItem" },
+        )
+    }
+
+    @Test
+    fun `test processing only the consumer still detects an unchanged provider sibling`() {
+        // Given
+        val source = parentModule(mappers = "catalog.Child::class", extraProperty = ", val code: Int = 0")
+        val modules = mapOf(
+            "Child.kt" to childModule(packageName = "catalog", mode = "PARAMETER_WITH_DEFAULT"),
+            "Reverse.kt" to reverseModule(),
+        )
+
+        // When
+        val result = processSource(
+            source = source,
+            additionalSources = modules,
+            workingDirectory = workingDirectory,
+            processorProviders = listOf(ActiveModuleProvider(moduleName = "orders.Parent")),
+        )
+
+        // Then
+        assertOverloadConflict(result = result)
+        assertFalse(actual = workingDirectory.resolve("output/kotlin/catalog/ItemDtoMapper.kt").exists())
+    }
+
+    @Test
+    fun `test unrelated later overload does not rebuild the caller or hide a new warning`() {
+        // Given
+        val source = parentModule(mappers = "catalog.Child::class", extraProperty = ", val code: Int = 0")
+        val child = childModule(packageName = "catalog", mode = "PARAMETER_WITH_DEFAULT")
+        val later = reverseModule(type = "Int", moduleAnnotation = "@AutoMapperModule(converters = [Empty::class])")
+
+        // When
+        val result = processSource(
+            source = source,
+            additionalSources = mapOf("Child.kt" to child, "Empty.kt" to "package catalog\nobject Empty"),
+            workingDirectory = workingDirectory,
+            processorProviders = listOf(AutoMapperProcessorProvider(), AdditionalModuleProvider(source = later)),
+        )
+
+        // Then
+        assertEquals(expected = KotlinSymbolProcessing.ExitCode.OK, actual = result.exitCode)
+        assertContains(charSequence = result.warnings.single(), other = "No @AutoConverter functions found")
+        assertEquals(
+            expected = 1,
+            actual = result.messages.count { message ->
+                message == "AutoMapperProcessor: Building 'orders/OrderDtoMapper.kt'"
+            },
+        )
+    }
+
+    @Test
+    fun `test late duplicate reports only the signature conflict for the earlier provider`() {
+        // Given
+        val source = parentModule(mappers = "catalog.Child::class")
+        val child = childModule(packageName = "catalog")
+
+        // When
+        val result = processSource(
+            source = source,
+            additionalSources = mapOf("Child.kt" to child),
+            workingDirectory = workingDirectory,
+            processorProviders = listOf(
+                AutoMapperProcessorProvider(),
+                AdditionalModuleProvider(source = reverseModule()),
+            ),
+        )
+
+        // Then
+        assertEquals(expected = KotlinSymbolProcessing.ExitCode.PROCESSING_ERROR, actual = result.exitCode)
+        assertContains(charSequence = result.errors.single(), other = "Conflicting generated mapping signature")
+    }
+
+    @Test
+    fun `test later reverse overload cannot replace an earlier nested call`() {
+        // Given
+        val source = parentModule(mappers = "catalog.Child::class", extraProperty = ", val code: Int = 0")
+        val child = childModule(packageName = "catalog", mode = "PARAMETER_WITH_DEFAULT")
+
+        // When
+        val result = processSource(
+            source = source,
+            additionalSources = mapOf("Child.kt" to child),
+            workingDirectory = workingDirectory,
+            processorProviders = listOf(
+                AutoMapperProcessorProvider(),
+                AdditionalModuleProvider(source = reverseModule()),
+            ),
+        )
+
+        // Then
+        assertOverloadConflict(result = result)
+    }
+
+    @Test
+    fun `test late generic overload uses the caller type parameter and collection path`() {
+        // Given
+        val source = parentModule(
+            mappers = "catalog.Child::class",
+            context = "context(values: List<T>)",
+            signature = "<T : CharSequence> map(dto: OrderDto<T>): Order<T>",
+            models = """
+                data class ItemDto<T>(val id: T)
+                data class Item<T>(val id: T, val code: Int = 0)
+                data class OrderDto<T>(val item: List<ItemDto<T>>)
+                data class Order<T>(val item: List<Item<T>>)
+            """,
+        )
+        val child = childModule(
+            packageName = "catalog",
+            mode = "PARAMETER_WITH_DEFAULT",
+            signature = "<U : CharSequence> map(dto: ItemDto<U>): Item<U>",
+        )
+        val later = reverseModule(
+            context = "context(values: List<R>)",
+            signature = "<R : CharSequence> map(item: Item<R>): ItemDto<R>",
+        )
+
+        // When
+        val result = processSource(
+            source = source,
+            additionalSources = mapOf("Child.kt" to child),
+            workingDirectory = workingDirectory,
+            processorProviders = listOf(AutoMapperProcessorProvider(), AdditionalModuleProvider(source = later)),
+        )
+
+        // Then
+        assertOverloadConflict(result = result, path = "Order.item[]")
+    }
+
+    @Test
+    fun `test late overload requiring a missing context cannot intercept a nested call`() {
+        // Given
+        val source = parentModule(mappers = "catalog.Child::class", extraProperty = ", val code: Int = 0")
+        val child = childModule(packageName = "catalog", mode = "PARAMETER_WITH_DEFAULT")
+        val later = reverseModule(context = "context(count: Int)")
+
+        // When
+        val result = processSource(
+            source = source,
+            additionalSources = mapOf("Child.kt" to child),
+            workingDirectory = workingDirectory,
+            processorProviders = listOf(AutoMapperProcessorProvider(), AdditionalModuleProvider(source = later)),
+        )
+
+        // Then
+        assertEquals(expected = KotlinSymbolProcessing.ExitCode.OK, actual = result.exitCode)
+        assertContains(charSequence = output.readText(), other = "item.asItem()")
+    }
+
+    @Test
+    fun `test late overload leaves an explicit converter call alone`() {
+        // Given
+        val source = parentModule(
+            mappers = "catalog.Child::class",
+            extraProperty = ", val code: Int = 0",
+            annotation = "@AutoMapper(reversible = false, converters = [Adapter::class])",
+        )
+        val adapter = """
+            package orders
+
+            import io.github.jacksever.automapper.annotation.AutoConverter
+
+            object Adapter {
+
+                @AutoConverter
+                fun convert(value: ItemDto<String>): Item<String> = Item(id = value.id, code = 2)
+            }
+            """
+        val child = childModule(packageName = "catalog", mode = "PARAMETER_WITH_DEFAULT")
+
+        // When
+        val result = processSource(
+            source = source,
+            additionalSources = mapOf("Adapter.kt" to adapter, "Child.kt" to child),
+            workingDirectory = workingDirectory,
+            processorProviders = listOf(
+                AutoMapperProcessorProvider(),
+                AdditionalModuleProvider(source = reverseModule()),
+            ),
+        )
+
+        // Then
+        assertEquals(expected = KotlinSymbolProcessing.ExitCode.OK, actual = result.exitCode)
+        assertContains(charSequence = output.readText(), other = "Adapter.convert(")
+        assertFalse(actual = ".asItem()" in output.readText())
+    }
+
+    @Test
+    fun `test explicit reverse registration keeps its ordinary zero argument call`() {
+        // Given
+        val source = parentModule(mappers = "catalog.Reverse::class", extraProperty = ", val code: Int = 0")
+        val modules = mapOf(
+            "Child.kt" to childModule(packageName = "catalog", mode = "PARAMETER_WITH_DEFAULT"),
+            "Reverse.kt" to reverseModule(),
+        )
+
+        // When
+        val code = generate(source = source, modules = modules)
+
+        // Then
+        assertContains(charSequence = code, other = "import catalog.asItem")
+        assertContains(charSequence = code, other = "item.asItem()")
+    }
+
+    @Test
+    fun `test registering both the optional and reverse overload reports both providers`() {
+        // Given
+        val source = parentModule(
+            mappers = "catalog.Child::class, catalog.Reverse::class",
+            extraProperty = ", val code: Int = 0",
+        )
+        val modules = mapOf(
+            "Child.kt" to childModule(packageName = "catalog", mode = "PARAMETER_WITH_DEFAULT"),
+            "Reverse.kt" to reverseModule(),
+        )
+
+        // When
+        val result = processSource(
+            source = source,
+            additionalSources = modules,
+            workingDirectory = workingDirectory,
+        )
+
+        // Then
+        assertEquals(expected = KotlinSymbolProcessing.ExitCode.PROCESSING_ERROR, actual = result.exitCode)
+        val message = result.errors.single()
+        assertContains(charSequence = message, other = "Ambiguous nested mapping")
+        assertContains(charSequence = message, other = "Property: Order.item")
+        assertContains(charSequence = message, other = "Candidates: catalog.Child.map, catalog.Reverse.map")
+        assertFalse(actual = output.exists())
+    }
+
+    @Test
     fun `test generic context is checked after substituting the inferred item type`() {
         // Given
         val source = parentModule(
@@ -309,57 +647,170 @@ class NestedMapperImportTest {
         assertContains(charSequence = message, other = "@AutoMapperModule")
     }
 
+    /**
+     * Checks that an unregistered reverse overload stops generation at the expected property path.
+     */
+    private fun assertUnsafeCall(sourceType: String, targetType: String, path: String) {
+        val source = parentModule(
+            mappers = "catalog.Child::class",
+            models = orderModels(
+                extraProperty = ", val code: Int = 0",
+                sourceType = sourceType,
+                targetType = targetType,
+            ),
+        )
+        val modules = mapOf(
+            "Reverse.kt" to reverseModule(),
+            "Child.kt" to childModule(packageName = "catalog", mode = "PARAMETER_WITH_DEFAULT"),
+        )
+
+        val result = processSource(
+            source = source,
+            additionalSources = modules,
+            workingDirectory = workingDirectory,
+        )
+
+        assertOverloadConflict(result = result, path = path)
+        assertFalse(actual = output.exists())
+    }
+
+    /**
+     * Checks that the registered default remains callable when the reverse overload is inapplicable.
+     */
+    private fun assertOptionalCall(reverse: String) {
+        val source = parentModule(mappers = "catalog.Child::class", extraProperty = ", val code: Int = 0")
+        val modules = mapOf(
+            "Reverse.kt" to reverse,
+            "Child.kt" to childModule(packageName = "catalog", mode = "PARAMETER_WITH_DEFAULT"),
+        )
+
+        val code = generate(source = source, modules = modules)
+
+        assertContains(charSequence = code, other = "import catalog.asItem")
+        assertContains(charSequence = code, other = "item.asItem()")
+    }
+
+    /**
+     * Checks the same diagnostic for conflicts discovered in the first round or a later round.
+     */
+    private fun assertOverloadConflict(result: ProcessingResult, path: String = "Order.item") {
+        assertEquals(expected = KotlinSymbolProcessing.ExitCode.PROCESSING_ERROR, actual = result.exitCode)
+        val message = result.errors.single()
+        assertContains(charSequence = message, other = "Conflicting nested mapper overload")
+        assertContains(charSequence = message, other = "Property: $path")
+        assertContains(charSequence = message, other = "catalog.Child.map")
+        assertContains(charSequence = message, other = "catalog.Reverse.map")
+        assertContains(charSequence = message, other = "automatic reverse")
+        assertContains(charSequence = message, other = ".asItem(Int)")
+        assertContains(charSequence = message, other = ".asItem()")
+        assertContains(charSequence = message, other = "@AutoConverter")
+    }
+
+    /**
+     * Adds a zero-argument overload through the automatic reverse direction.
+     */
+    private fun reverseModule(
+        type: String = "String",
+        context: String = "",
+        moduleAnnotation: String = "@AutoMapperModule",
+        signature: String = "map(item: Item<$type>): ItemDto<$type>",
+    ): String = """
+        package catalog
+
+        import io.github.jacksever.automapper.annotation.AutoMapper
+        import io.github.jacksever.automapper.annotation.AutoMapperModule
+        import orders.Item
+        import orders.ItemDto
+
+        $moduleAnnotation
+        interface Reverse {
+
+            @AutoMapper
+            $context
+            fun $signature
+        }
+        """
+
+    /**
+     * Generated consumer file shared by the import and failed-generation assertions.
+     */
     private val output: Path
         get() = workingDirectory.resolve("output/kotlin/orders/OrderDtoMapper.kt")
 
+    /**
+     * Runs the processor and reads the consumer only after successful generation.
+     */
     private fun generate(modules: Map<String, String>, source: String = parentModule()): String {
         val result = processSource(
             source = source,
             additionalSources = modules,
             workingDirectory = workingDirectory,
         )
+
         assertEquals(
             expected = KotlinSymbolProcessing.ExitCode.OK,
             actual = result.exitCode,
             message = result.errors.joinToString(),
         )
+
         return output.readText()
     }
 
+    /**
+     * Varies the nested property type while keeping the same item and order declarations.
+     */
+    private fun orderModels(
+        extraProperty: String = "",
+        sourceType: String = "ItemDto<String>",
+        targetType: String = "Item<String>",
+    ): String = """
+        data class ItemDto<T>(val id: T)
+        data class Item<T>(val id: T$extraProperty)
+        data class OrderDto(val item: $sourceType)
+        data class Order(val item: $targetType)
+        """
+
+    /**
+     * Builds the consumer source. A later-round consumer can reuse models declared in the first round.
+     */
     private fun parentModule(
         context: String = "",
         mappers: String? = null,
         extraProperty: String = "",
+        signature: String = "map(dto: OrderDto): Order",
         annotation: String = "@AutoMapper(reversible = false)",
+        models: String = orderModels(extraProperty = extraProperty),
     ): String = """
         package orders
 
         import io.github.jacksever.automapper.annotation.AutoMapper
         import io.github.jacksever.automapper.annotation.AutoMapperModule
 
-        data class ItemDto<T>(val id: T)
-        data class Item<T>(val id: T$extraProperty)
-        data class OrderDto(val item: ItemDto<String>)
-        data class Order(val item: Item<String>)
+        $models
 
         @AutoMapperModule${mappers?.let { classes -> "(mappers = [$classes])" }.orEmpty()}
         interface Parent {
 
             $annotation
             $context
-            fun map(dto: OrderDto): Order
+            fun $signature
         }
         """
 
+    /**
+     * Builds a one-way provider with configurable context and runtime parameter requirements.
+     */
     private fun childModule(
         packageName: String,
         context: String = "",
         mode: String? = null,
+        moduleAnnotation: String = "@AutoMapperModule",
         signature: String = "map(dto: ItemDto<String>): Item<String>",
     ): String {
         val defaults = mode?.let { source ->
             """, defaultValues = [DefaultValue(property = "code", value = "1", source = DefaultValueSource.$source)]"""
         }.orEmpty()
+
         return """
             package $packageName
 
@@ -370,7 +821,7 @@ class NestedMapperImportTest {
             import orders.Item
             import orders.ItemDto
 
-            @AutoMapperModule
+            $moduleAnnotation
             interface Child {
 
                 @AutoMapper(reversible = false$defaults)
