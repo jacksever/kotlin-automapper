@@ -89,12 +89,9 @@ internal class MapperFunctionBuilder(private val logger: KSPLogger) :
 
         val context = MappingContext(
             types = types,
+            mapping = mapping,
             nestedMappers = nestedMappers,
-            function = definition.function,
             typeParameters = typeParameters,
-            targetType = definition.target.type,
-            receiverType = definition.source.type,
-            contextParameters = definition.contextParameters,
             runtimeParameterNames = function.parameters.map { parameter -> parameter.name },
             isPublicInline = visibility == KModifier.PUBLIC && KModifier.INLINE in function.modifiers,
         )

@@ -24,6 +24,7 @@ import io.github.jacksever.automapper.processor.exception.withMappingContext
 import io.github.jacksever.automapper.processor.model.MapperFileDefinition
 import io.github.jacksever.automapper.processor.model.MappingFunction
 import io.github.jacksever.automapper.processor.resolver.ConverterImportResolver
+import io.github.jacksever.automapper.processor.resolver.JvmNameResolver
 import io.github.jacksever.automapper.processor.resolver.MappingSignatureResolver
 import io.github.jacksever.automapper.processor.resolver.MappingTypeResolver
 import io.github.jacksever.automapper.processor.resolver.NestedMapperResolver
@@ -40,8 +41,8 @@ import io.github.jacksever.automapper.processor.validator.MappingShadowingValida
 internal interface MapperFileBuilder {
 
     /**
-     * Expands both directions and checks rules and overloads within one source file.
-     * The caller checks signatures across files before requesting Kotlin code.
+     * Resolves Kotlin signatures for active files and files used only for lookup.
+     * Only active files need mapping rule checks and JVM names for code generation.
      */
     fun resolveMappings(
         file: MapperFileDefinition,
@@ -62,14 +63,33 @@ internal interface MapperFileBuilder {
 /**
  * Prepares mapping signatures separately from rendering the generated file.
  *
- * @param logger logger for generation and shadowing warnings
+ * @property logger reports file assembly and warnings from generated functions
  */
-internal class MapperFileBuilderImpl(logger: KSPLogger) : MapperFileBuilder {
+internal class MapperFileBuilderImpl(private val logger: KSPLogger) : MapperFileBuilder {
+
+    /**
+     * Checks property mappings and defaults for each direction before rendering.
+     */
     private val ruleValidator = MappingRuleValidator()
+
+    /**
+     * Checks that the forward rules support the requested automatic reverse mapping.
+     */
     private val reverseValidator = AutomaticReverseValidator()
+
+    /**
+     * Warns when Kotlin can prefer a receiver member over the generated extension.
+     */
     private val shadowingValidator = MappingShadowingValidator(logger = logger)
 
+    /**
+     * Normalizes Kotlin signatures for both file-local and package-wide overload checks.
+     */
     private val signatureResolver = MappingSignatureResolver()
+
+    /**
+     * Builds each validated direction using the imports shared by the output file.
+     */
     private val functionBuilder = MapperFunctionBuilder(logger = logger)
 
     override fun resolveMappings(
@@ -84,23 +104,25 @@ internal class MapperFileBuilderImpl(logger: KSPLogger) : MapperFileBuilder {
             }
         }
 
-        definitions.forEach { definition ->
-            definition.withMappingContext {
-                ruleValidator.validate(definition = definition, types = types)
+        if (file.isActive) {
+            definitions.forEach { definition ->
+                definition.withMappingContext {
+                    ruleValidator.validate(definition = definition, types = types)
+                }
+            }
+
+            file.mappers.forEach { definition ->
+                definition.withMappingContext {
+                    reverseValidator.validate(definition = definition, types = types)
+                }
             }
         }
 
-        file.mappers.forEach { definition ->
-            definition.withMappingContext {
-                reverseValidator.validate(definition = definition, types = types)
-            }
-        }
+        val functions = signatureResolver.resolve(module = file.module, definitions = definitions)
 
-        return signatureResolver.resolve(
-            types = types,
-            module = file.module,
-            definitions = definitions,
-        )
+        if (!file.isActive) return functions
+
+        return JvmNameResolver(types = types).resolve(functions = functions)
     }
 
     override fun buildMapperFile(
@@ -109,6 +131,8 @@ internal class MapperFileBuilderImpl(logger: KSPLogger) : MapperFileBuilder {
         mappings: List<MappingFunction>,
         nestedMappers: NestedMapperResolver,
     ): FileSpec {
+        logger.info(message = "AutoMapperProcessor: Building '${file.path}'")
+
         val module = file.module
         val visibility =
             if (Modifier.INTERNAL in module.modifiers) KModifier.INTERNAL else KModifier.PUBLIC

@@ -20,14 +20,18 @@ import com.google.devtools.ksp.ApiFeatures
 import com.google.devtools.ksp.KspExperimental
 import com.google.devtools.ksp.processing.KSPLogger
 import com.google.devtools.ksp.processing.Resolver
+import com.google.devtools.ksp.symbol.KSAnnotation
 import com.google.devtools.ksp.symbol.KSClassDeclaration
 import com.google.devtools.ksp.symbol.KSFunctionDeclaration
 import com.google.devtools.ksp.symbol.KSType
 import com.google.devtools.ksp.validate
 import io.github.jacksever.automapper.annotation.AutoMapper
 import io.github.jacksever.automapper.annotation.AutoMapperModule
+import io.github.jacksever.automapper.annotation.PropertyMapping
 import io.github.jacksever.automapper.processor.extension.findAnnotation
+import io.github.jacksever.automapper.processor.extension.getAnnotations
 import io.github.jacksever.automapper.processor.extension.getArgument
+import io.github.jacksever.automapper.processor.extension.stringArg
 import io.github.jacksever.automapper.processor.formatter.ConverterRegistrationDiagnostic
 import io.github.jacksever.automapper.processor.formatter.ConverterRegistrationDiagnostic.Registration
 import io.github.jacksever.automapper.processor.formatter.DiagnosticFormatter
@@ -41,27 +45,30 @@ import io.github.jacksever.automapper.processor.resolver.MappingTypeResolver
 internal interface MapperFileCollector {
 
     /**
-     * Collects active modules and unchanged source modules in the same output packages.
+     * Collects active modules, registered providers, their package neighbors and earlier callers.
+     * Only active modules contribute converter registrations and property rules.
      *
      * @param resolver resolver belonging to the current KSP round
-     * @param types shared resolver for mapping types and aliases
-     * @param modules valid modules returned by the current annotation query
      * @param apiFeatures processor-wide features used by all KSP validation
-     * @return source groups not yet collected during this processor invocation
+     * @param types shared resolver for mapping types and aliases
+     * @param modules modules to generate in this round
+     * @param callers earlier callers whose signatures are needed to check new overloads
+     * @return current-round source groups for generation and nested lookup
      */
     fun collectMapperFiles(
         resolver: Resolver,
         apiFeatures: ApiFeatures,
         types: MappingTypeResolver,
         modules: List<KSClassDeclaration>,
+        callers: List<KSClassDeclaration>,
     ): List<MapperFileDefinition>
 }
 
 /**
  * Discovers mapper file owners and reuses the existing definition and converter collectors.
  *
- * Only module names are retained across rounds. Previously collected modules are not parsed
- * again, so package discovery cannot repeat converter diagnostics or regenerate their files.
+ * Registered providers and their package siblings participate in lookup even after generation.
+ * Each round resolves them from current annotations and package declarations.
  *
  * @property logger logger shared with definition and converter collection
  */
@@ -69,13 +76,12 @@ internal class MapperFileCollectorImpl(private val logger: KSPLogger) : MapperFi
     ConverterCollector by ConverterCollectorImpl(logger = logger),
     MapperDefinitionCollector by MapperDefinitionCollectorImpl(logger = logger) {
 
-    private val collectedModules = mutableSetOf<String>()
-
     override fun collectMapperFiles(
         resolver: Resolver,
         apiFeatures: ApiFeatures,
         types: MappingTypeResolver,
         modules: List<KSClassDeclaration>,
+        callers: List<KSClassDeclaration>,
     ): List<MapperFileDefinition> {
         val registrations = modules.associateWith { module ->
             registeredModules(module = module, types = types)
@@ -83,17 +89,17 @@ internal class MapperFileCollectorImpl(private val logger: KSPLogger) : MapperFi
 
         val sources = findSourceModules(
             modules = modules,
+            callers = callers,
             resolver = resolver,
             apiFeatures = apiFeatures,
             registered = registrations.values.flatten(),
         )
 
         return sources.flatMap { module ->
-            collectedModules.add(element = checkNotNull(module.qualifiedName).asString())
-
             collectMapperFiles(
                 types = types,
                 module = module,
+                isActive = module in registrations,
                 registeredModules = registrations[module].orEmpty(),
             )
         }
@@ -136,7 +142,8 @@ internal class MapperFileCollectorImpl(private val logger: KSPLogger) : MapperFi
      * Includes unchanged source modules from affected packages when checking file ownership.
      *
      * Incremental annotation queries can omit unchanged modules. Package lookup sees those
-     * declarations as well; dependency modules are excluded because their files are not generated here.
+     * declarations as well. Earlier callers are resolved individually, so their packages
+     * need no additional scan. Compiled dependencies have no source file in this compilation.
      * All returned symbols belong to the current round.
      */
     @OptIn(KspExperimental::class)
@@ -144,18 +151,21 @@ internal class MapperFileCollectorImpl(private val logger: KSPLogger) : MapperFi
         resolver: Resolver,
         apiFeatures: ApiFeatures,
         modules: List<KSClassDeclaration>,
+        callers: List<KSClassDeclaration>,
         registered: List<KSClassDeclaration>,
     ): List<KSClassDeclaration> {
-        val packages = modules.map { module -> module.packageName.asString() }.distinct()
+        val packages = (modules + registered).mapTo(destination = linkedSetOf()) { module ->
+            module.packageName.asString()
+        }
+
         val neighbors = packages.asSequence().flatMap { packageName ->
             resolver.getDeclarationsFromPackage(packageName = packageName)
                 .filterIsInstance<KSClassDeclaration>()
                 .flatMap { declaration -> declaration.sourceModules() }
         }
 
-        return (modules.asSequence() + neighbors + registered)
+        return (modules.asSequence() + neighbors + registered + callers)
             .distinctBy { module -> module.qualifiedName?.asString() }
-            .filter { module -> module.qualifiedName?.asString() !in collectedModules }
             .filter { module -> module.validate(apiFeatures = apiFeatures) }
             .toList()
     }
@@ -177,20 +187,25 @@ internal class MapperFileCollectorImpl(private val logger: KSPLogger) : MapperFi
      *
      * Reverse functions stay in their forward source's file. Concrete generic arguments
      * and type aliases do not create separate owners for one source declaration.
+     *
+     * @param isActive whether the module needs full definitions for generation in this round
      */
     private fun collectMapperFiles(
+        isActive: Boolean,
         types: MappingTypeResolver,
         module: KSClassDeclaration,
         registeredModules: Set<KSClassDeclaration>,
     ): List<MapperFileDefinition> {
-        val moduleAnnotation = module.findAnnotation<AutoMapperModule>() ?: return emptyList()
         val packageName = module.packageName.asString()
-
-        val globalConverters = collectConverters(
-            types = types,
-            packageName = packageName,
-            annotation = moduleAnnotation,
-        ) ?: return emptyList()
+        val globalConverters = if (isActive) {
+            collectConverters(
+                types = types,
+                packageName = packageName,
+                annotation = module.findAnnotation<AutoMapperModule>() ?: return emptyList(),
+            ) ?: return emptyList()
+        } else {
+            emptyList()
+        }
 
         val mappings = module.declarations
             .filterIsInstance<KSFunctionDeclaration>()
@@ -200,30 +215,34 @@ internal class MapperFileCollectorImpl(private val logger: KSPLogger) : MapperFi
             .toList()
 
         if (mappings.isEmpty()) {
-            warnIfMappingsInherited(module = module)
+            if (isActive) warnIfMappingsInherited(module = module)
 
             return emptyList()
         }
 
         return mappings
             .mapNotNull { (function, annotation) ->
-                val localConverters = collectConverters(
+                val declaration = collectMapperDefinition(
+                    types = types,
+                    function = function,
+                    mapperAnnotation = annotation,
+                ) ?: return@mapNotNull null
+
+                if (!isActive) return@mapNotNull declaration
+
+                val local = collectConverters(
                     types = types,
                     annotation = annotation,
                     packageName = packageName,
                 ) ?: return@mapNotNull null
 
-                val converters = prioritizeConverters(
-                    function = function,
-                    local = localConverters,
-                    global = globalConverters,
-                )
-
-                collectMapperDefinition(
-                    types = types,
-                    function = function,
-                    converters = converters,
-                    mapperAnnotation = annotation,
+                declaration.copy(
+                    converters = prioritizeConverters(
+                        local = local,
+                        function = function,
+                        global = globalConverters,
+                    ),
+                    propertyMappings = annotation.propertyMappings(),
                 )
             }
             .groupBy { definition -> definition.source.declaration }
@@ -231,11 +250,25 @@ internal class MapperFileCollectorImpl(private val logger: KSPLogger) : MapperFi
                 MapperFileDefinition(
                     module = module,
                     source = source,
+                    isActive = isActive,
                     mappers = definitions,
                     registeredModules = registeredModules,
                 )
             }
     }
+
+    /**
+     * Property renames affect the body only. Reading them is unnecessary for overload lookup.
+     */
+    private fun KSAnnotation.propertyMappings(): List<PropertyMapping> =
+        getAnnotations(name = "propertyMappings")
+            .map { annotation ->
+                PropertyMapping(
+                    from = annotation.stringArg(name = "from"),
+                    to = annotation.stringArg(name = "to"),
+                )
+            }
+            .toList()
 
     /**
      * Warns once when a module has no directly annotated mappings but a base method does.

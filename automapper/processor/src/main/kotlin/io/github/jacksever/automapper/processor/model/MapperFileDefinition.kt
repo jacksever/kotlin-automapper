@@ -23,12 +23,14 @@ import io.github.jacksever.automapper.processor.extension.toJoinedSimpleName
 /**
  * Describes one source group and its unchanged generated file name for the current round.
  *
+ * @property isActive whether this group needs a body and an output file in this round
  * @property module declaration owning the mapping group
  * @property source original source declaration shared by the mapper methods
  * @property mappers forward definitions whose reverse functions stay in the same file
  * @property registeredModules direct nested mapper dependencies of the owning module
  */
 internal data class MapperFileDefinition(
+    val isActive: Boolean,
     val module: KSClassDeclaration,
     val source: KSClassDeclaration,
     val mappers: List<MapperDefinition>,

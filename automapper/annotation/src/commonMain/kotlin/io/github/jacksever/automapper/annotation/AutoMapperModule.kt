@@ -31,6 +31,10 @@ import kotlin.reflect.KClass
  * list the modules you need in [mappers]. A matching registration takes priority
  * over a local mapping. Each module uses only its own registrations.
  *
+ * Kotlin imports all overloads of an extension together. If another generated
+ * overload can intercept a registered call, use an [AutoConverter] that passes
+ * explicit arguments to the intended extension.
+ *
  * @property converters classes or objects that provide [AutoConverter] functions for this module
  * @property mappers modules in the same compilation that provide nested mappings
  */

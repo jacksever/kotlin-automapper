@@ -34,26 +34,40 @@ import io.github.jacksever.automapper.processor.resolver.NestedMapperResolver
  * Contexts and their KSP symbols are never retained between processing rounds.
  *
  * @property types shared resolver for the current round
- * @property targetType destination of the generated function
- * @property receiverType implicit extension receiver available during conversion
+ * @property mapping resolved direction and original declaration
  * @property isPublicInline whether the generated body must use public API declarations
- * @property function original mapper declaration used for diagnostics and opt-in propagation
- * @property nestedMappers nested mapper lookup shared by functions in the same file
+ * @property nestedMappers nested mapper lookup shared by the current processing round
  * @property runtimeParameterNames names of the runtime parameters in the generated declaration
  * @property typeParameters KotlinPoet scope for the generated function's type variables and bounds
- * @property contextParameters explicitly declared Kotlin context parameters
  */
 internal class MappingContext(
     val types: MappingTypeResolver,
-    val targetType: KSType,
-    val receiverType: KSType,
+    val mapping: MappingFunction,
     val isPublicInline: Boolean,
-    val function: KSFunctionDeclaration,
     val nestedMappers: NestedMapperResolver,
     val runtimeParameterNames: List<String>,
     val typeParameters: TypeParameterResolver,
-    val contextParameters: List<ContextParameterDefinition>,
 ) {
+
+    /**
+     * Original mapper method used for diagnostics in both generated directions.
+     */
+    val function: KSFunctionDeclaration = mapping.definition.function
+
+    /**
+     * Return type of the current direction, including its type arguments.
+     */
+    val targetType: KSType = mapping.definition.target.type
+
+    /**
+     * Extension receiver available as an implicit argument in the generated body.
+     */
+    val receiverType: KSType = mapping.definition.source.type
+
+    /**
+     * Declared context parameters available to nested mappers and converters.
+     */
+    val contextParameters = mapping.definition.contextParameters
 
     /**
      * Tracks the current target property path for diagnostics within this mapping function.

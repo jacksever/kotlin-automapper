@@ -34,9 +34,17 @@ import kotlin.test.assertFalse
 
 /**
  * Result of processing isolated Kotlin sources.
+ *
+ * @property errors processing errors in reporting order
+ * @property messages informational events used to verify work performed across rounds
+ * @property warnings processing warnings in reporting order
+ * @property errorLocations source location for each error, when available
+ * @property warningLocations source location for each warning, when available
+ * @property exitCode final KSP status
  */
 internal data class ProcessingResult(
     val errors: List<String>,
+    val messages: List<String>,
     val warnings: List<String>,
     val errorLocations: List<FileLocation?>,
     val warningLocations: List<FileLocation?>,
@@ -101,16 +109,41 @@ internal fun processSource(
     return ProcessingResult(
         exitCode = exitCode,
         errors = logger.errors.toList(),
+        messages = logger.messages.toList(),
         warnings = logger.warnings.toList(),
         errorLocations = logger.errorLocations.toList(),
         warningLocations = logger.warningLocations.toList(),
     )
 }
 
+/**
+ * Collects diagnostics across rounds. Repeated events remain visible to the tests.
+ */
 private class DiagnosticLogger : KSPLogger {
+
+    /**
+     * Records converter collection and file assembly so tests can detect repeated work.
+     */
+    val messages = mutableListOf<String>()
+
+    /**
+     * Processing errors in the same order as [errorLocations].
+     */
     val errors = mutableListOf<String>()
+
+    /**
+     * Processing warnings in the same order as [warningLocations].
+     */
     val warnings = mutableListOf<String>()
+
+    /**
+     * Keeps the error index aligned even when KSP supplies no source location.
+     */
     val errorLocations = mutableListOf<FileLocation?>()
+
+    /**
+     * Keeps the warning index aligned even when KSP supplies no source location.
+     */
     val warningLocations = mutableListOf<FileLocation?>()
 
     override fun error(message: String, symbol: KSNode?) {
@@ -123,7 +156,11 @@ private class DiagnosticLogger : KSPLogger {
     }
 
     override fun logging(message: String, symbol: KSNode?) = Unit
-    override fun info(message: String, symbol: KSNode?) = Unit
+
+    override fun info(message: String, symbol: KSNode?) {
+        messages += message
+    }
+
     override fun warn(message: String, symbol: KSNode?) {
         warnings += message
         warningLocations += symbol?.location as? FileLocation

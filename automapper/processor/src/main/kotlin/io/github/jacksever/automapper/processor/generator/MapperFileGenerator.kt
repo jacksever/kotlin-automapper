@@ -30,6 +30,7 @@ import io.github.jacksever.automapper.processor.collector.MapperFileCollectorImp
 import io.github.jacksever.automapper.processor.exception.MappingException
 import io.github.jacksever.automapper.processor.model.MapperDefinition
 import io.github.jacksever.automapper.processor.model.MapperFileDefinition
+import io.github.jacksever.automapper.processor.model.NestedCall
 import io.github.jacksever.automapper.processor.model.ResolvedMapperFile
 import io.github.jacksever.automapper.processor.resolver.MappingTypeResolver
 import io.github.jacksever.automapper.processor.resolver.NestedMapperResolver
@@ -42,11 +43,12 @@ import io.github.jacksever.automapper.processor.validator.MappingSignatureValida
 internal interface MapperFileGenerator {
 
     /**
-     * Checks file ownership and package signatures before writing active source groups.
+     * Validates files and signatures, rechecks previous calls affected by new overloads
+     * and writes each active source group once.
      *
      * @param resolver resolver belonging to the current KSP round
-     * @param modules valid modules returned by the annotation query
      * @param apiFeatures processor-wide features shared with all KSP validation
+     * @param modules valid modules returned by the annotation query
      */
     fun generateMapperFiles(
         resolver: Resolver,
@@ -58,7 +60,7 @@ internal interface MapperFileGenerator {
 /**
  * Owns source group collection, output validation, file assembly, and dependency-aware writes.
  *
- * Collection and ownership state contain only string identifiers between KSP rounds.
+ * Only symbol-free identifiers and recorded nested calls survive across rounds.
  * Builders receive current-round symbols, while only active groups with unique paths and signatures are written.
  *
  * @property logger logger shared with collection, validation, and file assembly
@@ -81,18 +83,50 @@ internal class MapperFileGeneratorImpl(
      */
     private val signatureValidator = MappingSignatureValidator(logger = logger)
 
+    /**
+     * Lookup alone never marks a module as processed. Each active module generates all
+     * its source groups together, including modules discovered earlier through package lookup.
+     */
+    private val processedModules = mutableSetOf<String>()
+
+    /**
+     * A later processor can add an overload to a package imported by an earlier file.
+     * Index actual calls so only those in affected packages need to be checked again.
+     */
+    private val callsByPackage = mutableMapOf<String, MutableList<NestedCall>>()
+
     override fun generateMapperFiles(
         resolver: Resolver,
         apiFeatures: ApiFeatures,
         modules: List<KSClassDeclaration>,
     ) {
+        val active = modules.filter { module ->
+            processedModules.add(element = checkNotNull(module.qualifiedName).asString())
+        }
+
+        if (active.isEmpty()) return
+
+        val previousCalls = active
+            .map { module -> module.packageName.asString() }
+            .distinct()
+            .flatMap { packageName -> callsByPackage[packageName].orEmpty() }
+
+        val callers = previousCalls
+            .map(transform = NestedCall::module)
+            .distinct()
+            .mapNotNull { name ->
+                resolver.getClassDeclarationByName(name = resolver.getKSNameFromString(name))
+            }
+
         val types = MappingTypeResolver(resolver = resolver)
         val files = collectMapperFiles(
             types = types,
-            modules = modules,
+            modules = active,
+            callers = callers,
             resolver = resolver,
             apiFeatures = apiFeatures,
         )
+
         val pathConflicts = fileValidator.findConflicts(files = files)
         val resolved = files
             .filterNot { file -> file.path in pathConflicts }
@@ -105,24 +139,39 @@ internal class MapperFileGeneratorImpl(
             }
 
         val signatureConflicts = signatureValidator.findConflicts(files = resolved)
-
         val valid = resolved.filterNot { candidate -> candidate.file.path in signatureConflicts }
-        val nestedMappers = NestedMapperResolver(files = valid)
+        val nestedMappers = NestedMapperResolver(files = valid, types = types)
+        val callsByCaller = previousCalls.groupBy(keySelector = NestedCall::caller)
 
         valid.forEach { (file, mappings) ->
-            if (file.module !in modules) return@forEach
+            if (!file.isActive) {
+                val calls =
+                    mappings.flatMap { mapping -> callsByCaller[mapping.signature].orEmpty() }
+
+                file.reportFailures { nestedMappers.recheck(calls = calls, resolver = resolver) }
+
+                return@forEach
+            }
 
             file.reportFailures {
-                logger.info(message = "AutoMapperProcessor: Generating mapper file '${file.fileName}' for source class '${file.owner.source}'")
-
                 val spec = buildMapperFile(
                     file = file,
                     types = types,
                     mappings = mappings,
                     nestedMappers = nestedMappers,
                 )
+                val calls = nestedMappers.calls(file = file)
 
-                writeMapperFile(fileSpec = spec, dependencies = file.dependencies())
+                writeMapperFile(
+                    fileSpec = spec,
+                    dependencies = file.dependencies(aggregating = calls.isNotEmpty()),
+                )
+
+                calls.forEach { call ->
+                    callsByPackage.getOrPut(key = call.selected.packageName) { mutableListOf() }
+                        .add(element = call)
+                }
+
                 logger.info(message = "AutoMapperProcessor: Successfully generated '${file.fileName}'")
             }
         }
@@ -130,9 +179,10 @@ internal class MapperFileGeneratorImpl(
 
     /**
      * Associates each output with its own inputs and directly registered mapper modules.
-     * A provider can add or remove a matching direction without changing the caller.
+     * Imports depend on an open set of overloads. A new source file can introduce one,
+     * so only files calling registered extensions require aggregating dependencies.
      */
-    private fun MapperFileDefinition.dependencies(): Dependencies {
+    private fun MapperFileDefinition.dependencies(aggregating: Boolean): Dependencies {
         val allConverters = mappers.flatMap(transform = MapperDefinition::converters)
         val dependencies = buildList {
             add(element = module.containingFile)
@@ -146,7 +196,7 @@ internal class MapperFileGeneratorImpl(
             .distinct()
             .toTypedArray()
 
-        return Dependencies(aggregating = false, *dependencies)
+        return Dependencies(aggregating = aggregating, *dependencies)
     }
 
     /**

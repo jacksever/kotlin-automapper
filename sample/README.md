@@ -153,6 +153,7 @@ Open the same feature package in [`integrationTest`](src/integrationTest/kotlin/
 | `sealedclasses`           | Object/data branches, nesting, renaming, defaults, delegation, generic leaf filtering, one-way merging, and diamond inheritance     |
 | `shadowing`               | Model member priority, explicit import aliases, nested converter adapters, optional/runtime arguments, and generic member inference |
 | `generation`              | File naming, grouped targets, reverse calls and cross-package imports for properties, lists and map entries                         |
+| `generation/overloads`    | Selecting overloads for properties and list elements with a converter, and for map keys and nullable values without one             |
 | `generics`                | Concrete/open arguments, bounds, aliases, inherited members, converters, projections, defaults, and sealed leaves                   |
 | `objects`                 | Compatible object assignment, subtype widening, converters, and reference preservation                                              |
 | `identifiers`             | Keywords and names containing spaces in properties, parameters, enum entries, and defaults                                          |
@@ -221,6 +222,7 @@ KSP runs on the JVM. Put sources that should fail processing or trigger a warnin
 <summary>Find a processor test by topic</summary>
 
 - `MappingSignatureDiagnosticTest` covers Kotlin signature collisions and JVM erasure.
+- [`NestedMapperImportTest`](../automapper/processor/src/test/kotlin/io/github/jacksever/automapper/processor/NestedMapperImportTest.kt) covers cross-package imports, ambiguous registrations and competing overloads across KSP rounds.
 - `NestedConstructionDiagnosticTest` and `NestedConstructorVisibilityTest` cover recursion, depth limits and inaccessible constructors.
 - `EmptyDefaultDiagnosticTest` covers missing and blank fallback expressions.
 - `ConverterCallabilityDiagnosticTest` checks whether generated code can invoke the registered method.

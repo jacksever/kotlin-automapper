@@ -98,7 +98,8 @@ A warning (`w: [ksp]`) can accompany generated code. For example, mapping an unm
 | `Recursive nested construction`                 | The same target type appears twice on an active constructor path. Supply a terminating value for the [recursive property](advanced/nested-object-mapping.md#recursive-constructor-paths).                       |
 | `Nested construction depth limit`               | Automatic construction needs more than 32 nested constructors on one path. Split paths deeper than 32 nested constructors or supply a prebuilt nested object.                                                   |
 | `Invalid mapper registration`                   | An entry in `mappers` is not an `@AutoMapperModule` in this compilation. Register a source module or wrap a compiled extension in a converter.                                                                  |
-| `Ambiguous nested mapping`                      | Registered modules in multiple packages match the same pair. [Keep one matching module or use a converter](advanced/nested-object-mapping.md#which-mapper-is-called).                                           |
+| `Ambiguous nested mapping`                      | Several registered mappers handle the same pair. [Keep one match in `mappers`](advanced/nested-object-mapping.md#which-mapper-is-called) or use a converter.                                                    |
+| `Conflicting nested mapper overload`            | Kotlin may pick a different overload than the one registered. Remove the competing overload or [pass an argument explicitly](advanced/nested-object-mapping.md#select-an-overload-explicitly).                  |
 | Unresolved `asNestedTarget()` in generated code | For another package, add its module to [`mappers`](advanced/nested-object-mapping.md#mappers-in-different-packages). Check the direction, context and required arguments.                                       |
 
 ### Enums and sealed variants

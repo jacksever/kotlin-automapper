@@ -14,6 +14,7 @@ If `User` has an `address`, map that object. If it only has `city`, AutoMapper c
     - **Structure**
         - [Nested properties](#convert-an-existing-nested-property)
         - [Different mapper packages](#mappers-in-different-packages)
+        - [Overloaded extensions](#select-an-overload-explicitly)
         - [Flat fields](#construct-a-missing-nested-target-from-flat-properties)
     - **Inputs**
         - [Context](#pass-context-to-a-nested-mapper)
@@ -150,12 +151,15 @@ The generated `UserMapper.kt` imports `addresses.asAddressDto` and `addresses.as
 
 ### Which mapper is called?
 
-1. An applicable [registered converter](custom-type-conversion.md#define-and-register-a-converter) takes priority. Compatible values can still be assigned directly.
-2. For a nested call, AutoMapper looks for the same source and target classes with compatible type arguments. The extension must work without explicit arguments. Its [context requirements](#pass-context-to-a-nested-mapper) must be satisfied. [Required runtime arguments](#supply-nested-runtime-arguments-explicitly) need an adapter.
-3. AutoMapper checks the modules listed in `mappers` first. If none matches, Kotlin looks for the extension in the caller's package. Registering a module does not expose other modules in its package, its own dependencies or its converters. AutoMapper can alias same-named extensions for different model pairs.
-4. If registered modules in multiple packages match the same pair, KSP reports `Ambiguous nested mapping` with the property path and candidate methods. Keep only the intended module in `mappers` or register a converter that calls it explicitly.
+1. **Check converters first.** An applicable [registered converter](custom-type-conversion.md#define-and-register-a-converter) takes priority. Otherwise, AutoMapper assigns compatible values directly, which can [preserve object identity](../guides/data-classes.md#object-identity-and-copying).
+2. **Look in `mappers`.** For a nested call, the source and target classes must match, including compatible type arguments. You must be able to call the extension without explicit arguments, and its [context](#pass-context-to-a-nested-mapper) must be available. Use an adapter for [required runtime arguments](#supply-nested-runtime-arguments-explicitly).
+3. **Fall back to the caller’s package.** If no registration matches, Kotlin looks for a local extension, including one you wrote yourself. If none applies, the call fails to compile.
 
-If you omit a required registration or no generated match is available, the call stays local so a handwritten extension in the caller's package can still handle it. Kotlin reports an unresolved call if no such extension exists. To use an extension from a compiled dependency, import it in a registered converter. On 0.13.0, use the same adapter or keep the mapper declarations together.
+If several registered mappings match, KSP reports `Ambiguous nested mapping` with the property path and candidate methods. Starting with **0.15.0**, this includes candidates in the same package. Keep only the intended mapping or [select an overload explicitly](#select-an-overload-explicitly).
+
+Each module uses its own mapper and converter registrations. To call an extension from a compiled dependency, import it in a registered converter. On 0.13.0, use the same adapter or keep the mapper declarations together.
+
+For nullable properties, see [how a safe call preserves a null value](../guides/nullability.md#map-a-nullable-nested-object).
 
 !!! note "Which packages qualify for nested mapping?"
 
@@ -167,7 +171,92 @@ If you omit a required registration or no generated match is available, the call
 
     If `Address` already declares an applicable `asAddressDto()` member, Kotlin can select it instead of the generated extension. A shadowing warning on the address mapper does not rewrite the outer mapping. Use a registered converter that imports the generated extension with an alias; see the [complete nested selection example](../reference/generated-code.md#model-members-shadowing-extensions).
 
-Compatible nested property types are assigned directly and may share references. See [object identity](../guides/data-classes.md#object-identity-and-copying). A nullable nested source uses a safe call for a nullable target; see the [nullable nested-object example](../guides/nullability.md#map-a-nullable-nested-object).
+### Select an overload explicitly
+
+Suppose you expect `order.item.tag` to be `"chosen"`, but `dto.asItem()` returns an item tagged `"base"`. Even if you register only `Preferred`, the import `catalog.asItem` brings both overloads into scope.
+
+- `Preferred` generates `ItemDto.asItem(tag: String = "chosen")`.
+- `Reverse` generates `ItemDto.asItem()` automatically for the reverse direction. It uses the constructor default `"base"`.
+
+Kotlin prefers the second overload for `dto.asItem()` because it uses fewer default arguments. An import alias still brings both overloads into scope.
+
+Starting with **0.15.0**, AutoMapper reports `Conflicting nested mapper overload` when it cannot guarantee that Kotlin will call the registered mapper. The diagnostic identifies the property, the selected mapper and the competing overloads.
+
+**Pass `tag` explicitly** in a converter to keep both overloads. Here, `ItemAdapter` calls `asItem` directly, so `Orders` needs only the converter. The same approach works for list elements, map keys and map values.
+
+=== "Item mappers"
+
+    ```kotlin title="catalog/Items.kt"
+    package catalog
+
+    import io.github.jacksever.automapper.annotation.AutoMapper
+    import io.github.jacksever.automapper.annotation.AutoMapperModule
+    import io.github.jacksever.automapper.annotation.DefaultValue
+    import io.github.jacksever.automapper.annotation.DefaultValueSource
+
+    data class ItemDto(val id: Int)
+    data class Item(val id: Int, val tag: String = "base")
+
+    @AutoMapperModule
+    interface Preferred {
+
+        @AutoMapper(
+            reversible = false,
+            defaultValues = [
+                DefaultValue(
+                    property = "tag",
+                    value = "chosen",
+                    source = DefaultValueSource.PARAMETER_WITH_DEFAULT,
+                ),
+            ],
+        )
+        fun map(source: ItemDto): Item
+    }
+
+    @AutoMapperModule
+    interface Reverse {
+
+        @AutoMapper
+        fun map(source: Item): ItemDto
+    }
+    ```
+
+=== "Order mapper and usage"
+
+    ```kotlin title="checkout/Orders.kt"
+    package checkout
+
+    import catalog.Item
+    import catalog.ItemDto
+    import catalog.asItem
+    import io.github.jacksever.automapper.annotation.AutoConverter
+    import io.github.jacksever.automapper.annotation.AutoMapper
+    import io.github.jacksever.automapper.annotation.AutoMapperModule
+
+    data class OrderDto(val item: ItemDto)
+    data class Order(val item: Item)
+
+    object ItemAdapter {
+
+        @AutoConverter
+        fun convert(source: ItemDto): Item = source.asItem(tag = "chosen")
+    }
+
+    @AutoMapperModule
+    interface Orders {
+
+        @AutoMapper(reversible = false, converters = [ItemAdapter::class])
+        fun map(source: OrderDto): Order
+    }
+
+    fun example() {
+        val dto = ItemDto(id = 1)
+        val order = OrderDto(item = dto).asOrder()
+
+        check(value = dto.asItem().tag == "base")
+        check(value = order.item.tag == "chosen")
+    }
+    ```
 
 ## Construct a missing nested target from flat properties
 
