@@ -56,7 +56,9 @@ Use a converter when you need a deep copy or immutable result. Handle cyclic gra
 
 ## Constructor and property scope
 
-Only primary-constructor parameters are populated. Source properties must be accessible from generated code. Private/protected members, setters, body-property population, builder APIs, and arbitrary nested property paths are not handled as general strategies.
+AutoMapper fills primary-constructor parameters only. In [each direction](../guides/data-classes.md#constructor-and-property-access), the generated extension needs access to the model types, their enclosing types, the target constructor and the source properties it reads. It does not populate body properties through setters, call builders or interpret property paths.
+
+An `internal` constructor or property is accessible within the same module. A public inline mapper also needs public API access. Use `@PublishedApi` on internal declarations only if you intend to expose them to inline callers. It does not grant access to another module’s internal declarations.
 
 Missing required nested targets can be constructed from flat source properties. This is not arbitrary flattening, and outer rename/default rules are not automatically inherited by that nested step. Missing nullable targets and target constructor defaults take precedence over recursive construction.
 

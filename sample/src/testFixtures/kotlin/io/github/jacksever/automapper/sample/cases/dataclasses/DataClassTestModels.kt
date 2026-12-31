@@ -87,3 +87,35 @@ data class ExtraPropertySource(val id: Int, val extra: String)
 data class BodyPropertyTarget(val id: Int) {
     val extra: String = "initializer"
 }
+
+/**
+ * Exposes an identifier while keeping the constructor and email address private.
+ */
+@ConsistentCopyVisibility
+internal data class Account private constructor(
+    val id: Int,
+    private val email: String,
+) {
+
+    /**
+     * Provides the public entry point for account creation.
+     */
+    companion object {
+
+        /**
+         * Opens an account with the supplied identifier and email address.
+         */
+        fun open(id: Int, email: String): Account = Account(id = id, email = email)
+    }
+}
+
+/**
+ * Accepts an identifier through the constructor and keeps the property private.
+ */
+internal data class AccountSummary(private val id: Int) {
+
+    /**
+     * Displays the identifier supplied to the constructor.
+     */
+    val label: String = "Account #$id"
+}

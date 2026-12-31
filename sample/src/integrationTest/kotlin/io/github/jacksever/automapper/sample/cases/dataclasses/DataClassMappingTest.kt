@@ -21,7 +21,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertIs
 
 /**
- * Verifies constructor mapping, renaming, and source property selection
+ * Verifies constructor mapping, renaming, and source property selection.
  */
 class DataClassMappingTest {
 
@@ -163,5 +163,17 @@ class DataClassMappingTest {
 
         // Then
         assertEquals(expected = SimpleSource(id = 7, name = "Reverse"), actual = target)
+    }
+
+    @Test
+    fun `test one way mapping reads the public id and initializes a private target property`() {
+        // Given
+        val source = Account.open(id = 7, email = "owner@example.com")
+
+        // When
+        val target = source.asAccountSummary()
+
+        // Then
+        assertEquals(expected = "Account #7", actual = target.label)
     }
 }

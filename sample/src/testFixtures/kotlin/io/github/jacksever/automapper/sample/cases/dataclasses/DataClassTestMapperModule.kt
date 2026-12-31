@@ -65,4 +65,7 @@ internal interface DataClassTestMapperModule {
 
     @AutoMapper(reversible = false)
     fun bodyPropertyMapper(from: ExtraPropertySource): BodyPropertyTarget
+
+    @AutoMapper(reversible = false)
+    fun accountMapper(from: Account): AccountSummary
 }
