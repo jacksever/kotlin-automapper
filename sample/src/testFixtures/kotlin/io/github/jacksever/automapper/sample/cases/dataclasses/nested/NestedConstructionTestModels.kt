@@ -65,3 +65,22 @@ internal data class Branches(
     val left: Box<Box<Node>>,
     val right: Box<Box<Node>>,
 )
+
+/**
+ * Owns items that can only be created through a specific catalog instance.
+ */
+internal abstract class Catalog(val name: String) {
+
+    /**
+     * Keeps a reference to the catalog that issued the identifier.
+     */
+    inner class Item(val id: Int)
+}
+
+/**
+ * Supplies both references when the mapper constructs a boxed selection.
+ */
+internal data class Selection(
+    val catalog: Catalog,
+    val item: Catalog.Item,
+)

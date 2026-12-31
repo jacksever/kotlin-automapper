@@ -546,7 +546,11 @@ class SealedDiagnosticTest {
 
         assertContains(charSequence = error, other = "Mapping: Target -> Source")
         assertContains(charSequence = error, other = "Sealed leaf: example.Target.Status -> example.Source.Status")
-        assertContains(charSequence = error, other = "abstract")
+        assertContains(charSequence = error, other = "an abstract class cannot be instantiated")
+        assertContains(
+            charSequence = error,
+            other = "Hint: Select a concrete target class or write an explicit mapping function.",
+        )
         assertFalse(actual = workingDirectory.resolve("output/kotlin/example/SourceMapper.kt").exists())
     }
 

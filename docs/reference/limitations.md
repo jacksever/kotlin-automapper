@@ -60,7 +60,7 @@ AutoMapper fills primary-constructor parameters only. In [each direction](../gui
 
 An `internal` constructor or property is accessible within the same module. A public inline mapper also needs public API access. Use `@PublishedApi` on internal declarations only if you intend to expose them to inline callers. It does not grant access to another module’s internal declarations.
 
-Missing required nested targets can be constructed from flat source properties. This is not arbitrary flattening, and outer rename/default rules are not automatically inherited by that nested step. Missing nullable targets and target constructor defaults take precedence over recursive construction.
+[Construction from flat properties](../advanced/nested-object-mapping.md#which-nested-types-can-automapper-construct) requires a concrete class that can be created without an enclosing instance. A compatible source value, a constructor default or a nullable fallback avoids that call. Outer rename and default rules do not propagate to the nested constructor. The reverse mapping cannot automatically flatten nested properties.
 
 ## Collections and generic constraints
 

@@ -23,9 +23,10 @@ import kotlin.io.path.readText
 import kotlin.test.Test
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 
 /**
- * Verifies that constructing missing properties stops on recursive paths.
+ * Checks which nested objects can be constructed and where recursive construction stops.
  */
 class NestedConstructionDiagnosticTest {
 
@@ -34,6 +35,230 @@ class NestedConstructionDiagnosticTest {
      */
     @TempDir
     lateinit var workingDirectory: Path
+
+    @Test
+    fun `test abstract class cannot be constructed from flat properties`() {
+        // Given
+        val source = mapperSource(
+            target = "Out",
+            models = """
+                abstract class AbstractDetails(val id: Int)
+                data class Out(val details: AbstractDetails)
+            """,
+        )
+
+        // When
+        val result = processSource(workingDirectory = workingDirectory, source = source)
+
+        // Then
+        result.assertMappingError(
+            source = source,
+            workingDirectory = workingDirectory,
+            expectedMessage = "Cannot construct 'example.AbstractDetails': an abstract class cannot be instantiated",
+        )
+        assertContains(charSequence = result.errors.single(), other = "Property: Out.details")
+    }
+
+    @Test
+    fun `test inner class requires an enclosing instance`() {
+        // Given
+        val source = mapperSource(
+            target = "Out",
+            models = """
+                class Owner {
+                    inner class Details(val id: Int)
+                }
+
+                data class Out(val details: Owner.Details)
+            """,
+        )
+
+        // When
+        val result = processSource(workingDirectory = workingDirectory, source = source)
+
+        // Then
+        result.assertMappingError(
+            source = source,
+            workingDirectory = workingDirectory,
+            expectedMessage = "Cannot construct 'example.Owner.Details': an inner class requires an enclosing instance",
+        )
+        assertContains(charSequence = result.errors.single(), other = "Property: Out.details")
+        assertContains(charSequence = result.errors.single(), other = "Hint: Supply an existing instance")
+    }
+
+    @Test
+    fun `test sealed class requires a concrete subtype at the nested path`() {
+        // Given
+        val source = mapperSource(
+            target = "Out",
+            models = """
+                sealed class Details(val id: Int)
+                data class Payload(val details: Details)
+                data class Out(val payload: Payload)
+            """,
+        )
+
+        // When
+        val result = processSource(workingDirectory = workingDirectory, source = source)
+
+        // Then
+        result.assertMappingError(
+            source = source,
+            workingDirectory = workingDirectory,
+            expectedMessage = "Cannot construct 'example.Details': a sealed class cannot be instantiated",
+        )
+        assertContains(charSequence = result.errors.single(), other = "Property: Out.payload.details")
+    }
+
+    @Test
+    fun `test reverse construction reports the original mapper and the reverse target path`() {
+        // Given
+        val source = """
+            package example
+
+            import io.github.jacksever.automapper.annotation.AutoMapper
+            import io.github.jacksever.automapper.annotation.AutoMapperModule
+
+            abstract class Details(val id: Int)
+            data class Source(val id: Int, val details: Details)
+            data class Flat(val id: Int)
+
+            @AutoMapperModule
+            internal interface MapperModule {
+
+                @AutoMapper
+                fun map(source: Source): Flat
+            }
+            """
+
+        // When
+        val result = processSource(workingDirectory = workingDirectory, source = source)
+
+        // Then
+        result.assertMappingError(
+            source = source,
+            workingDirectory = workingDirectory,
+            expectedMessage = "Cannot construct 'example.Details': an abstract class cannot be instantiated",
+        )
+        val error = result.errors.single()
+
+        assertContains(charSequence = error, other = "Mapping: Flat -> Source")
+        assertContains(charSequence = error, other = "Property: Source.details")
+    }
+
+    @Test
+    fun `test converter and fallbacks bypass nested construction`() {
+        // Given
+        val source = """
+            package example
+
+            import io.github.jacksever.automapper.annotation.AutoConverter
+            import io.github.jacksever.automapper.annotation.AutoMapper
+            import io.github.jacksever.automapper.annotation.AutoMapperModule
+
+            abstract class Details(val id: Int)
+            class Item(id: Int) : Details(id = id)
+
+            class Owner {
+                inner class Entry(val id: Int)
+            }
+
+            object Converters {
+
+                @AutoConverter
+                fun convert(id: Int): Details = Item(id = id)
+            }
+
+            data class Source(val details: Int)
+            data class Out(
+                val details: Details,
+                val entry: Owner.Entry?,
+                val fallback: Details = Item(id = 0),
+            )
+
+            @AutoMapperModule(converters = [Converters::class])
+            internal interface MapperModule {
+
+                @AutoMapper(reversible = false)
+                fun map(source: Source): Out
+            }
+            """
+
+        // When
+        val result = processSource(workingDirectory = workingDirectory, source = source)
+
+        // Then
+        assertEquals(expected = KotlinSymbolProcessing.ExitCode.OK, actual = result.exitCode)
+        val generated = workingDirectory.resolve("output/kotlin/example/SourceMapper.kt").readText()
+
+        assertContains(charSequence = generated, other = "convert(details)")
+        assertContains(charSequence = generated, other = "entry = null")
+        assertFalse(actual = "fallback =" in generated)
+    }
+
+    @Test
+    fun `test existing abstract sealed and inner values are assigned directly`() {
+        // Given
+        val source = """
+            package example
+
+            import io.github.jacksever.automapper.annotation.AutoMapper
+            import io.github.jacksever.automapper.annotation.AutoMapperModule
+
+            abstract class Details(val id: Int)
+            sealed class Status(val id: Int)
+
+            class Owner {
+                inner class Item(val id: Int)
+            }
+
+            data class Source(val details: Details, val status: Status, val item: Owner.Item)
+            data class Out(val details: Details, val status: Status, val item: Owner.Item)
+
+            @AutoMapperModule
+            internal interface MapperModule {
+
+                @AutoMapper(reversible = false)
+                fun map(source: Source): Out
+            }
+            """
+
+        // When
+        val result = processSource(workingDirectory = workingDirectory, source = source)
+
+        // Then
+        assertEquals(expected = KotlinSymbolProcessing.ExitCode.OK, actual = result.exitCode)
+        val generated = workingDirectory.resolve("output/kotlin/example/SourceMapper.kt").readText()
+
+        assertContains(charSequence = generated, other = "details = details,")
+        assertContains(charSequence = generated, other = "status = status,")
+        assertContains(charSequence = generated, other = "item = item,")
+    }
+
+    @Test
+    fun `test regular nested class can be constructed without an enclosing instance`() {
+        // Given
+        val source = mapperSource(
+            target = "Out",
+            models = """
+                class Owner {
+                    class Details(val id: Int)
+                }
+
+                data class Out(val details: Owner.Details)
+            """,
+        )
+
+        // When
+        val result = processSource(workingDirectory = workingDirectory, source = source)
+
+        // Then
+        assertEquals(expected = KotlinSymbolProcessing.ExitCode.OK, actual = result.exitCode)
+        val generated = workingDirectory.resolve("output/kotlin/example/SourceMapper.kt").readText()
+
+        assertContains(charSequence = generated, other = "details = Owner.Details(")
+        assertContains(charSequence = generated, other = "id = id")
+    }
 
     @Test
     fun `test required self reference reports the recursive property`() {

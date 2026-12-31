@@ -137,7 +137,7 @@ Open the same feature package in [`integrationTest`](src/integrationTest/kotlin/
 | `annotations`             | Import aliases, type aliases, and same-named foreign converter annotations                                                          |
 | `dataclasses`             | Constructor and property access, renaming, extra source fields, and target body initializers                                        |
 | `dataclasses/defaults`    | Inline/runtime fallbacks, source precedence, and Char escaping, controls, Unicode, and overrides                                    |
-| `dataclasses/nested`      | Recursive models, nullable nodes, constructor defaults and explicit values that stop recursion                                      |
+| `dataclasses/nested`      | Recursive models, defaults, nullable nodes and reuse of existing instances of abstract and inner classes                            |
 | `dataclasses/nullability` | Nullable assignment and required target values                                                                                      |
 | `primitives`              | Built-in type conversion and invalid numeric input                                                                                  |
 | `primitives/nullable`     | Primitive conversion under each fallback policy                                                                                     |
@@ -224,7 +224,7 @@ KSP runs on the JVM. Put sources that should fail processing or trigger a warnin
 - `MappingSignatureDiagnosticTest` covers Kotlin signature collisions and JVM erasure.
 - [`NestedMapperImportTest`](../automapper/processor/src/test/kotlin/io/github/jacksever/automapper/processor/NestedMapperImportTest.kt) covers cross-package imports, ambiguous registrations and competing overloads across KSP rounds.
 - `RootMappingAccessTest` checks constructor and property access in both directions, including compiled dependencies and public inline mappings.
-- `NestedConstructionDiagnosticTest` and `NestedConstructorVisibilityTest` cover recursion, depth limits and inaccessible constructors.
+- `NestedConstructionDiagnosticTest` and `NestedConstructorVisibilityTest` cover recursion, depth limits, constructor visibility and attempts to instantiate abstract, sealed or inner classes.
 - `EmptyDefaultDiagnosticTest` covers missing and blank fallback expressions.
 - `ConverterCallabilityDiagnosticTest` checks whether generated code can invoke the registered method.
 - `ModelPackageMappingTest` distinguishes Kotlin standard library packages from similarly named packages.

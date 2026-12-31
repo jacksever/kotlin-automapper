@@ -17,7 +17,6 @@
 package io.github.jacksever.automapper.processor.validator
 
 import com.google.devtools.ksp.symbol.ClassKind
-import com.google.devtools.ksp.symbol.Modifier
 import com.squareup.kotlinpoet.ksp.toTypeName
 import io.github.jacksever.automapper.processor.exception.MappingException
 import io.github.jacksever.automapper.processor.model.MappingContext
@@ -43,8 +42,6 @@ internal class SealedLeafValidator(
     fun validate() {
         validateKinds()
 
-        if (target.declaration.classKind != ClassKind.OBJECT) validateConstructor()
-
         context.modelAccess.validateTarget(target = target.declaration, reject = ::reject)
     }
 
@@ -64,43 +61,6 @@ internal class SealedLeafValidator(
                     "to ${targetKind.name.lowercase()} '${target.displayName()}'",
             hint = "Map objects to objects and classes to classes, or write an explicit mapping function.",
         )
-    }
-
-    /**
-     * Checks the target kind before constructor visibility so enum and abstract leaves report the underlying cause.
-     */
-    private fun validateConstructor() {
-        val declaration = target.declaration
-        val concreteHint = "Select a concrete target class or write an explicit mapping function."
-
-        when {
-            declaration.classKind == ClassKind.ENUM_CLASS -> reject(
-                reason = "an enum requires an explicit entry",
-                hint = "Select an enum entry explicitly in a Kotlin when expression.",
-            )
-
-            declaration.classKind != ClassKind.CLASS -> reject(
-                reason = "the target is an ${declaration.classKind.name.lowercase()} and cannot be instantiated",
-                hint = concreteHint,
-            )
-
-            Modifier.ABSTRACT in declaration.modifiers -> reject(
-                reason = "an abstract class cannot be instantiated",
-                hint = concreteHint,
-            )
-
-            Modifier.INNER in declaration.modifiers -> reject(
-                reason = "an inner class requires an enclosing instance",
-                hint = concreteHint,
-            )
-        }
-
-        if (declaration.primaryConstructor == null) {
-            reject(
-                reason = "the target class has no primary constructor",
-                hint = "Declare a primary constructor with named parameters or map the leaf explicitly.",
-            )
-        }
     }
 
     /**
