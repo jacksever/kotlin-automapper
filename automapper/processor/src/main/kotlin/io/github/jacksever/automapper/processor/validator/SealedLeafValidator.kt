@@ -45,11 +45,7 @@ internal class SealedLeafValidator(
 
         if (target.declaration.classKind != ClassKind.OBJECT) validateConstructor()
 
-        TargetAccessValidator.validate(
-            reject = ::reject,
-            context = context,
-            target = target.declaration,
-        )
+        context.modelAccess.validateTarget(target = target.declaration, reject = ::reject)
     }
 
     /**

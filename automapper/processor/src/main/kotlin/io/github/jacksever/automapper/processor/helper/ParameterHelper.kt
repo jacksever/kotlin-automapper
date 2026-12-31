@@ -46,13 +46,9 @@ import io.github.jacksever.automapper.processor.model.ConverterDefinition
 import io.github.jacksever.automapper.processor.model.MappingContext
 import io.github.jacksever.automapper.processor.model.MappingType
 import io.github.jacksever.automapper.processor.model.ResolvedConverter
-import io.github.jacksever.automapper.processor.validator.TargetAccessValidator
 
 /**
- * Helper object for generating constructor parameters and handling type conversions
- *
- * This object provides utility methods to match properties between source and target classes
- * and generate the appropriate assignment code, including type conversions if necessary
+ * Matches source properties to constructor parameters and builds their conversions.
  */
 internal object ParameterHelper {
 
@@ -111,14 +107,15 @@ internal object ParameterHelper {
 
                 when {
                     sourceProperty != null -> {
+                        context.modelAccess.validateRead(property = sourceProperty)
                         context.usedModelDeclarations += sourceProperty
 
                         val value = buildPropertyValue(
                             logger = logger,
                             context = context,
                             converters = converters,
-                            defaultValue = defaultValue,
                             targetType = targetType,
+                            defaultValue = defaultValue,
                             sourceParameterName = sourceParameterName,
                             sourceType = source.propertyType(property = sourceProperty),
                         )
@@ -228,15 +225,7 @@ internal object ParameterHelper {
 
         val nestedTarget = context.types.resolve(type = targetType)
 
-        TargetAccessValidator.validate(
-            context = context,
-            target = nestedTarget.declaration,
-        ) { reason, hint ->
-            throw MappingException(
-                message = "Cannot construct '${nestedTarget.declaration.qualifiedName?.asString()}': $reason",
-                hint = hint,
-            )
-        }
+        context.modelAccess.validateTarget(target = nestedTarget.declaration)
 
         val parameters = buildConstructorParameters(
             logger = logger,

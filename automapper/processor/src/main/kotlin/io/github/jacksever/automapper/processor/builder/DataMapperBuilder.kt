@@ -28,10 +28,7 @@ import io.github.jacksever.automapper.processor.model.MappingContext
 import io.github.jacksever.automapper.processor.model.MappingType
 
 /**
- * Strategy for generating mapping code for data classes
- *
- * This builder generates a constructor call for the target class, passing arguments derived from
- * the source class properties. It now supports custom mappings for properties with different names
+ * Builds a data class constructor call from the properties of the current receiver.
  */
 internal class DataMapperBuilder(
     private val logger: KSPLogger,
@@ -42,7 +39,7 @@ internal class DataMapperBuilder(
 ) : MapperBuilder {
 
     /**
-     * Generates a constructor call for the target class, applying custom property mappings
+     * Checks access in this direction before rendering the target constructor call.
      *
      * Example output:
      * ```
@@ -54,6 +51,11 @@ internal class DataMapperBuilder(
      */
     override fun buildConversion(from: MappingType, to: MappingType): CodeBlock =
         buildCodeBlock {
+            with(context.modelAccess) {
+                validateSource(source = from.declaration)
+                validateTarget(target = to.declaration)
+            }
+
             val params = buildConstructorParameters(
                 target = to,
                 source = from,

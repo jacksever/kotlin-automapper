@@ -91,6 +91,47 @@ internal fun Summary.asSummaryDto(): SummaryDto = SummaryDto(
 )
 ```
 
+## Constructor and property access
+
+A mapper reads properties on the source and calls the target’s primary constructor. **Each direction needs different access.** For example, an account can expose its ID while keeping construction private.
+
+```kotlin
+import io.github.jacksever.automapper.annotation.AutoMapper
+import io.github.jacksever.automapper.annotation.AutoMapperModule
+
+@ConsistentCopyVisibility
+data class Account private constructor(val id: Int) {
+
+    companion object {
+
+        fun open(id: Int): Account = Account(id = id)
+    }
+}
+
+data class AccountDto(val id: Int)
+
+@AutoMapperModule
+internal interface AccountMapperModule {
+
+    @AutoMapper(reversible = false)
+    fun map(source: Account): AccountDto
+}
+
+fun example() {
+    val account = Account.open(id = 7)
+    check(value = account.asAccountDto() == AccountDto(id = 7))
+}
+```
+
+The forward mapping reads `account.id`. The reverse would call the private `Account` constructor. `@ConsistentCopyVisibility` keeps Kotlin’s `copy()` private too.
+
+If you also need the reverse direction, write `fun AccountDto.asAccount(): Account = Account.open(id = id)` alongside the one-way mapper.
+
+Starting with **0.15.0**, KSP reports inaccessible constructors and property reads on the mapper method. Check the direction in the [diagnostic](../troubleshooting.md#read-a-mapping-error).
+
+- A private source property matters only if the mapper reads it. You can [map a different property](../advanced/property-mapping.md) or expose a public getter. A private setter is fine.
+- A public constructor can accept an argument for a private target property. Reading that property in reverse still requires access.
+
 ## Inherited and delegated properties
 
 Readable properties exposed by a superclass or a delegated interface can be matched as source properties. Generic inherited properties are resolved with the source's actual arguments. See [inherited generic properties](../advanced/generic-mapping.md#inherited-generic-properties) and [interface delegation](../advanced/nested-object-mapping.md#mapping-with-interface-delegation-by).

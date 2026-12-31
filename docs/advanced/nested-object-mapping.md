@@ -308,7 +308,7 @@ Outer `propertyMappings` and `defaultValues` are not automatically forwarded to 
 
 ### Constructor visibility
 
-When a required nested value is missing, the generated extension must be able to access the target class, its enclosing types and its primary constructor. A public class can still have a private constructor.
+When building a nested object from flat fields, AutoMapper checks the same [constructor and property access rules](../guides/data-classes.md#constructor-and-property-access) as for the root object. If a source field is inaccessible, the diagnostic shows the full target path, such as `Order.customer.id`.
 
 | Kotlin primary constructor | Can the generated extension call it?                                                       |
 |----------------------------|--------------------------------------------------------------------------------------------|

@@ -25,6 +25,7 @@ import io.github.jacksever.automapper.processor.resolver.ConverterCallResolver
 import io.github.jacksever.automapper.processor.resolver.ConverterResolver
 import io.github.jacksever.automapper.processor.resolver.MappingTypeResolver
 import io.github.jacksever.automapper.processor.resolver.NestedMapperResolver
+import io.github.jacksever.automapper.processor.validator.ModelAccessValidator
 
 /**
  * Holds resolution state for one generated mapping function.
@@ -73,6 +74,14 @@ internal class MappingContext(
      * Tracks the current target property path for diagnostics within this mapping function.
      */
     val path = MappingPath()
+
+    /**
+     * Checks constructor calls and property reads for the current mapping direction.
+     */
+    val modelAccess = ModelAccessValidator(
+        packageName = function.packageName.asString(),
+        isPublicInline = isPublicInline,
+    )
 
     /**
      * Tracks active constructor calls independently for each mapping direction.
