@@ -76,7 +76,7 @@ A warning (`w: [ksp]`) can accompany generated code. For example, mapping an unm
 | `must have exactly one parameter`               | The mapper or converter has too few or too many ordinary parameters. Use one ordinary source parameter. Pass dependencies through context parameters and fallbacks through `DefaultValue`. |
 | `must use non-nullable source and target types` | A root mapper type is nullable. Declare non-null roots and call `source?.asTarget()`.                                                                                                      |
 | `Cannot use source type`                        | The generated file cannot reference the receiver or an enclosing type. Check [model visibility](guides/data-classes.md#constructor-and-property-access).                                   |
-| `Cannot construct`                              | Check the [target constructor](guides/data-classes.md#constructor-and-property-access) in the reported direction. For a private constructor, use a factory in a handwritten mapping.       |
+| `Cannot construct`                              | Check [constructor access](guides/data-classes.md#constructor-and-property-access). If you see `Property:`, follow the path to the [nested object](#nested-objects).                       |
 
 ### Property rules and defaults
 
@@ -97,7 +97,9 @@ A warning (`w: [ksp]`) can accompany generated code. For example, mapping an unm
 
 | Message or symptom                              | Cause and fix                                                                                                                                                                                                   |
 |-------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| `Cannot construct` with a property path         | Check [nested constructor visibility](advanced/nested-object-mapping.md#constructor-visibility) or supply an existing value through a converter.                                                                |
+| `cannot be instantiated`                        | The nested parameter has an abstract or sealed type. Choose a [concrete subtype](advanced/nested-object-mapping.md#which-nested-types-can-automapper-construct) or supply an existing value.                    |
+| `an inner class requires an enclosing instance` | Create the object through its owner, for example `order.Details(id)`, and pass it to the mapper. If the class does not need its owner, remove `inner`.                                                          |
+| `inaccessible from the generated file`          | Check [constructor visibility](advanced/nested-object-mapping.md#constructor-visibility), including enclosing types. For a private constructor, use a converter that calls a public factory.                    |
 | `Recursive nested construction`                 | The same target type appears twice on an active constructor path. Supply a terminating value for the [recursive property](advanced/nested-object-mapping.md#recursive-constructor-paths).                       |
 | `Nested construction depth limit`               | Automatic construction needs more than 32 nested constructors on one path. Split paths deeper than 32 nested constructors or supply a prebuilt nested object.                                                   |
 | `Invalid mapper registration`                   | An entry in `mappers` is not an `@AutoMapperModule` in this compilation. Register a source module or wrap a compiled extension in a converter.                                                                  |

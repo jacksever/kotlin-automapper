@@ -298,13 +298,32 @@ Starting with **0.15.0**, AutoMapper reports `Conflicting nested mapper overload
     check(value = target.details == Details(id = 7, description = "Notebook"))
     ```
 
-This happens when the target's required `details` parameter has no matching source property and no earlier fallback applies. Its eligible custom class constructor is populated from **the same flat source**. A constructor default or nullable target parameter is resolved before recursive construction.
+`FlatRecord` has no `details` property, so AutoMapper builds `Details` from **the same flat source**. This only happens for a required parameter. An explicit fallback, a Kotlin constructor default or a nullable parameter takes precedence.
 
 !!! warning "Automatic construction is not arbitrary flattening"
 
     The reverse direction cannot automatically read `details.id` as a top-level `id`. Use `reversible = false`, expose readable delegated properties, or define a converter for the reverse transformation. String paths such as `"details.id"` are not supported property rules.
 
 Outer `propertyMappings` and `defaultValues` are not automatically forwarded to this nested constructor step. Use constructor defaults or explicit nested conversion when a nested object needs its own policy. Registered converters and declared context dependencies remain available during construction.
+
+### Which nested types can AutoMapper construct?
+
+AutoMapper can call `Order.Details(id)` if `Details` is a regular nested class with an accessible primary constructor. Other declarations can require more than the fields in the source.
+
+- An `abstract` or `sealed` class needs a concrete subtype. AutoMapper cannot choose one from flat fields alone.
+- An `inner` class needs a specific outer instance. For example, `order.Details(id)` requires an `order` to create the object.
+
+If the source already has a compatible `details` property, the mapper can pass that instance through unchanged. Otherwise, use a [converter](custom-type-conversion.md#define-and-register-a-converter) on a matching source property or supply a missing top-level parameter as a [runtime argument](default-values.md#required-runtime-values).
+
+Starting with **0.15.0**, KSP points to the mapper method and names the parameter that needs a value. Here’s the diagnostic for `RecordMapperModule` if you declare `Details` as an abstract class in the `example` package.
+
+```text
+Cannot construct 'example.Details': an abstract class cannot be instantiated.
+Mapper: RecordMapperModule.map
+Mapping: FlatRecord -> NestedRecord
+Property: NestedRecord.details
+Hint: Select a concrete target class or write an explicit mapping function.
+```
 
 ### Constructor visibility
 

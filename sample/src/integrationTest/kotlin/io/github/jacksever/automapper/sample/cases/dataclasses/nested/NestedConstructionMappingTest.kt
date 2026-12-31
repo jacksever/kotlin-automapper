@@ -18,12 +18,29 @@ package io.github.jacksever.automapper.sample.cases.dataclasses.nested
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNotSame
 import kotlin.test.assertSame
 
 /**
- * Verifies finite constructor paths and values that terminate recursive models.
+ * Verifies nested construction, reference reuse and values that terminate recursive models.
  */
 internal class NestedConstructionMappingTest {
+
+    @Test
+    fun `test nested construction reuses the catalog and its inner item`() {
+        // Given
+        val catalog = object : Catalog(name = "Books") {}
+        val item = catalog.Item(id = 7)
+        val source = Selection(catalog = catalog, item = item)
+
+        // When
+        val target = source.asBox()
+
+        // Then
+        assertNotSame(illegal = source, actual = target.content)
+        assertSame(expected = catalog, actual = target.content.catalog)
+        assertSame(expected = item, actual = target.content.item)
+    }
 
     @Test
     fun `test sibling generic chains terminate at a nullable property`() {

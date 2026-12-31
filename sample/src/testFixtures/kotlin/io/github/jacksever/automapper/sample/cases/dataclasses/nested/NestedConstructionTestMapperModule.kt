@@ -28,6 +28,9 @@ internal interface NestedConstructionTestMapperModule {
     fun branches(from: FlatSource): Branches
 
     @AutoMapper(reversible = false)
+    fun boxedSelection(from: Selection): Box<Selection>
+
+    @AutoMapper(reversible = false)
     fun constructorDefault(from: FlatSource): DefaultNode
 
     @AutoMapper(

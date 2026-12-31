@@ -20,7 +20,9 @@ import com.google.devtools.ksp.getVisibility
 import com.google.devtools.ksp.symbol.ClassKind
 import com.google.devtools.ksp.symbol.KSClassDeclaration
 import com.google.devtools.ksp.symbol.KSDeclaration
+import com.google.devtools.ksp.symbol.KSFunctionDeclaration
 import com.google.devtools.ksp.symbol.KSPropertyDeclaration
+import com.google.devtools.ksp.symbol.Modifier
 import io.github.jacksever.automapper.processor.exception.MappingException
 import io.github.jacksever.automapper.processor.extension.isAccessibleFrom
 import io.github.jacksever.automapper.processor.extension.isPublicApi
@@ -49,7 +51,7 @@ internal class ModelAccessValidator(
     }
 
     /**
-     * Reports inaccessible constructors consistently for root and nested targets.
+     * Reports invalid constructor calls for root and nested targets.
      */
     fun validateTarget(target: KSClassDeclaration) {
         validateTarget(target = target) { reason, hint ->
@@ -68,11 +70,11 @@ internal class ModelAccessValidator(
         target: KSClassDeclaration,
         reject: (reason: String, hint: String) -> Nothing,
     ) {
+        val constructor = resolveConstructor(target = target, reject = reject)
+
         validateType(type = target, reject = reject)
 
-        if (target.classKind == ClassKind.OBJECT) return
-
-        target.primaryConstructor?.let { constructor ->
+        if (constructor != null) {
             checkAccess(symbol = constructor, label = "the primary constructor", reject = reject)
         }
     }
@@ -87,6 +89,53 @@ internal class ModelAccessValidator(
                 hint = hint,
             )
         }
+    }
+
+    /**
+     * Checks whether a top-level extension can construct the target before checking visibility.
+     * A sealed class, for example, cannot be instantiated even if its constructor is visible.
+     *
+     * @return the primary constructor, or null for a singleton reference
+     */
+    private fun resolveConstructor(
+        target: KSClassDeclaration,
+        reject: (reason: String, hint: String) -> Nothing,
+    ): KSFunctionDeclaration? {
+        val concreteHint = "Select a concrete target class or write an explicit mapping function."
+
+        when {
+            target.classKind == ClassKind.OBJECT -> return null
+
+            target.classKind == ClassKind.ENUM_CLASS -> reject(
+                "an enum requires an explicit entry",
+                "Select an enum entry explicitly in a Kotlin when expression.",
+            )
+
+            target.classKind != ClassKind.CLASS -> reject(
+                "the target is an ${target.classKind.name.lowercase()} and cannot be instantiated",
+                concreteHint,
+            )
+
+            Modifier.SEALED in target.modifiers -> reject(
+                "a sealed class cannot be instantiated",
+                concreteHint,
+            )
+
+            Modifier.ABSTRACT in target.modifiers -> reject(
+                "an abstract class cannot be instantiated",
+                concreteHint,
+            )
+
+            Modifier.INNER in target.modifiers -> reject(
+                "an inner class requires an enclosing instance",
+                "Supply an existing instance or use a regular nested class.",
+            )
+        }
+
+        return target.primaryConstructor ?: reject(
+            "the target class has no primary constructor",
+            "Declare a primary constructor with named parameters or map this type explicitly.",
+        )
     }
 
     /**
